@@ -2,26 +2,117 @@
 
 :root {
   --primary: #6500c8;
-  --secondary: #a020f0;
-  --accent: #c77dff;
-  --surface: #ffffff;
+  --on-primary: #ffffff;
+  --primary-container: #ecdcff;
+  --on-primary-container: #280056;
+  --secondary: #8d00d9;
+  --on-secondary: #ffffff;
+  --secondary-purple: #a020f0;
+  --light-purple: #c77dff;
+  --secondary-container: #f3daff;
+  --on-secondary-container: #2f004c;
+
   --background: #f7f2fc;
-  --foreground: #19131f;
+  --on-background: #19131f;
+  --surface: #ffffff;
+  --on-surface: #19131f;
+  --surface-container-lowest: #ffffff;
+  --surface-container-low: #fbf7fe;
+  --surface-container: #f7f2fc;
+  --surface-container-high: #efe6fa;
+  --surface-container-highest: #e6d9f5;
+  --surface-variant: #eadef4;
+  --on-surface-variant: #544b5e;
+
+  --outline: #7c7486;
+  --outline-variant: #d8cce6;
+
+  --success: #137333;
+  --on-success: #ffffff;
+  --success-container: #e6f4ea;
+  --on-success-container: #0d5023;
+
+  --warning: #9a5b00;
+  --on-warning: #ffffff;
+  --warning-container: #fef3c7;
+  --on-warning-container: #6b3e00;
+
+  --error: #ba1a1a;
+  --on-error: #ffffff;
+  --error-container: #ffdad6;
+  --on-error-container: #7a0a0a;
+
+  --info: #1d4ed8;
+  --on-info: #ffffff;
+  --info-container: #dbeafe;
+  --on-info-container: #1e3a8a;
 }
 
 @theme inline {
   --color-primary: var(--primary);
+  --color-on-primary: var(--on-primary);
+  --color-primary-container: var(--primary-container);
+  --color-on-primary-container: var(--on-primary-container);
   --color-secondary: var(--secondary);
-  --color-accent: var(--accent);
-  --color-surface: var(--surface);
+  --color-on-secondary: var(--on-secondary);
+  --color-secondary-purple: var(--secondary-purple);
+  --color-light-purple: var(--light-purple);
+  --color-secondary-container: var(--secondary-container);
+  --color-on-secondary-container: var(--on-secondary-container);
+
   --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-on-background: var(--on-background);
+  --color-surface: var(--surface);
+  --color-on-surface: var(--on-surface);
+  --color-surface-container-lowest: var(--surface-container-lowest);
+  --color-surface-container-low: var(--surface-container-low);
+  --color-surface-container: var(--surface-container);
+  --color-surface-container-high: var(--surface-container-high);
+  --color-surface-container-highest: var(--surface-container-highest);
+  --color-surface-variant: var(--surface-variant);
+  --color-on-surface-variant: var(--on-surface-variant);
+
+  --color-outline: var(--outline);
+  --color-outline-variant: var(--outline-variant);
+
+  --color-success: var(--success);
+  --color-on-success: var(--on-success);
+  --color-success-container: var(--success-container);
+  --color-on-success-container: var(--on-success-container);
+
+  --color-warning: var(--warning);
+  --color-on-warning: var(--on-warning);
+  --color-warning-container: var(--warning-container);
+  --color-on-warning-container: var(--on-warning-container);
+
+  --color-error: var(--error);
+  --color-on-error: var(--on-error);
+  --color-error-container: var(--error-container);
+  --color-on-error-container: var(--on-error-container);
+
+  --color-info: var(--info);
+  --color-on-info: var(--on-info);
+  --color-info-container: var(--info-container);
+  --color-on-info-container: var(--on-info-container);
+
+  --spacing-gutter-xs: 4px;
+  --spacing-gutter-sm: 8px;
+  --spacing-gutter-md: 12px;
+  --spacing-gutter-lg: 16px;
+  --spacing-gutter-xl: 24px;
+  --spacing-section: 32px;
+  --spacing-admin-margin: 24px;
+
+  --font-display: "Mulish", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-headline: "Mulish", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-title: "Instrument Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-body: "Instrument Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-label: "Instrument Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono: "Source Code Pro", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 body {
   background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  color: var(--on-background);
+  font-family: var(--font-body);
 }

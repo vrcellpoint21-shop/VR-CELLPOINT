@@ -1,0 +1,103 @@
+"use client";
+
+import { useState } from "react";
+import { Bell, Menu, Search } from "lucide-react";
+
+interface AdminTopbarProps {
+  onOpenMobileMenu: () => void;
+  searchQuery?: string;
+  onSearchChange?: (value: string) => void;
+  alertCount?: number;
+}
+
+export function AdminTopbar({
+  onOpenMobileMenu,
+  searchQuery = "",
+  onSearchChange,
+  alertCount = 0,
+}: AdminTopbarProps) {
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+
+  return (
+    <header className="h-16 bg-surface border-b border-outline-variant px-4 lg:px-6 flex items-center justify-between gap-4 sticky top-0 z-20">
+      <div className="flex items-center gap-3 flex-1 max-w-md">
+        <button
+          type="button"
+          onClick={onOpenMobileMenu}
+          aria-label="Open navigation menu"
+          className="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-lg border border-outline-variant text-on-surface hover:bg-surface-container-low"
+        >
+          <Menu className="w-5 h-5" />
+        </button>
+
+        <label className="relative flex items-center w-full">
+          <Search
+            aria-hidden="true"
+            className="w-[18px] h-[18px] text-on-surface-variant absolute left-3 pointer-events-none"
+          />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => onSearchChange?.(e.target.value)}
+            placeholder="Search orders, SKUs, B2B GSTIN..."
+            aria-label="Search orders, SKUs, or B2B GSTIN"
+            className="w-full bg-surface-container-low border border-outline-variant rounded-lg pl-10 pr-3 py-2 text-sm text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+          />
+        </label>
+      </div>
+
+      <div className="flex items-center gap-4 relative">
+        <button
+          type="button"
+          onClick={() => setNotificationsOpen((prev) => !prev)}
+          aria-label="Notifications"
+          aria-expanded={notificationsOpen}
+          className="relative inline-flex items-center justify-center w-9 h-9 rounded-full bg-surface-container-low text-on-surface hover:bg-primary-container hover:text-primary transition-colors"
+        >
+          <Bell className="w-[18px] h-[18px]" />
+          {alertCount > 0 ? (
+            <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-secondary-purple" />
+          ) : null}
+        </button>
+
+        {notificationsOpen ? (
+          <div
+            role="region"
+            aria-label="Admin notifications"
+            className="absolute right-0 top-12 w-72 rounded-xl border border-outline-variant bg-surface p-3 shadow-lg z-30"
+          >
+            <div className="flex items-center justify-between pb-2 border-b border-outline-variant">
+              <span className="font-title text-sm font-semibold text-on-surface">
+                Notifications
+              </span>
+              <button
+                type="button"
+                onClick={() => setNotificationsOpen(false)}
+                className="text-xs font-medium text-primary hover:underline"
+              >
+                Close
+              </button>
+            </div>
+            <p className="pt-3 pb-1 text-xs text-on-surface-variant">
+              {alertCount > 0
+                ? `${alertCount} active operational alert(s) require attention.`
+                : "No unread notifications."}
+            </p>
+          </div>
+        ) : null}
+
+        <div className="flex items-center gap-2.5 pl-4 border-l border-outline-variant">
+          <div className="w-9 h-9 rounded-full bg-primary text-on-primary flex items-center justify-center font-headline text-sm font-bold">
+            VP
+          </div>
+          <div className="hidden sm:flex flex-col">
+            <span className="font-title text-sm font-semibold text-on-surface leading-tight">
+              Admin Console
+            </span>
+            <span className="text-xs text-on-surface-variant">Super Admin</span>
+          </div>
+        </div>
+      </div>
+    </header>
+  );
+}
