@@ -27,6 +27,8 @@ type BottomTabKey = "home" | "categories" | "wishlist" | "orders" | "profile";
 interface HomeScreenProps {
   user: MobileUser;
   onLogout: () => void;
+  onOpenCart?: () => void;
+  cartCountOverride?: number;
 }
 
 const BOTTOM_TABS: Array<{ key: BottomTabKey; label: string; glyph: string }> = [
@@ -37,7 +39,12 @@ const BOTTOM_TABS: Array<{ key: BottomTabKey; label: string; glyph: string }> = 
   { key: "profile", label: "Profile", glyph: "◉" },
 ];
 
-export function HomeScreen({ user, onLogout }: HomeScreenProps) {
+export function HomeScreen({
+  user,
+  onLogout,
+  onOpenCart,
+  cartCountOverride,
+}: HomeScreenProps) {
   const [payload, setPayload] = useState<HomePayload>(createEmptyHomePayload);
   const [loading, setLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -224,14 +231,22 @@ export function HomeScreen({ user, onLogout }: HomeScreenProps) {
             </Pressable>
 
             <Pressable
-              onPress={() => setStatusNotice("Cart checkout will connect in the Order module.")}
+              onPress={() => {
+                if (onOpenCart) {
+                  onOpenCart();
+                } else {
+                  setStatusNotice("Cart checkout will connect in the Order module.");
+                }
+              }}
               style={styles.iconButton}
               accessibilityLabel="Shopping Cart"
             >
               <Text style={styles.iconGlyph}>🛒</Text>
-              {payload.cartCount > 0 ? (
+              {(cartCountOverride ?? payload.cartCount) > 0 ? (
                 <View style={styles.countBadge}>
-                  <Text style={styles.countBadgeText}>{payload.cartCount}</Text>
+                  <Text style={styles.countBadgeText}>
+                    {cartCountOverride ?? payload.cartCount}
+                  </Text>
                 </View>
               ) : null}
             </Pressable>
