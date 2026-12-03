@@ -13,16 +13,20 @@ import { CatalogScreen } from "./src/screens/CatalogScreen";
 import { CheckoutScreen } from "./src/screens/CheckoutScreen";
 import { HomeScreen } from "./src/screens/HomeScreen";
 import { LoginScreen } from "./src/screens/LoginScreen";
+import { OnboardingScreen } from "./src/screens/OnboardingScreen";
 import { OrderConfirmationScreen } from "./src/screens/OrderConfirmationScreen";
 import { OrdersScreen } from "./src/screens/OrdersScreen";
 import { ProductDetailsScreen } from "./src/screens/ProductDetailsScreen";
 import { ProfileScreen } from "./src/screens/ProfileScreen";
+import { RegisterScreen } from "./src/screens/RegisterScreen";
 import { SplashScreen } from "./src/screens/SplashScreen";
 import { WishlistScreen } from "./src/screens/WishlistScreen";
 
 type ScreenState =
   | "splash"
+  | "onboarding"
   | "login"
+  | "register"
   | "b2b_register"
   | "b2b_status"
   | "home"
@@ -49,7 +53,7 @@ export default function App() {
   useEffect(() => {
     if (screen !== "splash") return;
     const timer = setTimeout(() => {
-      setScreen("login");
+      setScreen("onboarding");
     }, 1500);
     return () => clearTimeout(timer);
   }, [screen]);
@@ -107,14 +111,26 @@ export default function App() {
     <SafeAreaProvider>
       <StatusBar style="dark" />
       {screen === "splash" && <SplashScreen />}
+      {screen === "onboarding" && (
+        <OnboardingScreen onFinish={() => setScreen("login")} />
+      )}
       {screen === "login" && (
         <LoginScreen
           onLoginSuccess={handleLoginSuccess}
           onPressRegister={(mode) => {
             if (mode === "B2B") {
               setScreen("b2b_register");
+            } else {
+              setScreen("register");
             }
           }}
+        />
+      )}
+      {screen === "register" && (
+        <RegisterScreen
+          onBack={() => setScreen("login")}
+          onRegistered={handleLoginSuccess}
+          onSwitchToB2B={() => setScreen("b2b_register")}
         />
       )}
       {screen === "b2b_register" && (

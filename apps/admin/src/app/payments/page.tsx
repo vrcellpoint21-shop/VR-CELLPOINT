@@ -1,11 +1,5 @@
-﻿import { ModulePlaceholder } from "@/components/admin/ModulePlaceholder";
+import { PaymentsView } from "@/components/admin/PaymentsView";
 
-export default function Page() {
-  return (
-    <ModulePlaceholder
-      title="Payments & Shipping"
-      description="Reconcile Cashfree transactions and configure shipping rules."
-      scheduledDay="Day 6 & Day 10"
-    />
-  );
+export default function PaymentsPage() {
+  return <PaymentsView />;
 }
