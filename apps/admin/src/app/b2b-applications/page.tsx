@@ -1,11 +1,5 @@
-﻿import { ModulePlaceholder } from "@/components/admin/ModulePlaceholder";
+import { B2BApplicationsView } from "@/components/admin/B2BApplicationsView";
 
-export default function Page() {
-  return (
-    <ModulePlaceholder
-      title="B2B Applications"
-      description="Review business profiles, GST/PAN documents, and approve or reject wholesale accounts."
-      scheduledDay="Day 3 & Day 9"
-    />
-  );
+export default function B2BApplicationsPage() {
+  return <B2BApplicationsView />;
 }

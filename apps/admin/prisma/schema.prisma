@@ -1,0 +1,498 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum CustomerType {
+  B2C
+  B2B_APPLICANT
+  APPROVED_B2B
+  REJECTED_B2B
+  SUSPENDED
+}
+
+enum B2BApplicationStatus {
+  PENDING
+  UNDER_REVIEW
+  APPROVED
+  REJECTED
+  ADDITIONAL_DOCUMENTS_REQUIRED
+}
+
+enum StockMovementType {
+  PURCHASE_IN
+  SALE_OUT
+  RESERVATION
+  RELEASE
+  ADJUSTMENT
+  RETURN_IN
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  PROCESSING
+  PACKED
+  SHIPPED
+  OUT_FOR_DELIVERY
+  DELIVERED
+  CANCELLED
+  RETURNED
+}
+
+enum PaymentStatus {
+  PENDING
+  INITIATED
+  SUCCESS
+  FAILED
+  REFUNDED
+  PARTIALLY_REFUNDED
+}
+
+enum DiscountType {
+  PERCENTAGE
+  FIXED
+}
+
+enum NotificationType {
+  ORDER_CONFIRMATION
+  PAYMENT_CONFIRMATION
+  PAYMENT_FAILURE
+  ORDER_STATUS_UPDATE
+  DELIVERY_UPDATE
+  PROMOTIONAL
+  B2B_APPLICATION
+}
+
+model Role {
+  id          String           @id @default(cuid())
+  name        String
+  slug        String           @unique
+  description String?
+  isSystem    Boolean          @default(false)
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+  permissions RolePermission[]
+  adminUsers  AdminUser[]
+}
+
+model Permission {
+  id          String           @id @default(cuid())
+  code        String           @unique
+  module      String
+  description String?
+  roles       RolePermission[]
+}
+
+model RolePermission {
+  roleId       String
+  permissionId String
+  role         Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission   Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+}
+
+model AdminUser {
+  id           String               @id @default(cuid())
+  fullName     String
+  email        String               @unique
+  mobileNumber String?
+  passwordHash String
+  roleId       String
+  role         Role                 @relation(fields: [roleId], references: [id])
+  isActive     Boolean              @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+  reviewedApps B2BApplication[]     @relation("ReviewedByAdmin")
+  stockLogs    StockMovement[]
+  orderUpdates OrderStatusHistory[]
+}
+
+model Customer {
+  id               String                  @id @default(cuid())
+  fullName         String
+  email            String                  @unique
+  mobileNumber     String                  @unique
+  passwordHash     String
+  customerType     CustomerType            @default(B2C)
+  isEmailVerified  Boolean                 @default(false)
+  isMobileVerified Boolean                 @default(false)
+  isActive         Boolean                 @default(true)
+  fcmToken         String?
+  createdAt        DateTime                @default(now())
+  updatedAt        DateTime                @updatedAt
+  addresses        CustomerAddress[]
+  b2bApplication   B2BApplication?
+  customPrices     CustomerSpecificPrice[]
+  cart             Cart?
+  wishlistItems    WishlistItem[]
+  orders           Order[]
+  notifications    Notification[]
+}
+
+model CustomerAddress {
+  id            String   @id @default(cuid())
+  customerId    String
+  customer      Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  label         String   @default("Home")
+  recipientName String
+  phone         String
+  line1         String
+  line2         String?
+  city          String
+  state         String
+  postalCode    String
+  country       String   @default("India")
+  isDefault     Boolean  @default(false)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+model B2BApplication {
+  id              String               @id @default(cuid())
+  customerId      String               @unique
+  customer        Customer             @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  businessName    String
+  ownerName       String
+  contactNumber   String
+  email           String
+  businessType    String
+  gstNumber       String?
+  panNumber       String?
+  businessAddress String
+  status          B2BApplicationStatus @default(PENDING)
+  reviewNotes     String?
+  reviewedById    String?
+  reviewedBy      AdminUser?           @relation("ReviewedByAdmin", fields: [reviewedById], references: [id])
+  reviewedAt      DateTime?
+  createdAt       DateTime             @default(now())
+  updatedAt       DateTime             @updatedAt
+  documents       B2BDocument[]
+}
+
+model B2BDocument {
+  id            String         @id @default(cuid())
+  applicationId String
+  application   B2BApplication @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  documentType  String
+  fileUrl       String
+  fileName      String
+  uploadedAt    DateTime       @default(now())
+}
+
+model Category {
+  id        String     @id @default(cuid())
+  name      String
+  slug      String     @unique
+  parentId  String?
+  parent    Category?  @relation("CategoryTree", fields: [parentId], references: [id])
+  children  Category[] @relation("CategoryTree")
+  imageUrl  String?
+  sortOrder Int        @default(0)
+  isActive  Boolean    @default(true)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+  products  Product[]
+}
+
+model Brand {
+  id         String    @id @default(cuid())
+  name       String    @unique
+  slug       String    @unique
+  logoUrl    String?
+  isFeatured Boolean   @default(false)
+  isActive   Boolean   @default(true)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  products   Product[]
+}
+
+model MobileBrand {
+  id        String        @id @default(cuid())
+  name      String        @unique
+  slug      String        @unique
+  logoUrl   String?
+  isActive  Boolean       @default(true)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  models    MobileModel[]
+}
+
+model MobileModel {
+  id            String                 @id @default(cuid())
+  mobileBrandId String
+  mobileBrand   MobileBrand            @relation(fields: [mobileBrandId], references: [id], onDelete: Cascade)
+  name          String
+  modelCode     String?
+  isActive      Boolean                @default(true)
+  createdAt     DateTime               @default(now())
+  updatedAt     DateTime               @updatedAt
+  products      ProductCompatibility[]
+
+  @@unique([mobileBrandId, name])
+}
+
+model Product {
+  id             String                  @id @default(cuid())
+  name           String
+  slug           String                  @unique
+  sku            String                  @unique
+  description    String?
+  specifications Json?
+  categoryId     String
+  category       Category                @relation(fields: [categoryId], references: [id])
+  brandId        String
+  brand          Brand                   @relation(fields: [brandId], references: [id])
+  retailPrice    Decimal                 @db.Decimal(10, 2)
+  wholesalePrice Decimal                 @db.Decimal(10, 2)
+  mrp            Decimal?                @db.Decimal(10, 2)
+  taxRate        Decimal                 @default(18.0) @db.Decimal(5, 2)
+  minOrderQtyB2B Int                     @default(1)
+  isBestSeller   Boolean                 @default(false)
+  isNewArrival   Boolean                 @default(false)
+  isFeatured     Boolean                 @default(false)
+  isActive       Boolean                 @default(true)
+  createdAt      DateTime                @default(now())
+  updatedAt      DateTime                @updatedAt
+  images         ProductImage[]
+  compatibility  ProductCompatibility[]
+  customPrices   CustomerSpecificPrice[]
+  inventory      Inventory?
+  stockMovements StockMovement[]
+  cartItems      CartItem[]
+  wishlistItems  WishlistItem[]
+  orderItems     OrderItem[]
+}
+
+model ProductImage {
+  id        String  @id @default(cuid())
+  productId String
+  product   Product @relation(fields: [productId], references: [id], onDelete: Cascade)
+  url       String
+  altText   String?
+  sortOrder Int     @default(0)
+  isPrimary Boolean @default(false)
+}
+
+model ProductCompatibility {
+  productId     String
+  mobileModelId String
+  product       Product     @relation(fields: [productId], references: [id], onDelete: Cascade)
+  mobileModel   MobileModel @relation(fields: [mobileModelId], references: [id], onDelete: Cascade)
+
+  @@id([productId, mobileModelId])
+}
+
+model CustomerSpecificPrice {
+  id          String    @id @default(cuid())
+  customerId  String
+  customer    Customer  @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  productId   String
+  product     Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  customPrice Decimal   @db.Decimal(10, 2)
+  validFrom   DateTime?
+  validUntil  DateTime?
+  isActive    Boolean   @default(true)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([customerId, productId])
+}
+
+model Inventory {
+  id                String   @id @default(cuid())
+  productId         String   @unique
+  product           Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  quantity          Int      @default(0)
+  reservedQty       Int      @default(0)
+  lowStockThreshold Int      @default(5)
+  warehouseLocation String?
+  updatedAt         DateTime @updatedAt
+}
+
+model StockMovement {
+  id               String            @id @default(cuid())
+  productId        String
+  product          Product           @relation(fields: [productId], references: [id], onDelete: Cascade)
+  type             StockMovementType
+  quantityDelta    Int
+  balanceAfter     Int
+  referenceType    String?
+  referenceId      String?
+  notes            String?
+  createdByAdminId String?
+  createdByAdmin   AdminUser?        @relation(fields: [createdByAdminId], references: [id])
+  createdAt        DateTime          @default(now())
+}
+
+model Cart {
+  id         String     @id @default(cuid())
+  customerId String     @unique
+  customer   Customer   @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  updatedAt  DateTime   @updatedAt
+  items      CartItem[]
+}
+
+model CartItem {
+  id        String   @id @default(cuid())
+  cartId    String
+  cart      Cart     @relation(fields: [cartId], references: [id], onDelete: Cascade)
+  productId String
+  product   Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  quantity  Int      @default(1)
+  addedAt   DateTime @default(now())
+
+  @@unique([cartId, productId])
+}
+
+model WishlistItem {
+  id         String   @id @default(cuid())
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  productId  String
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+
+  @@unique([customerId, productId])
+}
+
+model Coupon {
+  id                String       @id @default(cuid())
+  code              String       @unique
+  description       String?
+  discountType      DiscountType
+  discountValue     Decimal      @db.Decimal(10, 2)
+  minOrderAmount    Decimal?     @db.Decimal(10, 2)
+  maxDiscountAmount Decimal?     @db.Decimal(10, 2)
+  applicableTo      String       @default("ALL")
+  usageLimit        Int?
+  usedCount         Int          @default(0)
+  startsAt          DateTime?
+  expiresAt         DateTime?
+  isActive          Boolean      @default(true)
+  createdAt         DateTime     @default(now())
+  updatedAt         DateTime     @updatedAt
+}
+
+model Order {
+  id                   String               @id @default(cuid())
+  orderNumber          String               @unique
+  customerId           String
+  customer             Customer             @relation(fields: [customerId], references: [id])
+  customerTypeSnapshot CustomerType
+  shippingAddress      Json
+  subtotal             Decimal              @db.Decimal(10, 2)
+  discountAmount       Decimal              @default(0) @db.Decimal(10, 2)
+  taxAmount            Decimal              @default(0) @db.Decimal(10, 2)
+  shippingCharge       Decimal              @default(0) @db.Decimal(10, 2)
+  totalAmount          Decimal              @db.Decimal(10, 2)
+  couponCode           String?
+  status               OrderStatus          @default(PENDING)
+  paymentStatus        PaymentStatus        @default(PENDING)
+  notes                String?
+  createdAt            DateTime             @default(now())
+  updatedAt            DateTime             @updatedAt
+  items                OrderItem[]
+  statusHistory        OrderStatusHistory[]
+  payments             Payment[]
+}
+
+model OrderItem {
+  id                  String  @id @default(cuid())
+  orderId             String
+  order               Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId           String
+  product             Product @relation(fields: [productId], references: [id])
+  productNameSnapshot String
+  skuSnapshot         String
+  quantity            Int
+  unitPrice           Decimal @db.Decimal(10, 2)
+  totalPrice          Decimal @db.Decimal(10, 2)
+}
+
+model OrderStatusHistory {
+  id               String      @id @default(cuid())
+  orderId          String
+  order            Order       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  status           OrderStatus
+  notes            String?
+  changedByAdminId String?
+  changedByAdmin   AdminUser?  @relation(fields: [changedByAdminId], references: [id])
+  createdAt        DateTime    @default(now())
+}
+
+model Payment {
+  id               String        @id @default(cuid())
+  orderId          String
+  order            Order         @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  gateway          String        @default("CASHFREE")
+  gatewayOrderId   String        @unique
+  gatewayPaymentId String?
+  paymentSessionId String?
+  amount           Decimal       @db.Decimal(10, 2)
+  currency         String        @default("INR")
+  status           PaymentStatus @default(PENDING)
+  paymentMethod    String?
+  rawResponse      Json?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+}
+
+model PaymentWebhookLog {
+  id             String   @id @default(cuid())
+  gateway        String   @default("CASHFREE")
+  eventType      String
+  gatewayOrderId String?
+  signatureValid Boolean  @default(false)
+  payload        Json
+  processedAt    DateTime @default(now())
+}
+
+model Banner {
+  id          String   @id @default(cuid())
+  title       String
+  subtitle    String?
+  badgeText   String?
+  imageUrl    String
+  targetType  String?
+  targetValue String?
+  sortOrder   Int      @default(0)
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model Notification {
+  id         String           @id @default(cuid())
+  customerId String
+  customer   Customer         @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  type       NotificationType
+  title      String
+  body       String
+  data       Json?
+  isRead     Boolean          @default(false)
+  createdAt  DateTime         @default(now())
+}
+
+model AppSetting {
+  key       String   @id
+  value     Json
+  updatedAt DateTime @updatedAt
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorType  String
+  actorId    String
+  action     String
+  entityType String
+  entityId   String
+  metadata   Json?
+  ipAddress  String?
+  createdAt  DateTime @default(now())
+}
