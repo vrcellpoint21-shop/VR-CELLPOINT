@@ -1,0 +1,90 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { prisma } from "@/lib/prisma";
+import { verifyCustomerToken } from "@/lib/auth-security";
+
+const addressSchema = z.object({
+  label: z.string().trim().min(1).default("Shop"),
+  recipientName: z.string().trim().min(2),
+  phone: z.string().trim().regex(/^\d{10}$/),
+  line1: z.string().trim().min(3),
+  city: z.string().trim().min(2),
+  state: z.string().trim().min(2),
+  postalCode: z.string().trim().regex(/^\d{6}$/),
+  isDefault: z.boolean().default(false),
+});
+
+export async function GET(request: Request) {
+  const authHeader = request.headers.get("authorization");
+  const bearerToken = authHeader?.startsWith("Bearer ")
+    ? authHeader.slice(7)
+    : null;
+
+  if (!bearerToken) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const verified = await verifyCustomerToken(bearerToken, "access");
+  if (!verified) {
+    return NextResponse.json({ error: "Invalid token" }, { status: 401 });
+  }
+
+  const customer = await prisma.customer.findUnique({
+    where: { id: verified.sub },
+    select: {
+      id: true,
+      fullName: true,
+      email: true,
+      mobileNumber: true,
+      customerType: true,
+      addresses: { orderBy: { isDefault: "desc" } },
+      b2bApplication: { select: { businessName: true, status: true } },
+    },
+  });
+
+  if (!customer) {
+    return NextResponse.json({ error: "Customer not found" }, { status: 404 });
+  }
+
+  return NextResponse.json({ profile: customer });
+}
+
+export async function POST(request: Request) {
+  const authHeader = request.headers.get("authorization");
+  const bearerToken = authHeader?.startsWith("Bearer ")
+    ? authHeader.slice(7)
+    : null;
+
+  if (!bearerToken) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const verified = await verifyCustomerToken(bearerToken, "access");
+  if (!verified) {
+    return NextResponse.json({ error: "Invalid token" }, { status: 401 });
+  }
+
+  const raw = await request.json();
+  const parsed = addressSchema.safeParse(raw);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message ?? "Invalid address" },
+      { status: 400 }
+    );
+  }
+
+  const created = await prisma.$transaction(async (tx) => {
+    if (parsed.data.isDefault) {
+      await tx.customerAddress.updateMany({
+        where: { customerId: verified.sub },
+        data: { isDefault: false },
+      });
+    }
+    return tx.customerAddress.create({
+      data: {
+        customerId: verified.sub,
+        ...parsed.data,
+      },
+    });
+  });
+
+  return NextResponse.json({ address: created }, { status: 201 });
+}

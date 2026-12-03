@@ -4,15 +4,21 @@ import { SafeAreaProvider } from "react-native-safe-area-context";
 import { MobileUser } from "./src/lib/auth";
 import { B2BApplicationSummary } from "./src/lib/b2b";
 import { CartItem, OrderConfirmationSummary } from "./src/lib/cart";
+import { SavedAddress } from "./src/lib/catalog";
+import { HomeProductCard } from "./src/lib/home";
 import { B2BApplicationStatusScreen } from "./src/screens/B2BApplicationStatusScreen";
 import { B2BRegistrationScreen } from "./src/screens/B2BRegistrationScreen";
 import { CartScreen } from "./src/screens/CartScreen";
+import { CatalogScreen } from "./src/screens/CatalogScreen";
 import { CheckoutScreen } from "./src/screens/CheckoutScreen";
 import { HomeScreen } from "./src/screens/HomeScreen";
 import { LoginScreen } from "./src/screens/LoginScreen";
 import { OrderConfirmationScreen } from "./src/screens/OrderConfirmationScreen";
 import { OrdersScreen } from "./src/screens/OrdersScreen";
+import { ProductDetailsScreen } from "./src/screens/ProductDetailsScreen";
+import { ProfileScreen } from "./src/screens/ProfileScreen";
 import { SplashScreen } from "./src/screens/SplashScreen";
+import { WishlistScreen } from "./src/screens/WishlistScreen";
 
 type ScreenState =
   | "splash"
@@ -20,6 +26,10 @@ type ScreenState =
   | "b2b_register"
   | "b2b_status"
   | "home"
+  | "catalog"
+  | "product_details"
+  | "wishlist"
+  | "profile"
   | "cart"
   | "checkout"
   | "order_confirmation"
@@ -30,6 +40,9 @@ export default function App() {
   const [currentUser, setCurrentUser] = useState<MobileUser | null>(null);
   const [b2bSummary, setB2bSummary] = useState<B2BApplicationSummary | null>(null);
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
+  const [wishlistItems, setWishlistItems] = useState<HomeProductCard[]>([]);
+  const [selectedProduct, setSelectedProduct] = useState<HomeProductCard | null>(null);
+  const [addresses, setAddresses] = useState<SavedAddress[]>([]);
   const [lastOrder, setLastOrder] = useState<OrderConfirmationSummary | null>(null);
   const [orders, setOrders] = useState<OrderConfirmationSummary[]>([]);
 
@@ -49,7 +62,22 @@ export default function App() {
   const handleLogout = () => {
     setCurrentUser(null);
     setCartItems([]);
+    setWishlistItems([]);
     setScreen("login");
+  };
+
+  const handleAddToCart = (product: HomeProductCard, quantity = 1) => {
+    setCartItems((prev) => {
+      const existing = prev.find((i) => i.product.id === product.id);
+      if (existing) {
+        return prev.map((i) =>
+          i.product.id === product.id
+            ? { ...i, quantity: i.quantity + quantity }
+            : i
+        );
+      }
+      return [...prev, { product, quantity }];
+    });
   };
 
   const handleUpdateCartQty = (productId: string, nextQty: number) => {
@@ -66,6 +94,13 @@ export default function App() {
 
   const handleRemoveCartItem = (productId: string) => {
     setCartItems((prev) => prev.filter((i) => i.product.id !== productId));
+  };
+
+  const handleToggleWishlist = (product: HomeProductCard) => {
+    setWishlistItems((prev) => {
+      const exists = prev.some((i) => i.id === product.id);
+      return exists ? prev.filter((i) => i.id !== product.id) : [...prev, product];
+    });
   };
 
   return (
@@ -112,7 +147,70 @@ export default function App() {
           onLogout={handleLogout}
           onOpenCart={() => setScreen("cart")}
           onOpenOrders={() => setScreen("orders")}
+          onOpenCatalog={() => setScreen("catalog")}
+          onOpenWishlist={() => setScreen("wishlist")}
+          onOpenProfile={() => setScreen("profile")}
+          onSelectProduct={(p) => {
+            setSelectedProduct(p);
+            setScreen("product_details");
+          }}
           cartCountOverride={cartItems.reduce((s, i) => s + i.quantity, 0)}
+          wishlistCountOverride={wishlistItems.length}
+        />
+      )}
+      {screen === "catalog" && currentUser && (
+        <CatalogScreen
+          customerType={currentUser.customerType}
+          onBack={() => setScreen("home")}
+          onSelectProduct={(p) => {
+            setSelectedProduct(p);
+            setScreen("product_details");
+          }}
+          onAddToCart={(p) => handleAddToCart(p, 1)}
+        />
+      )}
+      {screen === "product_details" && currentUser && selectedProduct && (
+        <ProductDetailsScreen
+          product={selectedProduct}
+          customerType={currentUser.customerType}
+          isWishlisted={wishlistItems.some((i) => i.id === selectedProduct.id)}
+          onBack={() => setScreen("catalog")}
+          onToggleWishlist={handleToggleWishlist}
+          onAddToCart={(p, qty) => {
+            handleAddToCart(p, qty);
+            setScreen("cart");
+          }}
+        />
+      )}
+      {screen === "wishlist" && currentUser && (
+        <WishlistScreen
+          items={wishlistItems}
+          customerType={currentUser.customerType}
+          onBack={() => setScreen("home")}
+          onRemove={(id) =>
+            setWishlistItems((prev) => prev.filter((i) => i.id !== id))
+          }
+          onMoveToCart={(p) => {
+            handleAddToCart(p, 1);
+            setWishlistItems((prev) => prev.filter((i) => i.id !== p.id));
+            setScreen("cart");
+          }}
+        />
+      )}
+      {screen === "profile" && currentUser && (
+        <ProfileScreen
+          user={currentUser}
+          addresses={addresses}
+          onBack={() => setScreen("home")}
+          onAddAddress={(addr) => setAddresses((prev) => [...prev, addr])}
+          onOpenB2BStatus={() => {
+            if (b2bSummary) {
+              setScreen("b2b_status");
+            } else {
+              setScreen("b2b_register");
+            }
+          }}
+          onLogout={handleLogout}
         />
       )}
       {screen === "cart" && currentUser && (

@@ -30,7 +30,12 @@ interface HomeScreenProps {
   onLogout: () => void;
   onOpenCart?: () => void;
   onOpenOrders?: () => void;
+  onOpenCatalog?: () => void;
+  onOpenWishlist?: () => void;
+  onOpenProfile?: () => void;
+  onSelectProduct?: (product: HomeProductCard) => void;
   cartCountOverride?: number;
+  wishlistCountOverride?: number;
 }
 
 const BOTTOM_TABS: Array<{ key: BottomTabKey; label: string; glyph: string }> = [
@@ -46,7 +51,12 @@ export function HomeScreen({
   onLogout,
   onOpenCart,
   onOpenOrders,
+  onOpenCatalog,
+  onOpenWishlist,
+  onOpenProfile,
+  onSelectProduct,
   cartCountOverride,
+  wishlistCountOverride,
 }: HomeScreenProps) {
   const insets = useSafeAreaInsets();
   const [payload, setPayload] = useState<HomePayload>(createEmptyHomePayload);
@@ -150,7 +160,11 @@ export function HomeScreen({
             const applicablePrice = getApplicablePrice(product, user.customerType);
             const inStock = product.stockQty > 0;
             return (
-              <View key={product.id} style={styles.productCard}>
+              <Pressable
+                key={product.id}
+                onPress={() => onSelectProduct?.(product)}
+                style={styles.productCard}
+              >
                 <View style={styles.productImageBox}>
                   <Text style={styles.skuChip}>{product.sku}</Text>
                 </View>
@@ -172,7 +186,7 @@ export function HomeScreen({
                     {inStock ? "In Stock" : "Out of Stock"}
                   </Text>
                 </View>
-              </View>
+              </Pressable>
             );
           })}
         </ScrollView>
@@ -222,14 +236,22 @@ export function HomeScreen({
             </View>
 
             <Pressable
-              onPress={() => setActiveTab("wishlist")}
+              onPress={() => {
+                if (onOpenWishlist) {
+                  onOpenWishlist();
+                } else {
+                  setActiveTab("wishlist");
+                }
+              }}
               style={styles.iconButton}
               accessibilityLabel="Wishlist"
             >
               <Text style={styles.iconGlyph}>♡</Text>
-              {payload.wishlistCount > 0 ? (
+              {(wishlistCountOverride ?? payload.wishlistCount) > 0 ? (
                 <View style={styles.countBadge}>
-                  <Text style={styles.countBadgeText}>{payload.wishlistCount}</Text>
+                  <Text style={styles.countBadgeText}>
+                    {wishlistCountOverride ?? payload.wishlistCount}
+                  </Text>
                 </View>
               ) : null}
             </Pressable>
@@ -440,10 +462,18 @@ export function HomeScreen({
               key={tab.key}
               onPress={() => {
                 setActiveTab(tab.key);
-                if (tab.key === "orders" && onOpenOrders) {
+                if (tab.key === "categories" && onOpenCatalog) {
+                  onOpenCatalog();
+                } else if (tab.key === "wishlist" && onOpenWishlist) {
+                  onOpenWishlist();
+                } else if (tab.key === "orders" && onOpenOrders) {
                   onOpenOrders();
                 } else if (tab.key === "profile") {
-                  onLogout();
+                  if (onOpenProfile) {
+                    onOpenProfile();
+                  } else {
+                    onLogout();
+                  }
                 }
               }}
               style={styles.bottomTab}
@@ -464,7 +494,7 @@ export function HomeScreen({
                   isActive && styles.bottomTabLabelActive,
                 ]}
               >
-                {tab.key === "profile" ? "Sign Out" : tab.label}
+                {tab.label}
               </Text>
             </Pressable>
           );
