@@ -1,0 +1,73 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { categoryCreateSchema, slugify } from "@/lib/catalog";
+
+export async function GET() {
+  try {
+    const categories = await prisma.category.findMany({
+      include: {
+        parent: { select: { id: true, name: true } },
+        _count: { select: { products: true } },
+      },
+      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+    });
+
+    return NextResponse.json({
+      categories: categories.map((c) => ({
+        id: c.id,
+        name: c.name,
+        slug: c.slug,
+        parentId: c.parentId,
+        parentName: c.parent?.name ?? null,
+        sortOrder: c.sortOrder,
+        isActive: c.isActive,
+        productCount: c._count.products,
+      })),
+    });
+  } catch (error) {
+    console.error("Failed to fetch categories:", error);
+    return NextResponse.json(
+      { error: "Unable to load categories." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const raw = await request.json();
+    const parsed = categoryCreateSchema.safeParse(raw);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message ?? "Invalid category data." },
+        { status: 400 }
+      );
+    }
+
+    const slug = slugify(parsed.data.name);
+    const existing = await prisma.category.findUnique({ where: { slug } });
+    if (existing) {
+      return NextResponse.json(
+        { error: "A category with this name already exists." },
+        { status: 409 }
+      );
+    }
+
+    const created = await prisma.category.create({
+      data: {
+        name: parsed.data.name,
+        slug,
+        parentId: parsed.data.parentId || null,
+        sortOrder: parsed.data.sortOrder,
+      },
+    });
+
+    return NextResponse.json({ category: created }, { status: 201 });
+  } catch (error) {
+    console.error("Failed to create category:", error);
+    return NextResponse.json(
+      { error: "Unable to create category." },
+      { status: 500 }
+    );
+  }
+}

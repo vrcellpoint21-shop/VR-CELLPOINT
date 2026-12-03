@@ -1,11 +1,5 @@
-﻿import { ModulePlaceholder } from "@/components/admin/ModulePlaceholder";
+import { ProductsView } from "@/components/admin/ProductsView";
 
-export default function Page() {
-  return (
-    <ModulePlaceholder
-      title="Products"
-      description="Manage SKUs, specifications, variants, and product images."
-      scheduledDay="Day 4 & Day 8"
-    />
-  );
+export default function ProductsPage() {
+  return <ProductsView />;
 }

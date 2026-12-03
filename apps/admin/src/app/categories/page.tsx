@@ -1,11 +1,5 @@
-﻿import { ModulePlaceholder } from "@/components/admin/ModulePlaceholder";
+import { CategoriesBrandsView } from "@/components/admin/CategoriesBrandsView";
 
-export default function Page() {
-  return (
-    <ModulePlaceholder
-      title="Categories & Brands"
-      description="Manage product categories, subcategories, and spare-part brands."
-      scheduledDay="Day 4 & Day 8"
-    />
-  );
+export default function CategoriesPage() {
+  return <CategoriesBrandsView />;
 }

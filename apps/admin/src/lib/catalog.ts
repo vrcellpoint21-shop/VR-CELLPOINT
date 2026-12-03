@@ -1,0 +1,68 @@
+import { z } from "zod";
+import type { CustomerType } from "@prisma/client";
+
+export function slugify(input: string): string {
+  return input
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+export const categoryCreateSchema = z.object({
+  name: z.string().trim().min(2, "Category name is required"),
+  parentId: z.string().trim().optional().nullable(),
+  sortOrder: z.number().int().min(0).default(0),
+});
+
+export const brandCreateSchema = z.object({
+  name: z.string().trim().min(2, "Brand name is required"),
+  isFeatured: z.boolean().default(false),
+});
+
+export const mobileBrandCreateSchema = z.object({
+  name: z.string().trim().min(2, "Mobile brand name is required"),
+});
+
+export const mobileModelCreateSchema = z.object({
+  mobileBrandId: z.string().trim().min(1, "Mobile brand is required"),
+  name: z.string().trim().min(1, "Mobile model name is required"),
+  modelCode: z.string().trim().optional().nullable(),
+});
+
+export const productCreateSchema = z
+  .object({
+    name: z.string().trim().min(2, "Product name is required"),
+    sku: z.string().trim().min(2, "SKU is required").toUpperCase(),
+    description: z.string().trim().optional().nullable(),
+    categoryId: z.string().trim().min(1, "Category is required"),
+    brandId: z.string().trim().min(1, "Brand is required"),
+    retailPrice: z.number().positive("Retail price must be greater than 0"),
+    wholesalePrice: z.number().positive("Wholesale price must be greater than 0"),
+    mrp: z.number().positive().optional().nullable(),
+    taxRate: z.number().min(0).max(100).default(18),
+    minOrderQtyB2B: z.number().int().min(1).default(1),
+    initialStock: z.number().int().min(0).default(0),
+    lowStockThreshold: z.number().int().min(0).default(5),
+    isBestSeller: z.boolean().default(false),
+    isNewArrival: z.boolean().default(true),
+    isFeatured: z.boolean().default(false),
+    compatibleModelIds: z.array(z.string()).default([]),
+  })
+  .refine((data) => data.wholesalePrice <= data.retailPrice, {
+    message: "Wholesale price cannot exceed retail price",
+    path: ["wholesalePrice"],
+  });
+
+/**
+ * PRD §2.3 & §19: Never expose wholesalePrice unless customerType === "APPROVED_B2B".
+ */
+export function filterWholesalePriceForCustomer(
+  wholesalePrice: number,
+  customerType: CustomerType | null
+): number | undefined {
+  if (customerType === "APPROVED_B2B") {
+    return wholesalePrice;
+  }
+  return undefined;
+}

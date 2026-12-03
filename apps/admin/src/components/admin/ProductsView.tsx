@@ -1,0 +1,348 @@
+"use client";
+
+import { FormEvent, useEffect, useMemo, useState } from "react";
+import { AdminShell } from "./AdminShell";
+import { formatINR } from "@/lib/pricing";
+
+interface ProductRow {
+  id: string;
+  name: string;
+  sku: string;
+  categoryName: string;
+  brandName: string;
+  retailPrice: number;
+  wholesalePrice: number;
+  stockQty: number;
+  lowStockThreshold: number;
+  compatibleModels: string[];
+}
+
+interface SelectOption {
+  id: string;
+  name: string;
+}
+
+export function ProductsView() {
+  const [products, setProducts] = useState<ProductRow[]>([]);
+  const [categories, setCategories] = useState<SelectOption[]>([]);
+  const [brands, setBrands] = useState<SelectOption[]>([]);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [showForm, setShowForm] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(
+    null
+  );
+
+  const [name, setName] = useState("");
+  const [sku, setSku] = useState("");
+  const [categoryId, setCategoryId] = useState("");
+  const [brandId, setBrandId] = useState("");
+  const [retailPrice, setRetailPrice] = useState("");
+  const [wholesalePrice, setWholesalePrice] = useState("");
+  const [initialStock, setInitialStock] = useState("10");
+
+  const loadAll = async () => {
+    const [pRes, cRes, bRes] = await Promise.all([
+      fetch("/api/admin/products"),
+      fetch("/api/admin/categories"),
+      fetch("/api/admin/brands"),
+    ]);
+    const pJson = (await pRes.json()) as { products?: ProductRow[] };
+    const cJson = (await cRes.json()) as { categories?: SelectOption[] };
+    const bJson = (await bRes.json()) as { brands?: SelectOption[] };
+    setProducts(pJson.products ?? []);
+    setCategories(cJson.categories ?? []);
+    setBrands(bJson.brands ?? []);
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([
+      fetch("/api/admin/products"),
+      fetch("/api/admin/categories"),
+      fetch("/api/admin/brands"),
+    ])
+      .then(async ([pRes, cRes, bRes]) => {
+        const pJson = (await pRes.json()) as { products?: ProductRow[] };
+        const cJson = (await cRes.json()) as { categories?: SelectOption[] };
+        const bJson = (await bRes.json()) as { brands?: SelectOption[] };
+        if (!cancelled) {
+          setProducts(pJson.products ?? []);
+          setCategories(cJson.categories ?? []);
+          setBrands(bJson.brands ?? []);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setFeedback({ type: "err", text: "Unable to load products catalog." });
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const filteredProducts = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return products;
+    return products.filter(
+      (p) =>
+        p.name.toLowerCase().includes(q) ||
+        p.sku.toLowerCase().includes(q) ||
+        p.brandName.toLowerCase().includes(q) ||
+        p.categoryName.toLowerCase().includes(q)
+    );
+  }, [products, searchQuery]);
+
+  const handleCreateProduct = async (e: FormEvent) => {
+    e.preventDefault();
+    setFeedback(null);
+    setSaving(true);
+    try {
+      const res = await fetch("/api/admin/products", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name,
+          sku,
+          categoryId,
+          brandId,
+          retailPrice: Number(retailPrice),
+          wholesalePrice: Number(wholesalePrice),
+          initialStock: Number(initialStock),
+        }),
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setFeedback({ type: "err", text: json.error ?? "Failed to create product." });
+        return;
+      }
+      setName("");
+      setSku("");
+      setRetailPrice("");
+      setWholesalePrice("");
+      setInitialStock("10");
+      setShowForm(false);
+      setFeedback({ type: "ok", text: "Product created with initial inventory." });
+      await loadAll();
+    } catch {
+      setFeedback({ type: "err", text: "Network error creating product." });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <AdminShell searchQuery={searchQuery} onSearchChange={setSearchQuery}>
+      <div className="flex flex-col gap-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="font-display text-[28px] font-bold leading-tight text-on-surface">
+              Products Catalog
+            </h1>
+            <p className="text-sm text-on-surface-variant">
+              Manage spare parts SKUs, B2C retail &amp; B2B wholesale pricing, and stock.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setShowForm((prev) => !prev)}
+            className="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-on-primary hover:bg-secondary"
+          >
+            {showForm ? "Close Form" : "+ Add Product"}
+          </button>
+        </div>
+
+        {feedback ? (
+          <div
+            className={`rounded-lg px-4 py-3 text-sm font-medium ${
+              feedback.type === "ok"
+                ? "bg-success-container text-on-success-container"
+                : "bg-error-container text-on-error-container"
+            }`}
+          >
+            {feedback.text}
+          </div>
+        ) : null}
+
+        {showForm ? (
+          <form
+            onSubmit={(e) => void handleCreateProduct(e)}
+            className="rounded-xl border border-primary/30 bg-surface p-5 shadow-sm flex flex-col gap-4"
+          >
+            <h2 className="font-display text-base font-bold text-on-surface">
+              New Mobile Spare Part
+            </h2>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              <label className="flex flex-col gap-1 text-xs font-semibold text-on-surface">
+                Product Name
+                <input
+                  type="text"
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="e.g. iPhone 14 Pro OLED Display"
+                  className="rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-sm"
+                />
+              </label>
+              <label className="flex flex-col gap-1 text-xs font-semibold text-on-surface">
+                SKU
+                <input
+                  type="text"
+                  required
+                  value={sku}
+                  onChange={(e) => setSku(e.target.value.toUpperCase())}
+                  placeholder="e.g. VP-IP14P-DSP"
+                  className="rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 font-mono text-sm uppercase"
+                />
+              </label>
+              <label className="flex flex-col gap-1 text-xs font-semibold text-on-surface">
+                Category
+                <select
+                  required
+                  value={categoryId}
+                  onChange={(e) => setCategoryId(e.target.value)}
+                  className="rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-sm"
+                >
+                  <option value="">Select Category</option>
+                  {categories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex flex-col gap-1 text-xs font-semibold text-on-surface">
+                Brand
+                <select
+                  required
+                  value={brandId}
+                  onChange={(e) => setBrandId(e.target.value)}
+                  className="rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-sm"
+                >
+                  <option value="">Select Brand</option>
+                  {brands.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex flex-col gap-1 text-xs font-semibold text-on-surface">
+                Retail Price (₹)
+                <input
+                  type="number"
+                  required
+                  min={1}
+                  value={retailPrice}
+                  onChange={(e) => setRetailPrice(e.target.value)}
+                  className="rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-sm"
+                />
+              </label>
+              <label className="flex flex-col gap-1 text-xs font-semibold text-on-surface">
+                Wholesale Price (₹)
+                <input
+                  type="number"
+                  required
+                  min={1}
+                  value={wholesalePrice}
+                  onChange={(e) => setWholesalePrice(e.target.value)}
+                  className="rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-sm"
+                />
+              </label>
+              <label className="flex flex-col gap-1 text-xs font-semibold text-on-surface">
+                Initial Stock Qty
+                <input
+                  type="number"
+                  required
+                  min={0}
+                  value={initialStock}
+                  onChange={(e) => setInitialStock(e.target.value)}
+                  className="rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-sm"
+                />
+              </label>
+            </div>
+            <div className="flex justify-end">
+              <button
+                type="submit"
+                disabled={saving}
+                className="rounded-lg bg-primary px-5 py-2 text-xs font-semibold text-on-primary hover:bg-secondary disabled:opacity-60"
+              >
+                {saving ? "Saving..." : "Create Product"}
+              </button>
+            </div>
+          </form>
+        ) : null}
+
+        <div className="overflow-x-auto rounded-xl border border-outline-variant bg-surface shadow-sm">
+          {loading ? (
+            <div className="p-8 text-center text-sm text-on-surface-variant">
+              Loading products catalog...
+            </div>
+          ) : filteredProducts.length === 0 ? (
+            <div className="p-8 text-center">
+              <p className="text-sm font-semibold text-on-surface">
+                No products in catalog yet
+              </p>
+              <p className="mt-1 text-xs text-on-surface-variant">
+                Create a category and brand first, then click &ldquo;+ Add Product&rdquo; to publish spare parts.
+              </p>
+            </div>
+          ) : (
+            <table className="w-full border-collapse text-left">
+              <thead className="border-b border-outline-variant bg-surface-container-low">
+                <tr>
+                  <th className="px-4 py-3 text-xs font-semibold text-on-surface-variant">SKU</th>
+                  <th className="px-4 py-3 text-xs font-semibold text-on-surface-variant">Product</th>
+                  <th className="px-4 py-3 text-xs font-semibold text-on-surface-variant">Category</th>
+                  <th className="px-4 py-3 text-xs font-semibold text-on-surface-variant">Retail</th>
+                  <th className="px-4 py-3 text-xs font-semibold text-on-surface-variant">Wholesale</th>
+                  <th className="px-4 py-3 text-xs font-semibold text-on-surface-variant">Stock</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-outline-variant">
+                {filteredProducts.map((p) => (
+                  <tr key={p.id} className="hover:bg-surface-container-low">
+                    <td className="px-4 py-3 font-mono text-xs text-primary whitespace-nowrap">
+                      {p.sku}
+                    </td>
+                    <td className="px-4 py-3 text-sm font-semibold text-on-surface">
+                      {p.name}
+                      <span className="block text-xs font-normal text-on-surface-variant">
+                        {p.brandName}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-sm text-on-surface-variant">
+                      {p.categoryName}
+                    </td>
+                    <td className="px-4 py-3 text-sm font-semibold text-on-surface tabular-nums">
+                      {formatINR(p.retailPrice)}
+                    </td>
+                    <td className="px-4 py-3 text-sm font-semibold text-primary tabular-nums">
+                      {formatINR(p.wholesalePrice)}
+                    </td>
+                    <td className="px-4 py-3 text-xs">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 font-semibold tabular-nums ${
+                          p.stockQty <= p.lowStockThreshold
+                            ? "bg-warning-container text-on-warning-container"
+                            : "bg-success-container text-on-success-container"
+                        }`}
+                      >
+                        {p.stockQty} units
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </div>
+    </AdminShell>
+  );
+}
