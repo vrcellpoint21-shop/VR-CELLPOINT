@@ -1,6 +1,5 @@
 import React from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { Pressable, SafeAreaView, StyleSheet, Text, View } from "react-native";
 import { B2BApplicationSummary } from "../lib/b2b";
 import { COLORS } from "../theme/colors";
 

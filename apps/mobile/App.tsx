@@ -1,9 +1,5 @@
 import { useEffect, useState } from "react";
 import { StatusBar } from "expo-status-bar";
-import {
-  SafeAreaProvider,
-  initialWindowMetrics,
-} from "react-native-safe-area-context";
 import { MobileUser } from "./src/lib/auth";
 import { B2BApplicationSummary } from "./src/lib/b2b";
 import { CartItem, OrderConfirmationSummary } from "./src/lib/cart";
@@ -71,16 +67,8 @@ export default function App() {
     setCartItems((prev) => prev.filter((i) => i.product.id !== productId));
   };
 
-  const safeMetrics = initialWindowMetrics ?? {
-    frame: { x: 0, y: 0, width: 0, height: 0 },
-    insets: { top: 24, left: 0, right: 0, bottom: 0 },
-  };
-
   return (
-    <SafeAreaProvider
-      initialMetrics={safeMetrics}
-      style={{ flex: 1, backgroundColor: "#F7F2FC" }}
-    >
+    <>
       <StatusBar style="dark" />
       {screen === "splash" && <SplashScreen />}
       {screen === "login" && (
@@ -158,6 +146,6 @@ export default function App() {
       {screen === "orders" && (
         <OrdersScreen orders={orders} onBack={() => setScreen("home")} />
       )}
-    </SafeAreaProvider>
+    </>
   );
 }

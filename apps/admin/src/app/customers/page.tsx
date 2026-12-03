@@ -1,11 +1,5 @@
-﻿import { ModulePlaceholder } from "@/components/admin/ModulePlaceholder";
+import { CustomersView } from "@/components/admin/CustomersView";
 
-export default function Page() {
-  return (
-    <ModulePlaceholder
-      title="Customers"
-      description="Manage B2C and B2B customer accounts, statuses, and order history."
-      scheduledDay="Day 3 & Day 7"
-    />
-  );
+export default function CustomersPage() {
+  return <CustomersView />;
 }
