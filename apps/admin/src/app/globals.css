@@ -1,0 +1,27 @@
+@import "tailwindcss";
+
+:root {
+  --primary: #6500c8;
+  --secondary: #a020f0;
+  --accent: #c77dff;
+  --surface: #ffffff;
+  --background: #f7f2fc;
+  --foreground: #19131f;
+}
+
+@theme inline {
+  --color-primary: var(--primary);
+  --color-secondary: var(--secondary);
+  --color-accent: var(--accent);
+  --color-surface: var(--surface);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: Arial, Helvetica, sans-serif;
+}

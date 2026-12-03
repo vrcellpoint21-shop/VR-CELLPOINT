@@ -1,0 +1,17 @@
+{
+  "name": "vrcell-point",
+  "version": "1.0.0",
+  "private": true,
+  "description": "VRCELL POINT - B2C + B2B Mobile Spare Parts E-Commerce Platform",
+  "scripts": {
+    "dev:admin": "npm --prefix apps/admin run dev",
+    "build:admin": "npm --prefix apps/admin run build",
+    "lint:admin": "npm --prefix apps/admin run lint",
+    "typecheck:admin": "npm --prefix apps/admin run typecheck",
+    "dev:mobile": "npm --prefix apps/mobile run start",
+    "typecheck:mobile": "npm --prefix apps/mobile run typecheck",
+    "db:generate": "npm --prefix apps/admin run db:generate",
+    "db:migrate": "npm --prefix apps/admin run db:migrate",
+    "db:studio": "npm --prefix apps/admin run db:studio"
+  }
+}

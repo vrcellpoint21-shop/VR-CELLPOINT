@@ -1,0 +1,53 @@
+export const BRAND_COLORS = {
+  primaryPurple: "#6500C8",
+  secondaryPurple: "#A020F0",
+  lightPurple: "#C77DFF",
+  white: "#FFFFFF",
+  background: "#F7F2FC",
+  mainText: "#19131F",
+} as const;
+
+export const CUSTOMER_TYPES = {
+  B2C: "B2C",
+  B2B_APPLICANT: "B2B_APPLICANT",
+  APPROVED_B2B: "APPROVED_B2B",
+  REJECTED_B2B: "REJECTED_B2B",
+  SUSPENDED: "SUSPENDED",
+} as const;
+
+export type CustomerType = (typeof CUSTOMER_TYPES)[keyof typeof CUSTOMER_TYPES];
+
+export const B2B_APPLICATION_STATUSES = {
+  PENDING: "PENDING",
+  UNDER_REVIEW: "UNDER_REVIEW",
+  APPROVED: "APPROVED",
+  REJECTED: "REJECTED",
+  ADDITIONAL_DOCUMENTS_REQUIRED: "ADDITIONAL_DOCUMENTS_REQUIRED",
+} as const;
+
+export type B2BApplicationStatus =
+  (typeof B2B_APPLICATION_STATUSES)[keyof typeof B2B_APPLICATION_STATUSES];
+
+export const ORDER_STATUSES = {
+  PENDING: "PENDING",
+  CONFIRMED: "CONFIRMED",
+  PROCESSING: "PROCESSING",
+  PACKED: "PACKED",
+  SHIPPED: "SHIPPED",
+  OUT_FOR_DELIVERY: "OUT_FOR_DELIVERY",
+  DELIVERED: "DELIVERED",
+  CANCELLED: "CANCELLED",
+  RETURNED: "RETURNED",
+} as const;
+
+export type OrderStatus = (typeof ORDER_STATUSES)[keyof typeof ORDER_STATUSES];
+
+export const ADMIN_ROLES = {
+  SUPER_ADMIN: "SUPER_ADMIN",
+  ADMIN: "ADMIN",
+  PRODUCT_MANAGER: "PRODUCT_MANAGER",
+  INVENTORY_MANAGER: "INVENTORY_MANAGER",
+  ORDER_MANAGER: "ORDER_MANAGER",
+} as const;
+
+export type AdminRole = (typeof ADMIN_ROLES)[keyof typeof ADMIN_ROLES];
