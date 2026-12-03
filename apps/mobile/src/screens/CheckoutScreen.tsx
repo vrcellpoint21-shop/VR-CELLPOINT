@@ -2,13 +2,14 @@ import React, { useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from "react-native";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { getBottomBarPadding } from "../lib/safe-area";
 import { CustomerType } from "../lib/auth";
 import {
   CartItem,
@@ -39,6 +40,7 @@ export function CheckoutScreen({
   onBack,
   onOrderPlaced,
 }: CheckoutScreenProps) {
+  const insets = useSafeAreaInsets();
   const [recipientName, setRecipientName] = useState("");
   const [phone, setPhone] = useState("");
   const [line1, setLine1] = useState("");
@@ -92,7 +94,7 @@ export function CheckoutScreen({
   };
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
       <View style={styles.header}>
         <Pressable onPress={onBack} style={styles.backBtn}>
           <Text style={styles.backGlyph}>←</Text>
@@ -228,7 +230,12 @@ export function CheckoutScreen({
         </View>
       </ScrollView>
 
-      <View style={styles.bottomBar}>
+      <View
+        style={[
+          styles.bottomBar,
+          { paddingBottom: getBottomBarPadding(insets.bottom, 12) },
+        ]}
+      >
         <Pressable
           onPress={handlePlaceOrder}
           disabled={submitting}

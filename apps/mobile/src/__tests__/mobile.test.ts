@@ -11,6 +11,7 @@ import {
   formatINR,
   getApplicablePrice,
 } from "../lib/home";
+import { getBottomBarPadding } from "../lib/safe-area";
 
 describe("VRCELL POINT Mobile Auth & Pricing Guards", () => {
   it("allows wholesale prices strictly for APPROVED_B2B", () => {
@@ -91,5 +92,11 @@ describe("VRCELL POINT Mobile Home Helpers", () => {
     expect(filterHomeProducts(list, "A2890")).toHaveLength(1);
     expect(filterHomeProducts(list, "Samsung")).toHaveLength(0);
     expect(filterHomeProducts(list, "")).toHaveLength(1);
+  });
+
+  it("adjusts bottom bar padding for swipe vs 3-button navigation", () => {
+    expect(getBottomBarPadding(0, 8)).toBe(8);
+    expect(getBottomBarPadding(16, 8)).toBe(16);
+    expect(getBottomBarPadding(48, 8)).toBe(48);
   });
 });

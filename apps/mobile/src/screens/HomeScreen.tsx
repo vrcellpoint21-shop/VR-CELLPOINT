@@ -3,13 +3,14 @@ import {
   ActivityIndicator,
   Image,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from "react-native";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { getBottomBarPadding } from "../lib/safe-area";
 import { MobileUser, getTierLabel } from "../lib/auth";
 import {
   DEFAULT_QUICK_CATEGORIES,
@@ -47,6 +48,7 @@ export function HomeScreen({
   onOpenOrders,
   cartCountOverride,
 }: HomeScreenProps) {
+  const insets = useSafeAreaInsets();
   const [payload, setPayload] = useState<HomePayload>(createEmptyHomePayload);
   const [loading, setLoading] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -179,7 +181,7 @@ export function HomeScreen({
   );
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
       {/* Sticky Top Header */}
       <View style={styles.header}>
         <View style={styles.headerTopRow}>
@@ -425,7 +427,12 @@ export function HomeScreen({
       </ScrollView>
 
       {/* Fixed 5-Tab Bottom Navigation */}
-      <View style={styles.bottomNav}>
+      <View
+        style={[
+          styles.bottomNav,
+          { paddingBottom: getBottomBarPadding(insets.bottom, 8) },
+        ]}
+      >
         {BOTTOM_TABS.map((tab) => {
           const isActive = activeTab === tab.key;
           return (

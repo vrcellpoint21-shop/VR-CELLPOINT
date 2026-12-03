@@ -2,13 +2,14 @@ import React, { useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from "react-native";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { getBottomBarPadding } from "../lib/safe-area";
 import {
   B2BApplicationSummary,
   B2BBusinessCategory,
@@ -32,6 +33,7 @@ export function B2BRegistrationScreen({
   onBack,
   onSubmitted,
 }: B2BRegistrationScreenProps) {
+  const insets = useSafeAreaInsets();
   const [businessName, setBusinessName] = useState("");
   const [ownerName, setOwnerName] = useState("");
   const [contactNumber, setContactNumber] = useState("");
@@ -123,7 +125,7 @@ export function B2BRegistrationScreen({
   const licenseDoc = documents.find((d) => d.documentType === "SHOP_LICENSE");
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
       {/* Contextual Header */}
       <View style={styles.header}>
         <View style={styles.headerLeft}>
@@ -310,7 +312,12 @@ export function B2BRegistrationScreen({
       </ScrollView>
 
       {/* Sticky Submit Bar */}
-      <View style={styles.bottomBar}>
+      <View
+        style={[
+          styles.bottomBar,
+          { paddingBottom: getBottomBarPadding(insets.bottom, 12) },
+        ]}
+      >
         <Pressable
           onPress={handleSubmit}
           disabled={submitting}

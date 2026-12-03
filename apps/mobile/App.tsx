@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { StatusBar } from "expo-status-bar";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 import { MobileUser } from "./src/lib/auth";
 import { B2BApplicationSummary } from "./src/lib/b2b";
 import { CartItem, OrderConfirmationSummary } from "./src/lib/cart";
@@ -68,7 +69,7 @@ export default function App() {
   };
 
   return (
-    <>
+    <SafeAreaProvider>
       <StatusBar style="dark" />
       {screen === "splash" && <SplashScreen />}
       {screen === "login" && (
@@ -146,6 +147,6 @@ export default function App() {
       {screen === "orders" && (
         <OrdersScreen orders={orders} onBack={() => setScreen("home")} />
       )}
-    </>
+    </SafeAreaProvider>
   );
 }

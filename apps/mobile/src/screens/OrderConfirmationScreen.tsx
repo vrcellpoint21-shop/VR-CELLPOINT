@@ -1,5 +1,6 @@
 import React from "react";
-import { Pressable, SafeAreaView, StyleSheet, Text, View } from "react-native";
+import { Pressable, StyleSheet, Text, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { OrderConfirmationSummary } from "../lib/cart";
 import { formatINR } from "../lib/home";
 import { COLORS } from "../theme/colors";

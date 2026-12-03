@@ -1,12 +1,13 @@
 import React from "react";
 import {
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from "react-native";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { getBottomBarPadding } from "../lib/safe-area";
 import { CustomerType } from "../lib/auth";
 import { CartItem, calculateCartTotals } from "../lib/cart";
 import { formatINR, getApplicablePrice } from "../lib/home";
@@ -29,10 +30,11 @@ export function CartScreen({
   onRemoveItem,
   onProceedToCheckout,
 }: CartScreenProps) {
+  const insets = useSafeAreaInsets();
   const totals = calculateCartTotals({ items, customerType });
 
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
       <View style={styles.header}>
         <Pressable onPress={onBack} style={styles.backBtn} accessibilityLabel="Back">
           <Text style={styles.backGlyph}>←</Text>
@@ -151,7 +153,12 @@ export function CartScreen({
       </ScrollView>
 
       {items.length > 0 ? (
-        <View style={styles.bottomBar}>
+        <View
+          style={[
+            styles.bottomBar,
+            { paddingBottom: getBottomBarPadding(insets.bottom, 12) },
+          ]}
+        >
           <View>
             <Text style={styles.bottomLabel}>Total</Text>
             <Text style={styles.bottomAmount}>
