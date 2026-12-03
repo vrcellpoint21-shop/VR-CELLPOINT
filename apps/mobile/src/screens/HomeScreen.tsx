@@ -3,13 +3,13 @@ import {
   ActivityIndicator,
   Image,
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { MobileUser, getTierLabel } from "../lib/auth";
 import {
   DEFAULT_QUICK_CATEGORIES,

@@ -1,12 +1,12 @@
 import React from "react";
 import {
   Pressable,
-  SafeAreaView,
   ScrollView,
   StyleSheet,
   Text,
   View,
 } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { CustomerType } from "../lib/auth";
 import { CartItem, calculateCartTotals } from "../lib/cart";
 import { formatINR, getApplicablePrice } from "../lib/home";
