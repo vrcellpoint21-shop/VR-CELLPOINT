@@ -1,0 +1,95 @@
+import { describe, expect, it } from "vitest";
+import {
+  canViewWholesalePrice,
+  getTierLabel,
+  validateLoginInput,
+} from "../lib/auth";
+import {
+  HomeProductCard,
+  createEmptyHomePayload,
+  filterHomeProducts,
+  formatINR,
+  getApplicablePrice,
+} from "../lib/home";
+
+describe("VRCELL POINT Mobile Auth & Pricing Guards", () => {
+  it("allows wholesale prices strictly for APPROVED_B2B", () => {
+    expect(canViewWholesalePrice("APPROVED_B2B")).toBe(true);
+    expect(canViewWholesalePrice("B2C")).toBe(false);
+    expect(canViewWholesalePrice("B2B_APPLICANT")).toBe(false);
+    expect(canViewWholesalePrice("REJECTED_B2B")).toBe(false);
+    expect(canViewWholesalePrice("SUSPENDED")).toBe(false);
+  });
+
+  it("returns accurate server-verified tier labels", () => {
+    expect(getTierLabel("APPROVED_B2B")).toEqual({
+      label: "B2B Wholesale",
+      isWholesale: true,
+    });
+    expect(getTierLabel("B2B_APPLICANT")).toEqual({
+      label: "B2B Pending (Retail)",
+      isWholesale: false,
+    });
+    expect(getTierLabel("B2C")).toEqual({
+      label: "B2C Retail",
+      isWholesale: false,
+    });
+  });
+
+  it("validates email and 10-digit mobile login inputs", () => {
+    expect(validateLoginInput("", "secret123").valid).toBe(false);
+    expect(validateLoginInput("invalid-id", "secret123").valid).toBe(false);
+    expect(validateLoginInput("9876543210", "123").valid).toBe(false);
+
+    expect(validateLoginInput("Shop@VRCellPoint.com", "secret123")).toEqual({
+      valid: true,
+      normalizedIdentifier: "shop@vrcellpoint.com",
+    });
+
+    expect(validateLoginInput("98765 43210", "secret123")).toEqual({
+      valid: true,
+      normalizedIdentifier: "9876543210",
+    });
+  });
+});
+
+describe("VRCELL POINT Mobile Home Helpers", () => {
+  const sampleProduct: HomeProductCard = {
+    id: "p1",
+    name: "iPhone 14 Pro OLED Display Assembly",
+    sku: "VR-IP14P-DSP",
+    brand: "Apple",
+    category: "Displays",
+    compatibility: "iPhone 14 Pro A2890",
+    retailPrice: 8500,
+    wholesalePrice: 7100,
+    stockQty: 12,
+  };
+
+  it("never exposes wholesale price to unapproved customers", () => {
+    expect(getApplicablePrice(sampleProduct, "B2C")).toBe(8500);
+    expect(getApplicablePrice(sampleProduct, "B2B_APPLICANT")).toBe(8500);
+    expect(getApplicablePrice(sampleProduct, "APPROVED_B2B")).toBe(7100);
+  });
+
+  it("formats INR prices cleanly", () => {
+    expect(formatINR(8500)).toBe("₹8,500");
+    expect(formatINR(499)).toBe("₹499");
+  });
+
+  it("creates an empty backend-ready home payload without hardcoded products", () => {
+    const empty = createEmptyHomePayload();
+    expect(empty.bestSellers).toEqual([]);
+    expect(empty.newArrivals).toEqual([]);
+    expect(empty.recentlyViewed).toEqual([]);
+    expect(empty.categories.length).toBe(4);
+  });
+
+  it("filters products by name, SKU, brand, category, or compatibility", () => {
+    const list = [sampleProduct];
+    expect(filterHomeProducts(list, "VR-IP14P")).toHaveLength(1);
+    expect(filterHomeProducts(list, "A2890")).toHaveLength(1);
+    expect(filterHomeProducts(list, "Samsung")).toHaveLength(0);
+    expect(filterHomeProducts(list, "")).toHaveLength(1);
+  });
+});
