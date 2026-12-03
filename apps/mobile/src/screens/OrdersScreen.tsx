@@ -1,0 +1,186 @@
+import React from "react";
+import {
+  Pressable,
+  SafeAreaView,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
+import { OrderConfirmationSummary } from "../lib/cart";
+import { formatINR } from "../lib/home";
+import { COLORS } from "../theme/colors";
+
+interface OrdersScreenProps {
+  orders: OrderConfirmationSummary[];
+  onBack: () => void;
+}
+
+const TRACKING_STEPS = [
+  "Order Placed",
+  "Payment Confirmed",
+  "Packed at Warehouse",
+  "Out for Delivery",
+  "Delivered",
+];
+
+export function OrdersScreen({ orders, onBack }: OrdersScreenProps) {
+  return (
+    <SafeAreaView style={styles.safeArea}>
+      <View style={styles.header}>
+        <Pressable onPress={onBack} style={styles.backBtn} accessibilityLabel="Back">
+          <Text style={styles.backGlyph}>←</Text>
+        </Pressable>
+        <View>
+          <Text style={styles.headerTitle}>My Orders &amp; Tracking</Text>
+          <Text style={styles.headerSub}>{orders.length} recent orders</Text>
+        </View>
+      </View>
+
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
+        {orders.length === 0 ? (
+          <View style={styles.emptyCard}>
+            <Text style={styles.emptyTitle}>No orders placed yet</Text>
+            <Text style={styles.emptySub}>
+              Once you place an order, live status milestones and Cashfree payment confirmation will appear here.
+            </Text>
+            <Pressable onPress={onBack} style={styles.browseBtn}>
+              <Text style={styles.browseBtnText}>Explore Spare Parts</Text>
+            </Pressable>
+          </View>
+        ) : (
+          orders.map((order) => (
+            <View key={order.orderNumber} style={styles.orderCard}>
+              <View style={styles.orderHeader}>
+                <View>
+                  <Text style={styles.orderNum}>#{order.orderNumber}</Text>
+                  <Text style={styles.orderMeta}>
+                    {order.itemCount} units · {formatINR(order.totals.totalAmount)}
+                  </Text>
+                </View>
+                <View style={styles.badge}>
+                  <Text style={styles.badgeText}>{order.paymentStatus}</Text>
+                </View>
+              </View>
+
+              <View style={styles.timeline}>
+                {TRACKING_STEPS.map((step, idx) => {
+                  const active = idx === 0;
+                  return (
+                    <View key={step} style={styles.timelineRow}>
+                      <Text
+                        style={[
+                          styles.dot,
+                          active ? styles.dotActive : styles.dotIdle,
+                        ]}
+                      >
+                        {active ? "●" : "○"}
+                      </Text>
+                      <Text
+                        style={[
+                          styles.stepLabel,
+                          active ? styles.stepActive : styles.stepIdle,
+                        ]}
+                      >
+                        {step}
+                      </Text>
+                    </View>
+                  );
+                })}
+              </View>
+            </View>
+          ))
+        )}
+      </ScrollView>
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  safeArea: { flex: 1, backgroundColor: COLORS.background },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: COLORS.surface,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.outlineVariant,
+  },
+  backBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: COLORS.surfaceContainerLow,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  backGlyph: { fontSize: 18, color: COLORS.onSurface, fontWeight: "700" },
+  headerTitle: { fontSize: 17, fontWeight: "700", color: COLORS.onSurface },
+  headerSub: { fontSize: 12, color: COLORS.onSurfaceVariant },
+  scroll: { flex: 1 },
+  scrollContent: { padding: 16, gap: 14 },
+  emptyCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 16,
+    padding: 24,
+    borderWidth: 1,
+    borderColor: COLORS.outlineVariant,
+    alignItems: "center",
+    gap: 10,
+  },
+  emptyTitle: { fontSize: 16, fontWeight: "700", color: COLORS.onSurface },
+  emptySub: {
+    fontSize: 13,
+    color: COLORS.onSurfaceVariant,
+    textAlign: "center",
+    lineHeight: 19,
+  },
+  browseBtn: {
+    marginTop: 6,
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 18,
+    paddingVertical: 10,
+    borderRadius: 10,
+  },
+  browseBtnText: { color: COLORS.onPrimary, fontSize: 13, fontWeight: "700" },
+  orderCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 14,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: COLORS.outlineVariant,
+    gap: 14,
+  },
+  orderHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  orderNum: { fontSize: 15, fontWeight: "800", color: COLORS.primary },
+  orderMeta: { fontSize: 12, color: COLORS.onSurfaceVariant, marginTop: 2 },
+  badge: {
+    backgroundColor: COLORS.warningContainer,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  badgeText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: COLORS.onWarningContainer,
+  },
+  timeline: { gap: 8 },
+  timelineRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  dot: { fontSize: 14 },
+  dotActive: { color: COLORS.primary },
+  dotIdle: { color: COLORS.onSurfaceVariant },
+  stepLabel: { fontSize: 13 },
+  stepActive: { color: COLORS.onSurface, fontWeight: "700" },
+  stepIdle: { color: COLORS.onSurfaceVariant },
+});

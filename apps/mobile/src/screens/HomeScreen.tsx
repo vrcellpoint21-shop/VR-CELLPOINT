@@ -28,6 +28,7 @@ interface HomeScreenProps {
   user: MobileUser;
   onLogout: () => void;
   onOpenCart?: () => void;
+  onOpenOrders?: () => void;
   cartCountOverride?: number;
 }
 
@@ -43,6 +44,7 @@ export function HomeScreen({
   user,
   onLogout,
   onOpenCart,
+  onOpenOrders,
   cartCountOverride,
 }: HomeScreenProps) {
   const [payload, setPayload] = useState<HomePayload>(createEmptyHomePayload);
@@ -431,7 +433,9 @@ export function HomeScreen({
               key={tab.key}
               onPress={() => {
                 setActiveTab(tab.key);
-                if (tab.key === "profile") {
+                if (tab.key === "orders" && onOpenOrders) {
+                  onOpenOrders();
+                } else if (tab.key === "profile") {
                   onLogout();
                 }
               }}

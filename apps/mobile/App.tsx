@@ -10,6 +10,7 @@ import { CheckoutScreen } from "./src/screens/CheckoutScreen";
 import { HomeScreen } from "./src/screens/HomeScreen";
 import { LoginScreen } from "./src/screens/LoginScreen";
 import { OrderConfirmationScreen } from "./src/screens/OrderConfirmationScreen";
+import { OrdersScreen } from "./src/screens/OrdersScreen";
 import { SplashScreen } from "./src/screens/SplashScreen";
 
 type ScreenState =
@@ -20,7 +21,8 @@ type ScreenState =
   | "home"
   | "cart"
   | "checkout"
-  | "order_confirmation";
+  | "order_confirmation"
+  | "orders";
 
 export default function App() {
   const [screen, setScreen] = useState<ScreenState>("splash");
@@ -28,6 +30,7 @@ export default function App() {
   const [b2bSummary, setB2bSummary] = useState<B2BApplicationSummary | null>(null);
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [lastOrder, setLastOrder] = useState<OrderConfirmationSummary | null>(null);
+  const [orders, setOrders] = useState<OrderConfirmationSummary[]>([]);
 
   useEffect(() => {
     if (screen !== "splash") return;
@@ -107,6 +110,7 @@ export default function App() {
           user={currentUser}
           onLogout={handleLogout}
           onOpenCart={() => setScreen("cart")}
+          onOpenOrders={() => setScreen("orders")}
           cartCountOverride={cartItems.reduce((s, i) => s + i.quantity, 0)}
         />
       )}
@@ -127,6 +131,7 @@ export default function App() {
           onBack={() => setScreen("cart")}
           onOrderPlaced={(summary) => {
             setLastOrder(summary);
+            setOrders((prev) => [summary, ...prev]);
             setCartItems([]);
             setScreen("order_confirmation");
           }}
@@ -137,6 +142,9 @@ export default function App() {
           order={lastOrder}
           onContinueShopping={() => setScreen("home")}
         />
+      )}
+      {screen === "orders" && (
+        <OrdersScreen orders={orders} onBack={() => setScreen("home")} />
       )}
     </>
   );
