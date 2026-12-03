@@ -1,11 +1,5 @@
-﻿import { ModulePlaceholder } from "@/components/admin/ModulePlaceholder";
+import { SettingsView } from "@/components/admin/SettingsView";
 
-export default function Page() {
-  return (
-    <ModulePlaceholder
-      title="Settings"
-      description="Configure company profile, taxes, notifications, admin roles, and audit logs."
-      scheduledDay="Day 10"
-    />
-  );
+export default function SettingsPage() {
+  return <SettingsView />;
 }
