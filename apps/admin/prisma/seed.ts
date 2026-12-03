@@ -1,4 +1,5 @@
 import "dotenv/config";
+import bcrypt from "bcryptjs";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@prisma/client";
 import { Pool } from "pg";
@@ -139,7 +140,30 @@ async function main() {
     }
   }
 
-  console.log("Seeded VRCELL POINT RBAC roles and permissions.");
+  const superAdminRole = await prisma.role.findUnique({
+    where: { slug: "super_admin" },
+  });
+  if (superAdminRole) {
+    const defaultAdminEmail =
+      process.env.SEED_SUPER_ADMIN_EMAIL ?? "admin@vrcellpoint.com";
+    const defaultAdminPassword =
+      process.env.SEED_SUPER_ADMIN_PASSWORD ?? "Admin@123456";
+    const passwordHash = await bcrypt.hash(defaultAdminPassword, 10);
+
+    await prisma.adminUser.upsert({
+      where: { email: defaultAdminEmail },
+      update: {},
+      create: {
+        fullName: "Super Admin",
+        email: defaultAdminEmail,
+        passwordHash,
+        roleId: superAdminRole.id,
+        isActive: true,
+      },
+    });
+  }
+
+  console.log("Seeded VRCELL POINT RBAC roles, permissions, and Super Admin.");
 }
 
 main()
