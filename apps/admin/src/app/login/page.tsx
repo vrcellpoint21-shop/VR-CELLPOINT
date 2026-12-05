@@ -48,10 +48,11 @@ export default function AdminLoginPage() {
         <div className="flex flex-col items-center text-center mb-6">
           <div className="w-16 h-16 rounded-2xl border border-outline-variant bg-surface-container-low flex items-center justify-center mb-3">
             <Image
-              src="/logo.png"
+              src="/vr-logo.png"
               alt="VRCELL POINT"
               width={48}
               height={48}
+              unoptimized
               className="object-contain"
             />
           </div>

@@ -58,10 +58,11 @@ export function AdminSidebar({
         <Link href="/" className="flex items-center gap-2.5 focus:outline-none">
           <div className="w-9 h-9 rounded-full overflow-hidden border border-primary/20 bg-white p-0.5 shrink-0">
             <Image
-              src="/logo.png"
+              src="/vr-logo.png"
               alt="VRCELL POINT Logo"
               width={32}
               height={32}
+              unoptimized
               className="w-full h-full object-contain rounded-full"
               priority
             />
