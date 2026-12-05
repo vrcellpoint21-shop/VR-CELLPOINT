@@ -22,6 +22,8 @@ import {
   Users,
   Warehouse,
   Grid2x2,
+  Headset,
+  Truck,
   X,
 } from "lucide-react";
 import { ADMIN_NAV_GROUPS, type AdminNavIcon } from "@/lib/admin-nav";
@@ -42,6 +44,8 @@ const ICON_MAP: Record<AdminNavIcon, React.ComponentType<{ className?: string }>
   payments: CreditCard,
   promotions: Megaphone,
   banners: ImageIcon,
+  shipping: Truck,
+  support: Headset,
   reports: BarChart3,
   auditLogs: ScrollText,
   settings: Settings,

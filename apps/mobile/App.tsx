@@ -12,6 +12,7 @@ import {
   saveMobileSession,
 } from "./src/lib/session";
 import { B2BApplicationStatusScreen } from "./src/screens/B2BApplicationStatusScreen";
+import { B2BCreditLedgerScreen } from "./src/screens/B2BCreditLedgerScreen";
 import { B2BQuickOrderScreen } from "./src/screens/B2BQuickOrderScreen";
 import { B2BRegistrationScreen } from "./src/screens/B2BRegistrationScreen";
 import { CancelOrderScreen } from "./src/screens/CancelOrderScreen";
@@ -49,6 +50,7 @@ type ScreenState =
   | "b2b_register"
   | "b2b_status"
   | "b2b_quick_order"
+  | "b2b_credit_ledger"
   | "home"
   | "catalog"
   | "product_details"
@@ -290,6 +292,7 @@ export default function App() {
           }}
           onOpenNotifications={() => setScreen("notifications")}
           onOpenQuickOrder={() => setScreen("b2b_quick_order")}
+          onOpenCreditLedger={() => setScreen("b2b_credit_ledger")}
           onOpenSavedAddresses={() => setScreen("saved_addresses")}
           onOpenEditProfile={() => setScreen("edit_profile")}
           onOpenHelpSupport={() => setScreen("help_support")}
@@ -341,6 +344,13 @@ export default function App() {
           customerType={currentUser.customerType}
           onBack={() => setScreen("profile")}
           onSubmitLines={() => setScreen("cart")}
+        />
+      )}
+      {screen === "b2b_credit_ledger" && currentUser && (
+        <B2BCreditLedgerScreen
+          businessName={currentUser.fullName}
+          b2bSummary={b2bSummary}
+          onBack={() => setScreen("profile")}
         />
       )}
       {screen === "return_request" && lastOrder && (

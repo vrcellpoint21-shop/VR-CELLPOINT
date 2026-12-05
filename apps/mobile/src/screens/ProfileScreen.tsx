@@ -20,6 +20,7 @@ interface ProfileScreenProps {
   onOpenB2BStatus: () => void;
   onOpenNotifications?: () => void;
   onOpenQuickOrder?: () => void;
+  onOpenCreditLedger?: () => void;
   onOpenSavedAddresses?: () => void;
   onOpenEditProfile?: () => void;
   onOpenHelpSupport?: () => void;
@@ -35,6 +36,7 @@ export function ProfileScreen({
   onOpenB2BStatus,
   onOpenNotifications,
   onOpenQuickOrder,
+  onOpenCreditLedger,
   onOpenSavedAddresses,
   onOpenEditProfile,
   onOpenHelpSupport,
@@ -96,6 +98,11 @@ export function ProfileScreen({
           {onOpenQuickOrder ? (
             <Pressable onPress={onOpenQuickOrder} style={styles.linkBtn}>
               <Text style={styles.linkBtnText}>B2B Quick Order Pad (SKU) →</Text>
+            </Pressable>
+          ) : null}
+          {onOpenCreditLedger ? (
+            <Pressable onPress={onOpenCreditLedger} style={styles.linkBtn}>
+              <Text style={styles.linkBtnText}>B2B Credit &amp; Ledger →</Text>
             </Pressable>
           ) : null}
           {onOpenNotifications ? (
