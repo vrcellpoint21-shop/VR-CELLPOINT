@@ -123,7 +123,7 @@ export async function GET(request: Request) {
         id: c.id,
         name: c.name,
         iconName: "smartphone",
-        accentBg: "#ECDCFF",
+        accentBg: "#DBEAFE",
       })),
       brands: brands.map((b) => ({
         id: b.id,

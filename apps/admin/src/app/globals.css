@@ -1,31 +1,31 @@
 @import "tailwindcss";
 
 :root {
-  --primary: #6500c8;
+  --primary: #0052cc;
   --on-primary: #ffffff;
-  --primary-container: #ecdcff;
-  --on-primary-container: #280056;
-  --secondary: #8d00d9;
+  --primary-container: #dbeafe;
+  --on-primary-container: #001d4d;
+  --secondary: #0070f3;
   --on-secondary: #ffffff;
-  --secondary-purple: #a020f0;
-  --light-purple: #c77dff;
-  --secondary-container: #f3daff;
-  --on-secondary-container: #2f004c;
+  --secondary-purple: #00a8ff;
+  --light-purple: #60c5ff;
+  --secondary-container: #e0f2fe;
+  --on-secondary-container: #00325b;
 
-  --background: #f7f2fc;
-  --on-background: #19131f;
+  --background: #f4f8ff;
+  --on-background: #0f172a;
   --surface: #ffffff;
-  --on-surface: #19131f;
+  --on-surface: #0f172a;
   --surface-container-lowest: #ffffff;
-  --surface-container-low: #fbf7fe;
-  --surface-container: #f7f2fc;
-  --surface-container-high: #efe6fa;
-  --surface-container-highest: #e6d9f5;
-  --surface-variant: #eadef4;
-  --on-surface-variant: #544b5e;
+  --surface-container-low: #f8faff;
+  --surface-container: #f4f8ff;
+  --surface-container-high: #e8f0fe;
+  --surface-container-highest: #dce7fd;
+  --surface-variant: #e2ecfc;
+  --on-surface-variant: #475569;
 
-  --outline: #7c7486;
-  --outline-variant: #d8cce6;
+  --outline: #64748b;
+  --outline-variant: #cbd8ee;
 
   --success: #137333;
   --on-success: #ffffff;

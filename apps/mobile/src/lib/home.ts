@@ -55,7 +55,7 @@ export const DEFAULT_QUICK_CATEGORIES = [
 ] as const;
 
 export const DEFAULT_FEATURED_CATEGORIES: HomeCategory[] = [
-  { id: "displays", name: "Displays", iconName: "smartphone", accentBg: "#ECDCFF" },
+  { id: "displays", name: "Displays", iconName: "smartphone", accentBg: "#DBEAFE" },
   { id: "batteries", name: "Batteries", iconName: "battery", accentBg: "#E6F4EA" },
   { id: "cameras", name: "Cameras", iconName: "camera", accentBg: "#E8F0FE" },
   { id: "charging", name: "Charging", iconName: "zap", accentBg: "#FEF3C7" },
