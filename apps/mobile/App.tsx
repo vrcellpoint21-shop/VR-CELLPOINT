@@ -6,11 +6,17 @@ import { B2BApplicationSummary } from "./src/lib/b2b";
 import { CartItem, OrderConfirmationSummary } from "./src/lib/cart";
 import { SavedAddress } from "./src/lib/catalog";
 import { HomeProductCard } from "./src/lib/home";
+import {
+  clearMobileSession,
+  loadMobileSession,
+  saveMobileSession,
+} from "./src/lib/session";
 import { B2BApplicationStatusScreen } from "./src/screens/B2BApplicationStatusScreen";
 import { B2BRegistrationScreen } from "./src/screens/B2BRegistrationScreen";
 import { CartScreen } from "./src/screens/CartScreen";
 import { CatalogScreen } from "./src/screens/CatalogScreen";
 import { CheckoutScreen } from "./src/screens/CheckoutScreen";
+import { ForgotPasswordScreen } from "./src/screens/ForgotPasswordScreen";
 import { HomeScreen } from "./src/screens/HomeScreen";
 import { LoginScreen } from "./src/screens/LoginScreen";
 import { OnboardingScreen } from "./src/screens/OnboardingScreen";
@@ -26,6 +32,7 @@ type ScreenState =
   | "splash"
   | "onboarding"
   | "login"
+  | "forgot_password"
   | "register"
   | "b2b_register"
   | "b2b_status"
@@ -52,14 +59,26 @@ export default function App() {
 
   useEffect(() => {
     if (screen !== "splash") return;
-    const timer = setTimeout(() => {
-      setScreen("onboarding");
+    let active = true;
+    const timer = setTimeout(async () => {
+      const saved = await loadMobileSession();
+      if (!active) return;
+      if (saved?.user) {
+        setCurrentUser(saved.user);
+        setScreen("home");
+      } else {
+        setScreen("onboarding");
+      }
     }, 1500);
-    return () => clearTimeout(timer);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
   }, [screen]);
 
   const handleLoginSuccess = (user: MobileUser) => {
     setCurrentUser(user);
+    void saveMobileSession({ accessToken: "", refreshToken: "", user });
     setScreen("home");
   };
 
@@ -67,6 +86,7 @@ export default function App() {
     setCurrentUser(null);
     setCartItems([]);
     setWishlistItems([]);
+    void clearMobileSession();
     setScreen("login");
   };
 
@@ -117,6 +137,7 @@ export default function App() {
       {screen === "login" && (
         <LoginScreen
           onLoginSuccess={handleLoginSuccess}
+          onPressForgotPassword={() => setScreen("forgot_password")}
           onPressRegister={(mode) => {
             if (mode === "B2B") {
               setScreen("b2b_register");
@@ -125,6 +146,9 @@ export default function App() {
             }
           }}
         />
+      )}
+      {screen === "forgot_password" && (
+        <ForgotPasswordScreen onBack={() => setScreen("login")} />
       )}
       {screen === "register" && (
         <RegisterScreen
