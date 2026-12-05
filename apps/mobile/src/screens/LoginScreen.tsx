@@ -84,8 +84,14 @@ export function LoginScreen({
         return;
       }
 
-      // Preview flow when backend API URL is not configured
-      setOtpSent(true);
+      // Preview/test mode when backend API URL is not configured:
+      // 9876543210 is treated as registered (OTP: 123456); any other number shows Register options.
+      if (validation.normalized === "9876543210") {
+        setDevOtpHint("123456");
+        setOtpSent(true);
+      } else {
+        setUnregisteredPrompt(true);
+      }
     } catch {
       setErrorMessage(
         "Unable to reach VRCELL POINT servers. Please check your connection."
@@ -143,6 +149,11 @@ export function LoginScreen({
         return;
       }
 
+      if (!apiBase && otpCheck.normalized !== "123456") {
+        setErrorMessage("Invalid OTP. For test mode, use OTP 123456.");
+        return;
+      }
+
       onLoginSuccess({
         id: "session-preview",
         fullName: "Customer",
@@ -177,15 +188,11 @@ export function LoginScreen({
                 accessibilityLabel="VRCELL POINT Logo"
               />
             </View>
-            <Text style={styles.brandTitle}>VRCELL POINT</Text>
+            <Text style={styles.brandTitle}>VRShop1</Text>
             <Text style={styles.brandSubtitle}>Mobile Spare Parts</Text>
           </View>
 
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>Sign in with Mobile</Text>
-            <Text style={styles.cardSubtitle}>
-              Enter your registered 10-digit mobile number to receive a one-time verification code
-            </Text>
 
             {errorMessage ? (
               <View style={styles.errorBanner} accessibilityRole="alert">
@@ -305,10 +312,15 @@ export function LoginScreen({
                 <Text style={styles.linkText}>Resend OTP</Text>
               </Pressable>
             ) : null}
+            {!process.env.EXPO_PUBLIC_API_URL ? (
+              <Text style={styles.testHint}>
+                Test Registered: 9876543210 (OTP: 123456) · Any other number shows registration options
+              </Text>
+            ) : null}
           </View>
 
           <View style={styles.footer}>
-            <Text style={styles.footerPrompt}>New to VRCELL POINT?</Text>
+            <Text style={styles.footerPrompt}>New to VRShop1?</Text>
             <View style={styles.registerRow}>
               <Pressable
                 onPress={() => onPressRegister?.("B2C")}
@@ -528,6 +540,12 @@ const styles = StyleSheet.create({
   resendBtn: {
     marginTop: 12,
     alignItems: "center",
+  },
+  testHint: {
+    marginTop: 12,
+    fontSize: 11,
+    color: COLORS.onSurfaceVariant,
+    textAlign: "center",
   },
   footer: {
     marginTop: 20,
