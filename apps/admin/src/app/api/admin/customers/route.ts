@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { CustomerType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { requireAdminSession } from "@/lib/admin-guard";
 
 export async function GET() {
   try {
@@ -37,6 +38,9 @@ export async function GET() {
 
 export async function PATCH(request: Request) {
   try {
+    const guard = await requireAdminSession("customers.write");
+    if (!guard.ok) return guard.response;
+
     const body = (await request.json()) as {
       customerId?: string;
       action?: "SUSPEND" | "ACTIVATE";
@@ -75,7 +79,7 @@ export async function PATCH(request: Request) {
       await tx.auditLog.create({
         data: {
           actorType: "ADMIN",
-          actorId: "system-admin",
+          actorId: guard.session.sub,
           action: `CUSTOMER_${body.action}`,
           entityType: "Customer",
           entityId: c.id,

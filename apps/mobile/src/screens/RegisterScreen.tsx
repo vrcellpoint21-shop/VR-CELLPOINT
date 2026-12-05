@@ -15,7 +15,10 @@ import { COLORS } from "../theme/colors";
 
 interface RegisterScreenProps {
   onBack: () => void;
-  onRegistered: (user: MobileUser) => void;
+  onRegistered: (
+    user: MobileUser,
+    tokens?: { accessToken: string; refreshToken: string }
+  ) => void;
   onSwitchToB2B: () => void;
 }
 
@@ -71,13 +74,23 @@ export function RegisterScreen({
             accountType: "B2C",
           }),
         });
-        const json = (await res.json()) as { error?: string; user?: MobileUser };
+        const json = (await res.json()) as {
+          error?: string;
+          user?: MobileUser;
+          accessToken?: string;
+          refreshToken?: string;
+        };
         if (!res.ok) {
           setError(json.error ?? "Unable to register.");
           return;
         }
         if (json.user) {
-          onRegistered(json.user);
+          onRegistered(
+            json.user,
+            json.accessToken && json.refreshToken
+              ? { accessToken: json.accessToken, refreshToken: json.refreshToken }
+              : undefined
+          );
           return;
         }
       }

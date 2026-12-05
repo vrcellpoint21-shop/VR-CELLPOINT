@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireAdminSession } from "@/lib/admin-guard";
 import {
   DEFAULT_APP_SETTINGS,
   appSettingsSchema,
@@ -29,6 +30,9 @@ export async function GET() {
 
 export async function PUT(request: Request) {
   try {
+    const guard = await requireAdminSession("settings.write");
+    if (!guard.ok) return guard.response;
+
     const raw = await request.json();
     const parsed = appSettingsSchema.safeParse(raw);
     if (!parsed.success) {
@@ -48,7 +52,7 @@ export async function PUT(request: Request) {
       await tx.auditLog.create({
         data: {
           actorType: "ADMIN",
-          actorId: "system-admin",
+          actorId: guard.session.sub,
           action: "APP_SETTINGS_UPDATED",
           entityType: "AppSetting",
           entityId: SETTINGS_KEY,

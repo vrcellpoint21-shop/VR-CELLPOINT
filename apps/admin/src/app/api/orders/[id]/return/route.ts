@@ -1,0 +1,62 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { prisma } from "@/lib/prisma";
+import { verifyCustomerToken } from "@/lib/auth-security";
+
+const returnSchema = z.object({
+  reason: z.string().trim().min(3),
+  notes: z.string().trim().optional(),
+});
+
+export async function POST(
+  request: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const authHeader = request.headers.get("authorization");
+  const token = authHeader?.startsWith("Bearer ") ? authHeader.slice(7) : null;
+  if (!token) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  const verified = await verifyCustomerToken(token, "access");
+  if (!verified) {
+    return NextResponse.json({ error: "Invalid token" }, { status: 401 });
+  }
+
+  const { id } = await context.params;
+  const raw = await request.json();
+  const parsed = returnSchema.safeParse(raw);
+  if (!parsed.success) {
+    return NextResponse.json({ error: "Return reason is required." }, { status: 400 });
+  }
+
+  const order = await prisma.order.findFirst({
+    where: {
+      OR: [{ id }, { orderNumber: id }],
+      customerId: verified.sub,
+    },
+  });
+
+  if (!order) {
+    return NextResponse.json({ error: "Order not found." }, { status: 404 });
+  }
+
+  const updated = await prisma.$transaction(async (tx) => {
+    const o = await tx.order.update({
+      where: { id: order.id },
+      data: { status: "RETURNED" },
+    });
+    await tx.orderStatusHistory.create({
+      data: {
+        orderId: order.id,
+        status: "RETURNED",
+        notes: `${parsed.data.reason}${
+          parsed.data.notes ? ` — ${parsed.data.notes}` : ""
+        }`,
+      },
+    });
+    return o;
+  });
+
+  return NextResponse.json({ order: updated });
+}

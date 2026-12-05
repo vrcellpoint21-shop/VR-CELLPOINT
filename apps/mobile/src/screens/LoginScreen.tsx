@@ -16,7 +16,10 @@ import { MobileUser, validateLoginInput } from "../lib/auth";
 import { COLORS } from "../theme/colors";
 
 interface LoginScreenProps {
-  onLoginSuccess: (user: MobileUser) => void;
+  onLoginSuccess: (
+    user: MobileUser,
+    tokens?: { accessToken: string; refreshToken: string }
+  ) => void;
   onPressForgotPassword?: () => void;
   onPressRegister?: (accountMode: "B2C" | "B2B") => void;
 }
@@ -66,8 +69,17 @@ export function LoginScreen({
           return;
         }
 
-        const data = (await response.json()) as { user: MobileUser };
-        onLoginSuccess(data.user);
+        const data = (await response.json()) as {
+          user: MobileUser;
+          accessToken?: string;
+          refreshToken?: string;
+        };
+        onLoginSuccess(
+          data.user,
+          data.accessToken && data.refreshToken
+            ? { accessToken: data.accessToken, refreshToken: data.refreshToken }
+            : undefined
+        );
         return;
       }
 

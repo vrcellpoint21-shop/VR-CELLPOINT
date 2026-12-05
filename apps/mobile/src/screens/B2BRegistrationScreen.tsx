@@ -19,6 +19,7 @@ import {
 import { COLORS } from "../theme/colors";
 
 interface B2BRegistrationScreenProps {
+  accessToken?: string;
   onBack: () => void;
   onSubmitted: (summary: B2BApplicationSummary) => void;
 }
@@ -30,6 +31,7 @@ const BUSINESS_CATEGORIES: B2BBusinessCategory[] = [
 ];
 
 export function B2BRegistrationScreen({
+  accessToken,
   onBack,
   onSubmitted,
 }: B2BRegistrationScreenProps) {
@@ -87,7 +89,10 @@ export function B2BRegistrationScreen({
       if (apiBase) {
         const res = await fetch(`${apiBase}/api/b2b/register`, {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+          },
           body: JSON.stringify({
             businessName: businessName.trim(),
             ownerName: ownerName.trim(),

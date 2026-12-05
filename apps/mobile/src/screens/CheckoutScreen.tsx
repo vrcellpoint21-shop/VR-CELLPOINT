@@ -24,6 +24,7 @@ import { COLORS } from "../theme/colors";
 interface CheckoutScreenProps {
   items: CartItem[];
   customerType: CustomerType;
+  accessToken?: string;
   onBack: () => void;
   onOrderPlaced: (summary: OrderConfirmationSummary) => void;
 }
@@ -37,6 +38,7 @@ const PAYMENT_OPTIONS = [
 export function CheckoutScreen({
   items,
   customerType,
+  accessToken,
   onBack,
   onOrderPlaced,
 }: CheckoutScreenProps) {
@@ -75,6 +77,45 @@ export function CheckoutScreen({
 
     setSubmitting(true);
     try {
+      const apiBase = process.env.EXPO_PUBLIC_API_URL;
+      if (apiBase && accessToken) {
+        const res = await fetch(`${apiBase}/api/orders/checkout`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${accessToken}`,
+          },
+          body: JSON.stringify({
+            items: items.map((i) => ({
+              productId: i.product.id,
+              quantity: i.quantity,
+            })),
+            shippingAddress: address,
+            couponCode: couponCode.trim() || null,
+            paymentMethod,
+          }),
+        });
+        const json = (await res.json()) as {
+          error?: string;
+          orderNumber?: string;
+          paymentStatus?: string;
+          totals?: typeof totals;
+        };
+        if (!res.ok || !json.orderNumber) {
+          setErrorMessage(json.error ?? "Unable to complete checkout.");
+          return;
+        }
+        onOrderPlaced({
+          orderNumber: json.orderNumber,
+          paymentStatus: json.paymentStatus ?? "INITIATED",
+          paymentMethod,
+          itemCount: items.reduce((sum, i) => sum + i.quantity, 0),
+          totals: json.totals ?? totals,
+          shippingAddress: address,
+        });
+        return;
+      }
+
       const orderNumber = `VR-${new Date()
         .toISOString()
         .slice(2, 10)
@@ -88,6 +129,8 @@ export function CheckoutScreen({
         totals,
         shippingAddress: address,
       });
+    } catch {
+      setErrorMessage("Network error placing order. Please try again.");
     } finally {
       setSubmitting(false);
     }

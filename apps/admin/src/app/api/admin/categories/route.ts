@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireAdminSession } from "@/lib/admin-guard";
 import { categoryCreateSchema, slugify } from "@/lib/catalog";
 
 export async function GET() {
@@ -70,4 +71,22 @@ export async function POST(request: Request) {
       { status: 500 }
     );
   }
+}
+
+export async function DELETE(request: Request) {
+  const guard = await requireAdminSession("categories.write");
+  if (!guard.ok) return guard.response;
+
+  const { searchParams } = new URL(request.url);
+  const id = searchParams.get("id");
+  if (!id) {
+    return NextResponse.json({ error: "Category id is required." }, { status: 400 });
+  }
+
+  await prisma.category.update({
+    where: { id },
+    data: { isActive: false },
+  });
+
+  return NextResponse.json({ ok: true });
 }

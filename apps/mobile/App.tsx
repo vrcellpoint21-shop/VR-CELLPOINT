@@ -58,6 +58,7 @@ type ScreenState =
 export default function App() {
   const [screen, setScreen] = useState<ScreenState>("splash");
   const [currentUser, setCurrentUser] = useState<MobileUser | null>(null);
+  const [accessToken, setAccessToken] = useState<string>("");
   const [b2bSummary, setB2bSummary] = useState<B2BApplicationSummary | null>(null);
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [wishlistItems, setWishlistItems] = useState<HomeProductCard[]>([]);
@@ -75,6 +76,7 @@ export default function App() {
       if (!active) return;
       if (saved?.user) {
         setCurrentUser(saved.user);
+        setAccessToken(saved.accessToken ?? "");
         setScreen("home");
       } else {
         setScreen("onboarding");
@@ -86,14 +88,25 @@ export default function App() {
     };
   }, [screen]);
 
-  const handleLoginSuccess = (user: MobileUser) => {
+  const handleLoginSuccess = (
+    user: MobileUser,
+    tokens?: { accessToken: string; refreshToken: string }
+  ) => {
     setCurrentUser(user);
-    void saveMobileSession({ accessToken: "", refreshToken: "", user });
+    const nextAccess = tokens?.accessToken ?? "";
+    const nextRefresh = tokens?.refreshToken ?? "";
+    setAccessToken(nextAccess);
+    void saveMobileSession({
+      accessToken: nextAccess,
+      refreshToken: nextRefresh,
+      user,
+    });
     setScreen("home");
   };
 
   const handleLogout = () => {
     setCurrentUser(null);
+    setAccessToken("");
     setCartItems([]);
     setWishlistItems([]);
     void clearMobileSession();
@@ -169,6 +182,7 @@ export default function App() {
       )}
       {screen === "b2b_register" && (
         <B2BRegistrationScreen
+          accessToken={accessToken}
           onBack={() => setScreen("login")}
           onSubmitted={(summary) => {
             setB2bSummary(summary);
@@ -194,6 +208,7 @@ export default function App() {
       {screen === "home" && currentUser && (
         <HomeScreen
           user={currentUser}
+          accessToken={accessToken}
           onLogout={handleLogout}
           onOpenCart={() => setScreen("cart")}
           onOpenOrders={() => setScreen("orders")}
@@ -302,6 +317,7 @@ export default function App() {
         <CheckoutScreen
           items={cartItems}
           customerType={currentUser.customerType}
+          accessToken={accessToken}
           onBack={() => setScreen("cart")}
           onOrderPlaced={(summary) => {
             setLastOrder(summary);

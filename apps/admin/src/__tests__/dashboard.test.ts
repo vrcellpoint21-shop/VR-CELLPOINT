@@ -1,4 +1,18 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("@/lib/prisma", () => ({
+  prisma: {
+    customer: { count: vi.fn().mockResolvedValue(0) },
+    b2BApplication: {
+      count: vi.fn().mockResolvedValue(0),
+      findMany: vi.fn().mockResolvedValue([]),
+    },
+    product: { count: vi.fn().mockResolvedValue(0) },
+    brand: { count: vi.fn().mockResolvedValue(0) },
+    order: { findMany: vi.fn().mockResolvedValue([]) },
+    inventory: { findMany: vi.fn().mockResolvedValue([]) },
+  },
+}));
 import { ADMIN_NAV_GROUPS } from "../lib/admin-nav";
 import {
   createEmptyDashboardData,

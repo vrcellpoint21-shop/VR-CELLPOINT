@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireAdminSession } from "@/lib/admin-guard";
 import {
   computeAvailableStock,
   stockAdjustmentSchema,
@@ -71,6 +72,9 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
+    const guard = await requireAdminSession("inventory.write");
+    if (!guard.ok) return guard.response;
+
     const raw = await request.json();
     const parsed = stockAdjustmentSchema.safeParse(raw);
     if (!parsed.success) {
@@ -124,7 +128,7 @@ export async function POST(request: Request) {
       await tx.auditLog.create({
         data: {
           actorType: "ADMIN",
-          actorId: "system-admin",
+          actorId: guard.session.sub,
           action: "STOCK_ADJUSTED",
           entityType: "Inventory",
           entityId: updated.id,

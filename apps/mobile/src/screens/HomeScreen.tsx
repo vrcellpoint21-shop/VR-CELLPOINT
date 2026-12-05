@@ -27,6 +27,7 @@ type BottomTabKey = "home" | "categories" | "wishlist" | "orders" | "profile";
 
 interface HomeScreenProps {
   user: MobileUser;
+  accessToken?: string;
   onLogout: () => void;
   onOpenCart?: () => void;
   onOpenOrders?: () => void;
@@ -48,6 +49,7 @@ const BOTTOM_TABS: Array<{ key: BottomTabKey; label: string; glyph: string }> = 
 
 export function HomeScreen({
   user,
+  accessToken,
   onLogout,
   onOpenCart,
   onOpenOrders,
@@ -77,7 +79,9 @@ export function HomeScreen({
 
     let cancelled = false;
     setLoading(true);
-    fetch(`${apiBase}/api/mobile/home`)
+    fetch(`${apiBase}/api/mobile/home`, {
+      headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
+    })
       .then(async (res) => {
         if (!res.ok) throw new Error("Failed to load home feed");
         return (await res.json()) as HomePayload;

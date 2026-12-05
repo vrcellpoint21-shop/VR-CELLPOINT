@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import type { B2BApplicationStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { requireAdminSession } from "@/lib/admin-guard";
 import { resolveCustomerTypeForB2BStatus } from "@/lib/b2b";
 
 const ALLOWED_DECISIONS: B2BApplicationStatus[] = [
@@ -15,6 +16,9 @@ export async function POST(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const guard = await requireAdminSession("b2b.review");
+    if (!guard.ok) return guard.response;
+
     const { id } = await context.params;
     const body = (await request.json()) as {
       status?: B2BApplicationStatus;
@@ -48,7 +52,7 @@ export async function POST(
       await tx.auditLog.create({
         data: {
           actorType: "ADMIN",
-          actorId: "system-admin",
+          actorId: guard.session.sub,
           action: `B2B_APPLICATION_${body.status}`,
           entityType: "B2BApplication",
           entityId: app.id,
