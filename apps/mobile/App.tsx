@@ -12,6 +12,7 @@ import {
   saveMobileSession,
 } from "./src/lib/session";
 import { B2BApplicationStatusScreen } from "./src/screens/B2BApplicationStatusScreen";
+import { B2BQuickOrderScreen } from "./src/screens/B2BQuickOrderScreen";
 import { B2BRegistrationScreen } from "./src/screens/B2BRegistrationScreen";
 import { CartScreen } from "./src/screens/CartScreen";
 import { CatalogScreen } from "./src/screens/CatalogScreen";
@@ -19,12 +20,17 @@ import { CheckoutScreen } from "./src/screens/CheckoutScreen";
 import { ForgotPasswordScreen } from "./src/screens/ForgotPasswordScreen";
 import { HomeScreen } from "./src/screens/HomeScreen";
 import { LoginScreen } from "./src/screens/LoginScreen";
+import {
+  MobileNotificationItem,
+  NotificationsScreen,
+} from "./src/screens/NotificationsScreen";
 import { OnboardingScreen } from "./src/screens/OnboardingScreen";
 import { OrderConfirmationScreen } from "./src/screens/OrderConfirmationScreen";
 import { OrdersScreen } from "./src/screens/OrdersScreen";
 import { ProductDetailsScreen } from "./src/screens/ProductDetailsScreen";
 import { ProfileScreen } from "./src/screens/ProfileScreen";
 import { RegisterScreen } from "./src/screens/RegisterScreen";
+import { ReturnRequestScreen } from "./src/screens/ReturnRequestScreen";
 import { SplashScreen } from "./src/screens/SplashScreen";
 import { WishlistScreen } from "./src/screens/WishlistScreen";
 
@@ -36,15 +42,18 @@ type ScreenState =
   | "register"
   | "b2b_register"
   | "b2b_status"
+  | "b2b_quick_order"
   | "home"
   | "catalog"
   | "product_details"
   | "wishlist"
   | "profile"
+  | "notifications"
   | "cart"
   | "checkout"
   | "order_confirmation"
-  | "orders";
+  | "orders"
+  | "return_request";
 
 export default function App() {
   const [screen, setScreen] = useState<ScreenState>("splash");
@@ -56,6 +65,7 @@ export default function App() {
   const [addresses, setAddresses] = useState<SavedAddress[]>([]);
   const [lastOrder, setLastOrder] = useState<OrderConfirmationSummary | null>(null);
   const [orders, setOrders] = useState<OrderConfirmationSummary[]>([]);
+  const [notifications, setNotifications] = useState<MobileNotificationItem[]>([]);
 
   useEffect(() => {
     if (screen !== "splash") return;
@@ -250,7 +260,32 @@ export default function App() {
               setScreen("b2b_register");
             }
           }}
+          onOpenNotifications={() => setScreen("notifications")}
+          onOpenQuickOrder={() => setScreen("b2b_quick_order")}
           onLogout={handleLogout}
+        />
+      )}
+      {screen === "notifications" && (
+        <NotificationsScreen
+          notifications={notifications}
+          onBack={() => setScreen("profile")}
+          onMarkAllRead={() =>
+            setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })))
+          }
+        />
+      )}
+      {screen === "b2b_quick_order" && currentUser && (
+        <B2BQuickOrderScreen
+          customerType={currentUser.customerType}
+          onBack={() => setScreen("profile")}
+          onSubmitLines={() => setScreen("cart")}
+        />
+      )}
+      {screen === "return_request" && lastOrder && (
+        <ReturnRequestScreen
+          orderNumber={lastOrder.orderNumber}
+          onBack={() => setScreen("orders")}
+          onSubmitReturn={() => setScreen("orders")}
         />
       )}
       {screen === "cart" && currentUser && (

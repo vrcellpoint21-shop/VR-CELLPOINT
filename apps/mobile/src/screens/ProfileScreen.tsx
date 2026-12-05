@@ -18,6 +18,8 @@ interface ProfileScreenProps {
   onBack: () => void;
   onAddAddress: (address: SavedAddress) => void;
   onOpenB2BStatus: () => void;
+  onOpenNotifications?: () => void;
+  onOpenQuickOrder?: () => void;
   onLogout: () => void;
 }
 
@@ -27,6 +29,8 @@ export function ProfileScreen({
   onBack,
   onAddAddress,
   onOpenB2BStatus,
+  onOpenNotifications,
+  onOpenQuickOrder,
   onLogout,
 }: ProfileScreenProps) {
   const tier = getTierLabel(user.customerType);
@@ -81,6 +85,16 @@ export function ProfileScreen({
           <Pressable onPress={onOpenB2BStatus} style={styles.linkBtn}>
             <Text style={styles.linkBtnText}>View B2B Application Status →</Text>
           </Pressable>
+          {onOpenQuickOrder ? (
+            <Pressable onPress={onOpenQuickOrder} style={styles.linkBtn}>
+              <Text style={styles.linkBtnText}>B2B Quick Order Pad (SKU) →</Text>
+            </Pressable>
+          ) : null}
+          {onOpenNotifications ? (
+            <Pressable onPress={onOpenNotifications} style={styles.linkBtn}>
+              <Text style={styles.linkBtnText}>Notifications &amp; Alerts →</Text>
+            </Pressable>
+          ) : null}
         </View>
 
         <View style={styles.card}>

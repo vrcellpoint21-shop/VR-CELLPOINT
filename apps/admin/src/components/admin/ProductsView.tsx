@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { AdminShell } from "./AdminShell";
 import { formatINR } from "@/lib/pricing";
@@ -148,13 +149,21 @@ export function ProductsView() {
               Manage spare parts SKUs, B2C retail &amp; B2B wholesale pricing, and stock.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => setShowForm((prev) => !prev)}
-            className="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-on-primary hover:bg-secondary"
-          >
-            {showForm ? "Close Form" : "+ Add Product"}
-          </button>
+          <div className="flex items-center gap-2">
+            <Link
+              href="/products/import"
+              className="rounded-lg border border-outline-variant bg-surface px-3.5 py-2 text-xs font-semibold text-on-surface hover:border-primary"
+            >
+              Bulk CSV Import
+            </Link>
+            <button
+              type="button"
+              onClick={() => setShowForm((prev) => !prev)}
+              className="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-on-primary hover:bg-secondary"
+            >
+              {showForm ? "Close Form" : "+ Add Product"}
+            </button>
+          </div>
         </div>
 
         {feedback ? (

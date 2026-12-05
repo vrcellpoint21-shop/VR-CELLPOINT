@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import type { OrderStatus } from "@prisma/client";
 import { AdminShell } from "./AdminShell";
@@ -148,7 +149,9 @@ export function OrdersView() {
                 {filteredOrders.map((order) => (
                   <tr key={order.id} className="hover:bg-surface-container-low">
                     <td className="px-4 py-3 font-mono text-xs font-semibold text-primary whitespace-nowrap">
-                      {order.orderNumber}
+                      <Link href={`/orders/${order.id}`} className="hover:underline">
+                        {order.orderNumber}
+                      </Link>
                     </td>
                     <td className="px-4 py-3 text-sm font-semibold text-on-surface">
                       {order.customerName}
