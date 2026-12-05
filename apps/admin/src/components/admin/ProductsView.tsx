@@ -28,6 +28,11 @@ export function ProductsView() {
   const [categories, setCategories] = useState<SelectOption[]>([]);
   const [brands, setBrands] = useState<SelectOption[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("");
+  const [brandFilter, setBrandFilter] = useState("");
+  const [stockFilter, setStockFilter] = useState<
+    "ALL" | "IN_STOCK" | "LOW_STOCK" | "OUT_OF_STOCK"
+  >("ALL");
   const [showForm, setShowForm] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -89,15 +94,25 @@ export function ProductsView() {
 
   const filteredProducts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return products;
-    return products.filter(
-      (p) =>
+    return products.filter((p) => {
+      const matchSearch =
+        !q ||
         p.name.toLowerCase().includes(q) ||
         p.sku.toLowerCase().includes(q) ||
         p.brandName.toLowerCase().includes(q) ||
-        p.categoryName.toLowerCase().includes(q)
-    );
-  }, [products, searchQuery]);
+        p.categoryName.toLowerCase().includes(q);
+      const matchCat = !categoryFilter || p.categoryName === categoryFilter;
+      const matchBrand = !brandFilter || p.brandName === brandFilter;
+      const matchStock =
+        stockFilter === "ALL" ||
+        (stockFilter === "OUT_OF_STOCK" && p.stockQty <= 0) ||
+        (stockFilter === "LOW_STOCK" &&
+          p.stockQty > 0 &&
+          p.stockQty <= p.lowStockThreshold) ||
+        (stockFilter === "IN_STOCK" && p.stockQty > p.lowStockThreshold);
+      return matchSearch && matchCat && matchBrand && matchStock;
+    });
+  }, [products, searchQuery, categoryFilter, brandFilter, stockFilter]);
 
   const handleCreateProduct = async (e: FormEvent) => {
     e.preventDefault();
@@ -286,6 +301,63 @@ export function ProductsView() {
             </div>
           </form>
         ) : null}
+
+        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-outline-variant bg-surface p-3.5 shadow-sm">
+          <select
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
+            aria-label="Filter by category"
+            className="rounded-lg border border-outline-variant bg-surface-container-low px-3 py-1.5 text-xs font-medium text-on-surface"
+          >
+            <option value="">All Categories</option>
+            {categories.map((c) => (
+              <option key={c.id} value={c.name}>
+                {c.name}
+              </option>
+            ))}
+          </select>
+          <select
+            value={brandFilter}
+            onChange={(e) => setBrandFilter(e.target.value)}
+            aria-label="Filter by brand"
+            className="rounded-lg border border-outline-variant bg-surface-container-low px-3 py-1.5 text-xs font-medium text-on-surface"
+          >
+            <option value="">All Brands</option>
+            {brands.map((b) => (
+              <option key={b.id} value={b.name}>
+                {b.name}
+              </option>
+            ))}
+          </select>
+          <select
+            value={stockFilter}
+            onChange={(e) =>
+              setStockFilter(
+                e.target.value as "ALL" | "IN_STOCK" | "LOW_STOCK" | "OUT_OF_STOCK"
+              )
+            }
+            aria-label="Filter by stock status"
+            className="rounded-lg border border-outline-variant bg-surface-container-low px-3 py-1.5 text-xs font-medium text-on-surface"
+          >
+            <option value="ALL">All Stock Status</option>
+            <option value="IN_STOCK">In Stock</option>
+            <option value="LOW_STOCK">Low Stock</option>
+            <option value="OUT_OF_STOCK">Out of Stock</option>
+          </select>
+          {(categoryFilter || brandFilter || stockFilter !== "ALL") ? (
+            <button
+              type="button"
+              onClick={() => {
+                setCategoryFilter("");
+                setBrandFilter("");
+                setStockFilter("ALL");
+              }}
+              className="text-xs font-semibold text-primary hover:underline"
+            >
+              Reset Filters
+            </button>
+          ) : null}
+        </div>
 
         <div className="overflow-x-auto rounded-xl border border-outline-variant bg-surface shadow-sm">
           {loading ? (

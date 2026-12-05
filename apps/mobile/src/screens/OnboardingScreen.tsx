@@ -44,17 +44,23 @@ export function OnboardingScreen({ onFinish }: OnboardingScreenProps) {
   return (
     <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
       <View style={styles.topRow}>
-        <Image
-          source={require("../../assets/logo.png")}
-          style={styles.logo}
-          resizeMode="contain"
-        />
+        <View style={styles.brandRow}>
+          <Image
+            source={require("../../assets/logo.png")}
+            style={styles.logo}
+            resizeMode="contain"
+          />
+          <Text style={styles.brandText}>VRShop1</Text>
+        </View>
         <Pressable onPress={onFinish} hitSlop={8}>
           <Text style={styles.skipText}>Skip</Text>
         </Pressable>
       </View>
 
       <View style={styles.center}>
+        <View style={styles.tierPill}>
+          <Text style={styles.tierPillText}>B2C Retail &amp; B2B Wholesale</Text>
+        </View>
         <View style={styles.badge}>
           <Text style={styles.badgeText}>{current.badge}</Text>
         </View>
@@ -109,9 +115,24 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 14,
   },
-  logo: { width: 40, height: 40 },
+  logo: { width: 38, height: 38, borderRadius: 10 },
+  brandRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  brandText: { fontSize: 18, fontWeight: "800", color: COLORS.primary },
   skipText: { fontSize: 14, fontWeight: "700", color: COLORS.primary },
   center: { paddingHorizontal: 24, alignItems: "center", gap: 14 },
+  tierPill: {
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.outlineVariant,
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  tierPillText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: COLORS.primary,
+  },
   badge: {
     backgroundColor: COLORS.primaryContainer,
     paddingHorizontal: 12,

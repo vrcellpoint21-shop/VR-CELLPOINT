@@ -46,6 +46,18 @@ export function ReturnRequestScreen({
       </View>
 
       <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+        <View style={styles.summaryCard}>
+          <View style={styles.summaryHeader}>
+            <Text style={styles.summaryTitle}>Order #{orderNumber}</Text>
+            <View style={styles.eligiblePill}>
+              <Text style={styles.eligibleText}>7-Day Return Eligible</Text>
+            </View>
+          </View>
+          <Text style={styles.summarySub}>
+            Ensure original warranty seal and protective film are intact before pickup.
+          </Text>
+        </View>
+
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>Select Return Reason</Text>
           {REASONS.map((r) => {
@@ -69,7 +81,7 @@ export function ReturnRequestScreen({
             );
           })}
 
-          <Text style={styles.sectionTitle}>Additional Details</Text>
+          <Text style={styles.sectionTitle}>Additional Notes</Text>
           <TextInput
             value={notes}
             onChangeText={setNotes}
@@ -77,6 +89,13 @@ export function ReturnRequestScreen({
             multiline
             style={styles.textArea}
           />
+        </View>
+
+        <View style={styles.refundCard}>
+          <Text style={styles.refundTitle}>Refund to Original UPI / Wallet</Text>
+          <Text style={styles.refundSub}>
+            Instant refund initiated within 24 hours after quality inspection at our hub.
+          </Text>
         </View>
       </ScrollView>
 
@@ -121,7 +140,33 @@ const styles = StyleSheet.create({
   headerTitle: { fontSize: 17, fontWeight: "700", color: COLORS.onSurface },
   headerSub: { fontSize: 12, color: COLORS.onSurfaceVariant },
   scroll: { flex: 1 },
-  scrollContent: { padding: 16 },
+  scrollContent: { padding: 16, gap: 12 },
+  summaryCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 14,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: COLORS.outlineVariant,
+    gap: 6,
+  },
+  summaryHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+  },
+  summaryTitle: { fontSize: 15, fontWeight: "700", color: COLORS.onSurface },
+  eligiblePill: {
+    backgroundColor: COLORS.successContainer,
+    paddingHorizontal: 10,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  eligibleText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: COLORS.onSuccessContainer,
+  },
+  summarySub: { fontSize: 12, color: COLORS.onSurfaceVariant, lineHeight: 18 },
   card: {
     backgroundColor: COLORS.surface,
     borderRadius: 14,
@@ -153,6 +198,24 @@ const styles = StyleSheet.create({
     padding: 12,
     fontSize: 13,
     textAlignVertical: "top",
+  },
+  refundCard: {
+    backgroundColor: COLORS.primaryContainer,
+    borderRadius: 14,
+    padding: 14,
+    borderWidth: 1,
+    borderColor: COLORS.outlineVariant,
+    gap: 4,
+  },
+  refundTitle: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: COLORS.onPrimaryContainer,
+  },
+  refundSub: {
+    fontSize: 12,
+    color: COLORS.onSurfaceVariant,
+    lineHeight: 17,
   },
   bottomBar: {
     backgroundColor: COLORS.surface,

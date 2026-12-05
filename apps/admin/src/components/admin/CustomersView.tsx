@@ -18,6 +18,7 @@ export function CustomersView() {
   const [customers, setCustomers] = useState<CustomerRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
+  const [typeFilter, setTypeFilter] = useState<"ALL" | "B2C" | "B2B">("ALL");
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(
     null
   );
@@ -46,17 +47,29 @@ export function CustomersView() {
     };
   }, []);
 
+  const counts = useMemo(() => {
+    const b2b = customers.filter((c) => c.customerType === "APPROVED_B2B").length;
+    const b2c = customers.length - b2b;
+    return { all: customers.length, b2c, b2b };
+  }, [customers]);
+
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    if (!q) return customers;
-    return customers.filter(
-      (c) =>
+    return customers.filter((c) => {
+      const matchesType =
+        typeFilter === "ALL" ||
+        (typeFilter === "B2B" && c.customerType === "APPROVED_B2B") ||
+        (typeFilter === "B2C" && c.customerType !== "APPROVED_B2B");
+      if (!matchesType) return false;
+      if (!q) return true;
+      return (
         c.fullName.toLowerCase().includes(q) ||
         c.email.toLowerCase().includes(q) ||
         c.mobileNumber.includes(q) ||
         (c.businessName ?? "").toLowerCase().includes(q)
-    );
-  }, [customers, searchQuery]);
+      );
+    });
+  }, [customers, searchQuery, typeFilter]);
 
   const toggleStatus = async (customer: CustomerRow) => {
     const action = customer.isActive ? "SUSPEND" : "ACTIVATE";
@@ -80,13 +93,37 @@ export function CustomersView() {
   return (
     <AdminShell searchQuery={searchQuery} onSearchChange={setSearchQuery}>
       <div className="flex flex-col gap-6">
-        <div>
-          <h1 className="font-display text-[28px] font-bold leading-tight text-on-surface">
-            Customers Directory
-          </h1>
-          <p className="text-sm text-on-surface-variant">
-            Manage B2C retail buyers, B2B partners, and account suspension status.
-          </p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="font-display text-[28px] font-bold leading-tight text-on-surface">
+              Customers Directory
+            </h1>
+            <p className="text-sm text-on-surface-variant">
+              Manage B2C retail buyers, B2B partners, and account suspension status.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {(
+              [
+                { key: "ALL", label: `All (${counts.all})` },
+                { key: "B2C", label: `B2C Retail (${counts.b2c})` },
+                { key: "B2B", label: `B2B Wholesale (${counts.b2b})` },
+              ] as const
+            ).map((pill) => (
+              <button
+                key={pill.key}
+                type="button"
+                onClick={() => setTypeFilter(pill.key)}
+                className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                  typeFilter === pill.key
+                    ? "bg-primary text-on-primary"
+                    : "border border-outline-variant bg-surface text-on-surface-variant hover:border-primary"
+                }`}
+              >
+                {pill.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         {feedback ? (

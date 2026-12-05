@@ -26,9 +26,21 @@ interface ReportsPayload {
   }>;
 }
 
+const REPORT_CATEGORIES = [
+  "Sales",
+  "Order",
+  "B2B",
+  "Inventory",
+  "GST & Payments",
+] as const;
+
+type ReportCategory = (typeof REPORT_CATEGORIES)[number];
+
 export function ReportsView() {
   const [data, setData] = useState<ReportsPayload | null>(null);
   const [loading, setLoading] = useState(true);
+  const [dateRange, setDateRange] = useState<"7d" | "30d" | "90d" | "all">("30d");
+  const [category, setCategory] = useState<ReportCategory>("Sales");
 
   useEffect(() => {
     let cancelled = false;
@@ -47,16 +59,86 @@ export function ReportsView() {
 
   const summary = data?.summary;
 
+  const handleDownloadCsv = () => {
+    const lines = [
+      ["Metric", "Value"],
+      ["Report Category", category],
+      ["Date Range", dateRange],
+      ["Total Revenue", String(summary?.totalRevenue ?? 0)],
+      ["B2B Wholesale Revenue", String(summary?.b2bRevenue ?? 0)],
+      ["B2C Retail Revenue", String(summary?.b2cRevenue ?? 0)],
+      ["Total Orders", String(summary?.totalOrders ?? 0)],
+      ["Total Customers", String(summary?.totalCustomers ?? 0)],
+      ["Low Stock SKUs", String(summary?.lowStockCount ?? 0)],
+      [],
+      ["Audit Action", "Actor Type", "Entity Type", "Entity ID", "Timestamp"],
+      ...(data?.auditLogs ?? []).map((l) => [
+        l.action,
+        l.actorType,
+        l.entityType,
+        l.entityId,
+        l.createdAt,
+      ]),
+    ];
+    const csv = lines.map((row) => row.map((v) => `"${v.replace(/"/g, '""')}"`).join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `vrcell-report-${category.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${dateRange}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <AdminShell>
       <div className="flex flex-col gap-6">
-        <div>
-          <h1 className="font-display text-[28px] font-bold leading-tight text-on-surface">
-            Reports &amp; Audit Logs
-          </h1>
-          <p className="text-sm text-on-surface-variant">
-            Real-time sales analytics across B2C &amp; B2B channels and system audit trail.
-          </p>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h1 className="font-display text-[28px] font-bold leading-tight text-on-surface">
+              Reports &amp; Audit Logs
+            </h1>
+            <p className="text-sm text-on-surface-variant">
+              Real-time sales analytics across B2C &amp; B2B channels and system audit trail.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={dateRange}
+              onChange={(e) => setDateRange(e.target.value as "7d" | "30d" | "90d" | "all")}
+              aria-label="Report date range"
+              className="rounded-lg border border-outline-variant bg-surface px-3 py-2 text-xs font-semibold text-on-surface"
+            >
+              <option value="7d">Last 7 Days</option>
+              <option value="30d">Last 30 Days</option>
+              <option value="90d">Last 90 Days</option>
+              <option value="all">All Time</option>
+            </select>
+            <button
+              type="button"
+              onClick={handleDownloadCsv}
+              className="rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-on-primary hover:bg-secondary"
+            >
+              Download CSV
+            </button>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {REPORT_CATEGORIES.map((item) => (
+            <button
+              key={item}
+              type="button"
+              onClick={() => setCategory(item)}
+              className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                category === item
+                  ? "bg-primary text-on-primary"
+                  : "border border-outline-variant bg-surface text-on-surface-variant hover:border-primary"
+              }`}
+            >
+              {item}
+            </button>
+          ))}
         </div>
 
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">

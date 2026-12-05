@@ -210,6 +210,35 @@ export function PromotionsView() {
             </table>
           )}
         </div>
+
+        <section className="rounded-xl border border-outline-variant bg-surface p-5 shadow-sm">
+          <div className="flex items-center justify-between mb-3">
+            <div>
+              <h2 className="font-display text-base font-bold text-on-surface">
+                Active Mobile Home Banner Preview
+              </h2>
+              <p className="text-xs text-on-surface-variant">
+                Live preview of the promotional banner rendered on the VRShop1 mobile home screen.
+              </p>
+            </div>
+            <span className="rounded-full bg-primary-container px-3 py-1 text-xs font-semibold text-on-primary-container">
+              {coupons.filter((c) => c.isActive).length} Active Coupons
+            </span>
+          </div>
+          <div className="rounded-2xl bg-gradient-to-r from-[#0038d8] to-[#0077e6] p-6 text-white shadow-md">
+            <span className="inline-block rounded-full bg-white/20 px-3 py-1 text-[11px] font-bold uppercase tracking-wider">
+              VRShop1 Exclusive
+            </span>
+            <h3 className="mt-3 font-display text-xl font-bold">
+              Genuine Mobile Spare Parts — B2C &amp; B2B Wholesale
+            </h3>
+            <p className="mt-1 text-xs text-white/85">
+              {coupons.length > 0
+                ? `Use code ${coupons[0].code} at checkout for instant savings on OEM displays, batteries & ICs.`
+                : "Create a coupon above to feature an instant discount code in the mobile banner."}
+            </p>
+          </div>
+        </section>
       </div>
     </AdminShell>
   );

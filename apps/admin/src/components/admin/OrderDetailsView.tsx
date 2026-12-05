@@ -47,6 +47,16 @@ interface OrderDetailPayload {
 export function OrderDetailsView({ orderId }: { orderId: string }) {
   const [order, setOrder] = useState<OrderDetailPayload["order"] | null>(null);
   const [loading, setLoading] = useState(true);
+  const [markingShipped, setMarkingShipped] = useState(false);
+  const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(
+    null
+  );
+
+  const fetchOrder = async () => {
+    const res = await fetch(`/api/admin/orders/${orderId}`);
+    const json = (await res.json()) as OrderDetailPayload;
+    if (json.order) setOrder(json.order);
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -63,10 +73,70 @@ export function OrderDetailsView({ orderId }: { orderId: string }) {
     };
   }, [orderId]);
 
+  const handleMarkShipped = async () => {
+    if (!order) return;
+    setMarkingShipped(true);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/admin/orders", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderId: order.id, status: "SHIPPED" }),
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setFeedback({ type: "err", text: json.error ?? "Failed to mark order as shipped." });
+        return;
+      }
+      setFeedback({ type: "ok", text: `Order #${order.orderNumber} marked as SHIPPED.` });
+      await fetchOrder();
+    } catch {
+      setFeedback({ type: "err", text: "Network error updating order status." });
+    } finally {
+      setMarkingShipped(false);
+    }
+  };
+
+  const handleDownloadInvoice = () => {
+    if (!order) return;
+    const rows = order.items
+      .map(
+        (i) =>
+          `${i.skuSnapshot} | ${i.productNameSnapshot} | Qty: ${i.quantity} | Unit: ${formatINR(i.unitPrice)} | Total: ${formatINR(i.totalPrice)}`
+      )
+      .join("\n");
+    const content = [
+      `VRShop1 (VRCELL POINT) — GST TAX INVOICE`,
+      `Order #: ${order.orderNumber}`,
+      `Date: ${new Date(order.createdAt).toLocaleString()}`,
+      `Status: ${order.status} | Payment: ${order.paymentStatus}`,
+      ``,
+      `Buyer: ${order.customer.fullName} (${order.customer.email})`,
+      `Mobile: ${order.customer.mobileNumber}`,
+      `Ship To: ${order.shippingAddress.line1 ?? ""}, ${order.shippingAddress.city ?? ""}, ${order.shippingAddress.state ?? ""} - ${order.shippingAddress.postalCode ?? ""}`,
+      ``,
+      `ITEMS:`,
+      rows,
+      ``,
+      `Subtotal: ${formatINR(order.subtotal)}`,
+      `Discount: -${formatINR(order.discountAmount)}`,
+      `GST Tax: ${formatINR(order.taxAmount)}`,
+      `Shipping: ${formatINR(order.shippingCharge)}`,
+      `Grand Total: ${formatINR(order.totalAmount)}`,
+    ].join("\n");
+    const blob = new Blob([content], { type: "text/plain;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `GST-Invoice-${order.orderNumber}.txt`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <AdminShell>
       <div className="flex flex-col gap-6">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h1 className="font-display text-[28px] font-bold leading-tight text-on-surface">
               {order ? `Order #${order.orderNumber}` : "Order Details"}
@@ -75,13 +145,55 @@ export function OrderDetailsView({ orderId }: { orderId: string }) {
               Line items, shipping address, tax breakdown, and status history.
             </p>
           </div>
-          <Link
-            href="/orders"
-            className="rounded-lg border border-outline-variant bg-surface px-3.5 py-2 text-xs font-semibold text-on-surface hover:border-primary"
-          >
-            ← Back to Orders
-          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            {order ? (
+              <>
+                <button
+                  type="button"
+                  onClick={handleDownloadInvoice}
+                  className="rounded-lg border border-outline-variant bg-surface px-3.5 py-2 text-xs font-semibold text-on-surface hover:border-primary"
+                >
+                  Download GST Invoice
+                </button>
+                <button
+                  type="button"
+                  disabled={
+                    markingShipped ||
+                    order.status === "SHIPPED" ||
+                    order.status === "DELIVERED" ||
+                    order.status === "CANCELLED"
+                  }
+                  onClick={() => void handleMarkShipped()}
+                  className="rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-on-primary hover:bg-secondary disabled:opacity-50"
+                >
+                  {markingShipped
+                    ? "Updating..."
+                    : order.status === "SHIPPED"
+                    ? "Shipped"
+                    : "Mark as Shipped"}
+                </button>
+              </>
+            ) : null}
+            <Link
+              href="/orders"
+              className="rounded-lg border border-outline-variant bg-surface px-3.5 py-2 text-xs font-semibold text-on-surface hover:border-primary"
+            >
+              ← Back to Orders
+            </Link>
+          </div>
         </div>
+
+        {feedback ? (
+          <div
+            className={`rounded-lg px-4 py-3 text-sm font-medium ${
+              feedback.type === "ok"
+                ? "bg-success-container text-on-success-container"
+                : "bg-error-container text-on-error-container"
+            }`}
+          >
+            {feedback.text}
+          </div>
+        ) : null}
 
         {loading ? (
           <div className="rounded-xl border border-outline-variant bg-surface p-8 text-center text-sm text-on-surface-variant">

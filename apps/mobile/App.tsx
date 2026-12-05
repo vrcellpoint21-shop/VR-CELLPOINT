@@ -31,6 +31,7 @@ import { ProductDetailsScreen } from "./src/screens/ProductDetailsScreen";
 import { ProfileScreen } from "./src/screens/ProfileScreen";
 import { RegisterScreen } from "./src/screens/RegisterScreen";
 import { ReturnRequestScreen } from "./src/screens/ReturnRequestScreen";
+import { SavedAddressesScreen } from "./src/screens/SavedAddressesScreen";
 import { SplashScreen } from "./src/screens/SplashScreen";
 import { WishlistScreen } from "./src/screens/WishlistScreen";
 
@@ -48,6 +49,7 @@ type ScreenState =
   | "product_details"
   | "wishlist"
   | "profile"
+  | "saved_addresses"
   | "notifications"
   | "cart"
   | "checkout"
@@ -277,7 +279,15 @@ export default function App() {
           }}
           onOpenNotifications={() => setScreen("notifications")}
           onOpenQuickOrder={() => setScreen("b2b_quick_order")}
+          onOpenSavedAddresses={() => setScreen("saved_addresses")}
           onLogout={handleLogout}
+        />
+      )}
+      {screen === "saved_addresses" && currentUser && (
+        <SavedAddressesScreen
+          addresses={addresses}
+          onBack={() => setScreen("profile")}
+          onAddAddress={(addr) => setAddresses((prev) => [...prev, addr])}
         />
       )}
       {screen === "notifications" && (

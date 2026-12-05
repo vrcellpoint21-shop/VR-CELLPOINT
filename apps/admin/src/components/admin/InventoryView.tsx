@@ -13,6 +13,11 @@ export function InventoryView() {
   const [searchQuery, setSearchQuery] = useState("");
   const [filter, setFilter] = useState<StockFilter>("ALL");
   const [selectedItem, setSelectedItem] = useState<InventoryItemRow | null>(null);
+  const [quickProductId, setQuickProductId] = useState("");
+  const [quickType, setQuickType] = useState<"PURCHASE_IN" | "ADJUSTMENT" | "RETURN_IN">(
+    "PURCHASE_IN"
+  );
+  const [quickQty, setQuickQty] = useState("10");
   const [deltaInput, setDeltaInput] = useState("10");
   const [movementType, setMovementType] = useState<
     "PURCHASE_IN" | "ADJUSTMENT" | "RETURN_IN"
@@ -67,13 +72,15 @@ export function InventoryView() {
     const totalUnits = items.reduce((sum, i) => sum + i.quantity, 0);
     const reservedUnits = items.reduce((sum, i) => sum + i.reservedQty, 0);
     const lowStockCount = items.filter(
-      (i) => i.availableQty <= i.lowStockThreshold
+      (i) => i.availableQty > 0 && i.availableQty <= i.lowStockThreshold
     ).length;
+    const outOfStockCount = items.filter((i) => i.availableQty <= 0).length;
     return {
       totalSkus: items.length,
       totalUnits,
       reservedUnits,
       lowStockCount,
+      outOfStockCount,
     };
   }, [items]);
 
@@ -91,6 +98,35 @@ export function InventoryView() {
       return matchQuery && matchFilter;
     });
   }, [items, searchQuery, filter]);
+
+  const handleQuickAdjust = async () => {
+    if (!quickProductId) return;
+    setSaving(true);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/admin/inventory", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          productId: quickProductId,
+          type: quickType,
+          quantityDelta: Number(quickQty),
+          notes: "Quick stock adjustment",
+        }),
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setFeedback({ type: "err", text: json.error ?? "Quick adjustment failed." });
+        return;
+      }
+      setFeedback({ type: "ok", text: "Stock adjusted successfully." });
+      await loadInventory();
+    } catch {
+      setFeedback({ type: "err", text: "Network error adjusting stock." });
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const handleAdjustStock = async () => {
     if (!selectedItem) return;
@@ -161,7 +197,7 @@ export function InventoryView() {
         </div>
 
         {/* KPI Strip */}
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
           <div className="rounded-xl border border-outline-variant bg-surface p-4 shadow-sm">
             <p className="text-xs font-medium text-on-surface-variant">Tracked SKUs</p>
             <p className="mt-1 font-display text-2xl font-bold text-on-surface tabular-nums">
@@ -185,6 +221,64 @@ export function InventoryView() {
             <p className="mt-1 font-display text-2xl font-bold text-warning tabular-nums">
               {stats.lowStockCount}
             </p>
+          </div>
+          <div className="rounded-xl border border-outline-variant bg-surface p-4 shadow-sm">
+            <p className="text-xs font-medium text-on-surface-variant">Out of Stock</p>
+            <p className="mt-1 font-display text-2xl font-bold text-error tabular-nums">
+              {stats.outOfStockCount}
+            </p>
+          </div>
+        </div>
+
+        {/* Quick Stock Adjustment Bar */}
+        <div className="rounded-xl border border-outline-variant bg-surface p-4 shadow-sm">
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="flex flex-1 min-w-[200px] flex-col gap-1 text-xs font-semibold text-on-surface">
+              Quick Stock Adjustment — Select SKU
+              <select
+                value={quickProductId}
+                onChange={(e) => setQuickProductId(e.target.value)}
+                className="rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-xs"
+              >
+                <option value="">Choose SKU...</option>
+                {items.map((item) => (
+                  <option key={item.productId} value={item.productId}>
+                    {item.sku} — {item.productName} ({item.availableQty} avail)
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="flex flex-col gap-1 text-xs font-semibold text-on-surface">
+              Type
+              <select
+                value={quickType}
+                onChange={(e) =>
+                  setQuickType(e.target.value as "PURCHASE_IN" | "ADJUSTMENT" | "RETURN_IN")
+                }
+                className="rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-xs"
+              >
+                <option value="PURCHASE_IN">Restock (+)</option>
+                <option value="ADJUSTMENT">Manual Adjust (+/-)</option>
+                <option value="RETURN_IN">Return In (+)</option>
+              </select>
+            </label>
+            <label className="flex w-24 flex-col gap-1 text-xs font-semibold text-on-surface">
+              Qty
+              <input
+                type="number"
+                value={quickQty}
+                onChange={(e) => setQuickQty(e.target.value)}
+                className="rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-xs"
+              />
+            </label>
+            <button
+              type="button"
+              disabled={saving || !quickProductId}
+              onClick={() => void handleQuickAdjust()}
+              className="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-on-primary hover:bg-secondary disabled:opacity-50"
+            >
+              {saving ? "Applying..." : "Apply Adjustment"}
+            </button>
           </div>
         </div>
 

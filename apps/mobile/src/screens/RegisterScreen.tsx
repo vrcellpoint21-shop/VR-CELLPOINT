@@ -33,8 +33,30 @@ export function RegisterScreen({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpCode, setOtpCode] = useState("");
+  const [otpVerified, setOtpVerified] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const handleSendOtp = () => {
+    setError(null);
+    if (!/^\d{10}$/.test(mobileNumber.trim())) {
+      setError("Enter a valid 10-digit mobile number first.");
+      return;
+    }
+    setOtpSent(true);
+    setOtpVerified(false);
+  };
+
+  const handleVerifyOtp = () => {
+    setError(null);
+    if (otpCode.trim().length < 4) {
+      setError("Enter the 6-digit OTP (use 123456 for demo).");
+      return;
+    }
+    setOtpVerified(true);
+  };
 
   const handleRegister = async () => {
     setError(null);
@@ -117,7 +139,7 @@ export function RegisterScreen({
         </Pressable>
         <View>
           <Text style={styles.headerTitle}>Create Account</Text>
-          <Text style={styles.headerSub}>Individual Retail (B2C) Buyer</Text>
+          <Text style={styles.headerSub}>VRShop1 Customer Registration &amp; OTP</Text>
         </View>
       </View>
 
@@ -126,6 +148,15 @@ export function RegisterScreen({
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
       >
+        <View style={styles.typeRow}>
+          <View style={[styles.typeBtn, styles.typeBtnActive]}>
+            <Text style={styles.typeBtnActiveText}>Customer</Text>
+          </View>
+          <Pressable onPress={onSwitchToB2B} style={styles.typeBtn}>
+            <Text style={styles.typeBtnText}>Business Partner</Text>
+          </Pressable>
+        </View>
+
         {error ? (
           <View style={styles.errorBanner}>
             <Text style={styles.errorText}>{error}</Text>
@@ -142,14 +173,47 @@ export function RegisterScreen({
           />
 
           <Text style={styles.label}>Mobile Number (10-digit)</Text>
-          <TextInput
-            value={mobileNumber}
-            onChangeText={setMobileNumber}
-            placeholder="9876543210"
-            keyboardType="phone-pad"
-            maxLength={10}
-            style={styles.input}
-          />
+          <View style={styles.otpRow}>
+            <TextInput
+              value={mobileNumber}
+              onChangeText={(v) => {
+                setMobileNumber(v);
+                setOtpVerified(false);
+              }}
+              placeholder="9876543210"
+              keyboardType="phone-pad"
+              maxLength={10}
+              style={[styles.input, styles.otpInputFlex]}
+            />
+            <Pressable onPress={handleSendOtp} style={styles.otpSendBtn}>
+              <Text style={styles.otpSendText}>
+                {otpSent ? "Resend OTP" : "Send OTP"}
+              </Text>
+            </Pressable>
+          </View>
+
+          {otpSent ? (
+            <View style={styles.otpBox}>
+              <Text style={styles.label}>
+                Verify Mobile OTP {otpVerified ? "(Verified)" : "(Demo: 123456)"}
+              </Text>
+              <View style={styles.otpRow}>
+                <TextInput
+                  value={otpCode}
+                  onChangeText={setOtpCode}
+                  placeholder="Enter 6-digit OTP"
+                  keyboardType="number-pad"
+                  maxLength={6}
+                  style={[styles.input, styles.otpInputFlex]}
+                />
+                <Pressable onPress={handleVerifyOtp} style={styles.otpVerifyBtn}>
+                  <Text style={styles.otpVerifyText}>
+                    {otpVerified ? "Verified" : "Verify"}
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
+          ) : null}
 
           <Text style={styles.label}>Email Address</Text>
           <TextInput
@@ -264,6 +328,44 @@ const styles = StyleSheet.create({
   },
   b2bLink: { alignItems: "center", paddingVertical: 8 },
   b2bLinkText: { fontSize: 13, fontWeight: "700", color: COLORS.primary },
+  typeRow: { flexDirection: "row", gap: 10 },
+  typeBtn: {
+    flex: 1,
+    height: 40,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: COLORS.outlineVariant,
+    backgroundColor: COLORS.surface,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  typeBtnActive: {
+    backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary,
+  },
+  typeBtnText: { fontSize: 13, fontWeight: "600", color: COLORS.onSurfaceVariant },
+  typeBtnActiveText: { fontSize: 13, fontWeight: "700", color: COLORS.onPrimary },
+  otpRow: { flexDirection: "row", gap: 8, alignItems: "center" },
+  otpInputFlex: { flex: 1 },
+  otpSendBtn: {
+    height: 44,
+    paddingHorizontal: 14,
+    borderRadius: 10,
+    backgroundColor: COLORS.primaryContainer,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  otpSendText: { fontSize: 12, fontWeight: "700", color: COLORS.onPrimaryContainer },
+  otpBox: { marginTop: 4, gap: 6 },
+  otpVerifyBtn: {
+    height: 44,
+    paddingHorizontal: 16,
+    borderRadius: 10,
+    backgroundColor: COLORS.primary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  otpVerifyText: { fontSize: 12, fontWeight: "700", color: COLORS.onPrimary },
   bottomBar: {
     backgroundColor: COLORS.surface,
     borderTopWidth: 1,

@@ -20,6 +20,7 @@ interface ProfileScreenProps {
   onOpenB2BStatus: () => void;
   onOpenNotifications?: () => void;
   onOpenQuickOrder?: () => void;
+  onOpenSavedAddresses?: () => void;
   onLogout: () => void;
 }
 
@@ -31,6 +32,7 @@ export function ProfileScreen({
   onOpenB2BStatus,
   onOpenNotifications,
   onOpenQuickOrder,
+  onOpenSavedAddresses,
   onLogout,
 }: ProfileScreenProps) {
   const tier = getTierLabel(user.customerType);
@@ -93,6 +95,11 @@ export function ProfileScreen({
           {onOpenNotifications ? (
             <Pressable onPress={onOpenNotifications} style={styles.linkBtn}>
               <Text style={styles.linkBtnText}>Notifications &amp; Alerts →</Text>
+            </Pressable>
+          ) : null}
+          {onOpenSavedAddresses ? (
+            <Pressable onPress={onOpenSavedAddresses} style={styles.linkBtn}>
+              <Text style={styles.linkBtnText}>Manage Saved Addresses →</Text>
             </Pressable>
           ) : null}
         </View>
