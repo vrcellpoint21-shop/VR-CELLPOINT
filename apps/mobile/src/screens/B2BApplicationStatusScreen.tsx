@@ -8,12 +8,14 @@ interface B2BApplicationStatusScreenProps {
   application: B2BApplicationSummary;
   onBrowseRetail: () => void;
   onUpdateDocuments: () => void;
+  onOpenQuickOrder?: () => void;
 }
 
 export function B2BApplicationStatusScreen({
   application,
   onBrowseRetail,
   onUpdateDocuments,
+  onOpenQuickOrder,
 }: B2BApplicationStatusScreenProps) {
   const isApproved = application.status === "APPROVED";
   const isRejected = application.status === "REJECTED";
@@ -148,11 +150,19 @@ export function B2BApplicationStatusScreen({
         </View>
 
         <View style={styles.footer}>
-          <Pressable onPress={onBrowseRetail} style={styles.primaryBtn}>
-            <Text style={styles.primaryBtnText}>Browse Retail Catalog</Text>
-          </Pressable>
+          {isApproved && onOpenQuickOrder ? (
+            <Pressable onPress={onOpenQuickOrder} style={styles.primaryBtn}>
+              <Text style={styles.primaryBtnText}>Open Quick-Order Pad</Text>
+            </Pressable>
+          ) : (
+            <Pressable onPress={onBrowseRetail} style={styles.primaryBtn}>
+              <Text style={styles.primaryBtnText}>Browse Retail Catalog</Text>
+            </Pressable>
+          )}
           <Pressable onPress={onUpdateDocuments} style={styles.secondaryBtn}>
-            <Text style={styles.secondaryBtnText}>Update Documents</Text>
+            <Text style={styles.secondaryBtnText}>
+              {isRejected ? "Re-upload GST Document" : "Update Documents"}
+            </Text>
           </Pressable>
         </View>
       </View>

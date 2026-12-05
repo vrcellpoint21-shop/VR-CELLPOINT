@@ -3,14 +3,17 @@ export type AdminNavIcon =
   | "customers"
   | "b2b"
   | "categories"
+  | "brands"
   | "products"
   | "models"
   | "inventory"
   | "pricing"
   | "orders"
+  | "warehouse"
   | "returns"
   | "payments"
   | "promotions"
+  | "banners"
   | "reports"
   | "settings";
 
@@ -45,7 +48,8 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
   {
     title: "Catalogue",
     items: [
-      { label: "Categories & Brands", href: "/categories", icon: "categories" },
+      { label: "Categories & Models", href: "/categories", icon: "categories" },
+      { label: "Brands", href: "/brands", icon: "brands" },
       { label: "Products", href: "/products", icon: "products" },
       { label: "Mobile Brands & Models", href: "/models", icon: "models" },
       { label: "Inventory", href: "/inventory", icon: "inventory" },
@@ -56,9 +60,11 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
     title: "Operations",
     items: [
       { label: "Orders", href: "/orders", icon: "orders" },
+      { label: "Dispatch Queue", href: "/warehouse", icon: "warehouse" },
       { label: "Returns & Refunds", href: "/returns", icon: "returns" },
       { label: "Payments & Shipping", href: "/payments", icon: "payments" },
-      { label: "Coupons & Banners", href: "/promotions", icon: "promotions" },
+      { label: "Coupons & Offers", href: "/promotions", icon: "promotions" },
+      { label: "Mobile Banners", href: "/banners", icon: "banners" },
       { label: "Reports", href: "/reports", icon: "reports" },
       { label: "Settings", href: "/settings", icon: "settings" },
     ],

@@ -14,6 +14,8 @@ import { COLORS } from "../theme/colors";
 interface OrdersScreenProps {
   orders: OrderConfirmationSummary[];
   onBack: () => void;
+  onCancelOrder?: (order: OrderConfirmationSummary) => void;
+  onReturnOrder?: (order: OrderConfirmationSummary) => void;
 }
 
 const TRACKING_STEPS = [
@@ -24,7 +26,12 @@ const TRACKING_STEPS = [
   "Delivered",
 ];
 
-export function OrdersScreen({ orders, onBack }: OrdersScreenProps) {
+export function OrdersScreen({
+  orders,
+  onBack,
+  onCancelOrder,
+  onReturnOrder,
+}: OrdersScreenProps) {
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.header}>
@@ -92,6 +99,27 @@ export function OrdersScreen({ orders, onBack }: OrdersScreenProps) {
                   );
                 })}
               </View>
+
+              {(onCancelOrder || onReturnOrder) ? (
+                <View style={styles.actionRow}>
+                  {onCancelOrder ? (
+                    <Pressable
+                      onPress={() => onCancelOrder(order)}
+                      style={styles.cancelActionBtn}
+                    >
+                      <Text style={styles.cancelActionText}>Cancel Order</Text>
+                    </Pressable>
+                  ) : null}
+                  {onReturnOrder ? (
+                    <Pressable
+                      onPress={() => onReturnOrder(order)}
+                      style={styles.returnActionBtn}
+                    >
+                      <Text style={styles.returnActionText}>Request Return</Text>
+                    </Pressable>
+                  ) : null}
+                </View>
+              ) : null}
             </View>
           ))
         )}
@@ -156,6 +184,36 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.outlineVariant,
     gap: 14,
+  },
+  actionRow: {
+    flexDirection: "row",
+    gap: 10,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.outlineVariant,
+    paddingTop: 12,
+  },
+  cancelActionBtn: {
+    flex: 1,
+    height: 38,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: COLORS.error,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  cancelActionText: { fontSize: 12, fontWeight: "700", color: COLORS.error },
+  returnActionBtn: {
+    flex: 1,
+    height: 38,
+    borderRadius: 10,
+    backgroundColor: COLORS.primaryContainer,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  returnActionText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: COLORS.onPrimaryContainer,
   },
   orderHeader: {
     flexDirection: "row",

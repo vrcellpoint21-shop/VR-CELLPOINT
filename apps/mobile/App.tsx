@@ -14,10 +14,13 @@ import {
 import { B2BApplicationStatusScreen } from "./src/screens/B2BApplicationStatusScreen";
 import { B2BQuickOrderScreen } from "./src/screens/B2BQuickOrderScreen";
 import { B2BRegistrationScreen } from "./src/screens/B2BRegistrationScreen";
+import { CancelOrderScreen } from "./src/screens/CancelOrderScreen";
 import { CartScreen } from "./src/screens/CartScreen";
 import { CatalogScreen } from "./src/screens/CatalogScreen";
 import { CheckoutScreen } from "./src/screens/CheckoutScreen";
+import { EditProfileScreen } from "./src/screens/EditProfileScreen";
 import { ForgotPasswordScreen } from "./src/screens/ForgotPasswordScreen";
+import { HelpSupportScreen } from "./src/screens/HelpSupportScreen";
 import { HomeScreen } from "./src/screens/HomeScreen";
 import { LoginScreen } from "./src/screens/LoginScreen";
 import {
@@ -27,6 +30,8 @@ import {
 import { OnboardingScreen } from "./src/screens/OnboardingScreen";
 import { OrderConfirmationScreen } from "./src/screens/OrderConfirmationScreen";
 import { OrdersScreen } from "./src/screens/OrdersScreen";
+import { PaymentStatusScreen } from "./src/screens/PaymentStatusScreen";
+import { PreferencesScreen } from "./src/screens/PreferencesScreen";
 import { ProductDetailsScreen } from "./src/screens/ProductDetailsScreen";
 import { ProfileScreen } from "./src/screens/ProfileScreen";
 import { RegisterScreen } from "./src/screens/RegisterScreen";
@@ -49,12 +54,17 @@ type ScreenState =
   | "product_details"
   | "wishlist"
   | "profile"
+  | "edit_profile"
   | "saved_addresses"
+  | "help_support"
+  | "preferences"
   | "notifications"
   | "cart"
   | "checkout"
+  | "payment_status"
   | "order_confirmation"
   | "orders"
+  | "cancel_order"
   | "return_request";
 
 export default function App() {
@@ -67,6 +77,7 @@ export default function App() {
   const [selectedProduct, setSelectedProduct] = useState<HomeProductCard | null>(null);
   const [addresses, setAddresses] = useState<SavedAddress[]>([]);
   const [lastOrder, setLastOrder] = useState<OrderConfirmationSummary | null>(null);
+  const [selectedOrder, setSelectedOrder] = useState<OrderConfirmationSummary | null>(null);
   const [orders, setOrders] = useState<OrderConfirmationSummary[]>([]);
   const [notifications, setNotifications] = useState<MobileNotificationItem[]>([]);
 
@@ -280,6 +291,32 @@ export default function App() {
           onOpenNotifications={() => setScreen("notifications")}
           onOpenQuickOrder={() => setScreen("b2b_quick_order")}
           onOpenSavedAddresses={() => setScreen("saved_addresses")}
+          onOpenEditProfile={() => setScreen("edit_profile")}
+          onOpenHelpSupport={() => setScreen("help_support")}
+          onOpenPreferences={() => setScreen("preferences")}
+          onLogout={handleLogout}
+        />
+      )}
+      {screen === "edit_profile" && currentUser && (
+        <EditProfileScreen
+          user={currentUser}
+          onBack={() => setScreen("profile")}
+          onSave={(updated) => {
+            setCurrentUser((prev) => (prev ? { ...prev, ...updated } : prev));
+            setScreen("profile");
+          }}
+        />
+      )}
+      {screen === "help_support" && (
+        <HelpSupportScreen
+          onBack={() => setScreen("profile")}
+          onOpenReturnRequest={() => setScreen("return_request")}
+          onOpenB2BStatus={() => setScreen(b2bSummary ? "b2b_status" : "b2b_register")}
+        />
+      )}
+      {screen === "preferences" && (
+        <PreferencesScreen
+          onBack={() => setScreen("profile")}
           onLogout={handleLogout}
         />
       )}
@@ -344,7 +381,45 @@ export default function App() {
         />
       )}
       {screen === "orders" && (
-        <OrdersScreen orders={orders} onBack={() => setScreen("home")} />
+        <OrdersScreen
+          orders={orders}
+          onBack={() => setScreen("home")}
+          onCancelOrder={(order) => {
+            setSelectedOrder(order);
+            setScreen("cancel_order");
+          }}
+          onReturnOrder={(order) => {
+            setSelectedOrder(order);
+            setScreen("return_request");
+          }}
+        />
+      )}
+      {screen === "cancel_order" && (selectedOrder || lastOrder) && (
+        <CancelOrderScreen
+          orderNumber={(selectedOrder ?? lastOrder)!.orderNumber}
+          itemCount={(selectedOrder ?? lastOrder)!.itemCount}
+          totalAmount={(selectedOrder ?? lastOrder)!.totals.totalAmount}
+          onBack={() => setScreen("orders")}
+          onConfirmCancel={() => {
+            const targetNum = (selectedOrder ?? lastOrder)!.orderNumber;
+            setOrders((prev) =>
+              prev.map((o) =>
+                o.orderNumber === targetNum ? { ...o, paymentStatus: "CANCELLED" } : o
+              )
+            );
+            setScreen("orders");
+          }}
+        />
+      )}
+      {screen === "payment_status" && lastOrder && (
+        <PaymentStatusScreen
+          orderNumber={lastOrder.orderNumber}
+          amount={lastOrder.totals.totalAmount}
+          status={lastOrder.paymentStatus === "FAILED" ? "FAILED" : "PENDING"}
+          onBack={() => setScreen("orders")}
+          onRetryPayment={() => setScreen("checkout")}
+          onCheckOrders={() => setScreen("orders")}
+        />
       )}
     </SafeAreaProvider>
   );

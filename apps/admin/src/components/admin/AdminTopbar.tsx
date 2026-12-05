@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { Bell, Menu, Search } from "lucide-react";
 
@@ -86,7 +87,10 @@ export function AdminTopbar({
           </div>
         ) : null}
 
-        <div className="flex items-center gap-2.5 pl-4 border-l border-outline-variant">
+        <Link
+          href="/profile"
+          className="flex items-center gap-2.5 pl-4 border-l border-outline-variant hover:opacity-85 transition-opacity"
+        >
           <div className="w-9 h-9 rounded-full bg-primary text-on-primary flex items-center justify-center font-headline text-sm font-bold">
             VP
           </div>
@@ -96,7 +100,7 @@ export function AdminTopbar({
             </span>
             <span className="text-xs text-on-surface-variant">Super Admin</span>
           </div>
-        </div>
+        </Link>
       </div>
     </header>
   );

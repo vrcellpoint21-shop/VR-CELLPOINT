@@ -21,6 +21,9 @@ interface ProfileScreenProps {
   onOpenNotifications?: () => void;
   onOpenQuickOrder?: () => void;
   onOpenSavedAddresses?: () => void;
+  onOpenEditProfile?: () => void;
+  onOpenHelpSupport?: () => void;
+  onOpenPreferences?: () => void;
   onLogout: () => void;
 }
 
@@ -33,6 +36,9 @@ export function ProfileScreen({
   onOpenNotifications,
   onOpenQuickOrder,
   onOpenSavedAddresses,
+  onOpenEditProfile,
+  onOpenHelpSupport,
+  onOpenPreferences,
   onLogout,
 }: ProfileScreenProps) {
   const tier = getTierLabel(user.customerType);
@@ -100,6 +106,21 @@ export function ProfileScreen({
           {onOpenSavedAddresses ? (
             <Pressable onPress={onOpenSavedAddresses} style={styles.linkBtn}>
               <Text style={styles.linkBtnText}>Manage Saved Addresses →</Text>
+            </Pressable>
+          ) : null}
+          {onOpenEditProfile ? (
+            <Pressable onPress={onOpenEditProfile} style={styles.linkBtn}>
+              <Text style={styles.linkBtnText}>Edit Profile &amp; Password →</Text>
+            </Pressable>
+          ) : null}
+          {onOpenHelpSupport ? (
+            <Pressable onPress={onOpenHelpSupport} style={styles.linkBtn}>
+              <Text style={styles.linkBtnText}>Help &amp; RMA Support →</Text>
+            </Pressable>
+          ) : null}
+          {onOpenPreferences ? (
+            <Pressable onPress={onOpenPreferences} style={styles.linkBtn}>
+              <Text style={styles.linkBtnText}>Notification Settings &amp; About →</Text>
             </Pressable>
           ) : null}
         </View>
