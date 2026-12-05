@@ -14,6 +14,7 @@ import {
   customerLoginSchema,
   customerRegisterSchema,
 } from "../lib/auth-validation";
+import { signOtpChallenge, verifyOtpChallenge } from "../lib/otp";
 
 describe("VRCELL POINT Auth & Security", () => {
   it("hashes and verifies passwords with bcrypt", async () => {
@@ -86,5 +87,12 @@ describe("VRCELL POINT Auth & Security", () => {
         password: "Admin@123456",
       }).success
     ).toBe(true);
+  });
+
+  it("signs and verifies mobile login OTP challenges", async () => {
+    const token = await signOtpChallenge("9876543210", "482910");
+    expect(await verifyOtpChallenge(token, "9876543210", "482910")).toBe(true);
+    expect(await verifyOtpChallenge(token, "9876543210", "000000")).toBe(false);
+    expect(await verifyOtpChallenge(token, "9999999999", "482910")).toBe(false);
   });
 });

@@ -22,6 +22,31 @@ export interface LoginValidationResult {
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MOBILE_REGEX = /^\d{10}$/;
+const OTP_REGEX = /^\d{6}$/;
+
+export function validateMobileNumber(mobile: string): {
+  valid: boolean;
+  normalized?: string;
+  error?: string;
+} {
+  const digits = mobile.replace(/[\s\-+]/g, "");
+  if (!MOBILE_REGEX.test(digits)) {
+    return { valid: false, error: "Enter a valid 10-digit mobile number." };
+  }
+  return { valid: true, normalized: digits };
+}
+
+export function validateOtpCode(otp: string): {
+  valid: boolean;
+  normalized?: string;
+  error?: string;
+} {
+  const digits = otp.trim();
+  if (!OTP_REGEX.test(digits)) {
+    return { valid: false, error: "Enter the 6-digit OTP." };
+  }
+  return { valid: true, normalized: digits };
+}
 
 /**
  * Validates customer login input (email or 10-digit mobile number + password).

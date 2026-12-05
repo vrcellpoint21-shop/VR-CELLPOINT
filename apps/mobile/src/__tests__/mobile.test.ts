@@ -3,6 +3,8 @@ import {
   canViewWholesalePrice,
   getTierLabel,
   validateLoginInput,
+  validateMobileNumber,
+  validateOtpCode,
 } from "../lib/auth";
 import {
   HomeProductCard,
@@ -98,5 +100,12 @@ describe("VRCELL POINT Mobile Home Helpers", () => {
     expect(getBottomBarPadding(0, 8)).toBe(8);
     expect(getBottomBarPadding(16, 8)).toBe(16);
     expect(getBottomBarPadding(48, 8)).toBe(48);
+  });
+
+  it("validates 10-digit mobile number and 6-digit OTP inputs", () => {
+    expect(validateMobileNumber("9876543210").valid).toBe(true);
+    expect(validateMobileNumber("12345").valid).toBe(false);
+    expect(validateOtpCode("123456").valid).toBe(true);
+    expect(validateOtpCode("123").valid).toBe(false);
   });
 });

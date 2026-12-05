@@ -12,7 +12,11 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { MobileUser, validateLoginInput } from "../lib/auth";
+import {
+  MobileUser,
+  validateMobileNumber,
+  validateOtpCode,
+} from "../lib/auth";
 import { COLORS } from "../theme/colors";
 
 interface LoginScreenProps {
@@ -26,23 +30,25 @@ interface LoginScreenProps {
 
 export function LoginScreen({
   onLoginSuccess,
-  onPressForgotPassword,
   onPressRegister,
 }: LoginScreenProps) {
-  const [identifier, setIdentifier] = useState("");
-  const [password, setPassword] = useState("");
-  const [showPassword, setShowPassword] = useState(false);
+  const [mobileNumber, setMobileNumber] = useState("");
+  const [otp, setOtp] = useState("");
+  const [otpToken, setOtpToken] = useState<string | null>(null);
+  const [otpSent, setOtpSent] = useState(false);
+  const [unregisteredPrompt, setUnregisteredPrompt] = useState(false);
+  const [devOtpHint, setDevOtpHint] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [infoMessage, setInfoMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const handleSignIn = async () => {
+  const handleSendOtp = async () => {
     setErrorMessage(null);
-    setInfoMessage(null);
+    setUnregisteredPrompt(false);
+    setDevOtpHint(null);
 
-    const validation = validateLoginInput(identifier, password);
-    if (!validation.valid || !validation.normalizedIdentifier) {
-      setErrorMessage(validation.error ?? "Invalid credentials.");
+    const validation = validateMobileNumber(mobileNumber);
+    if (!validation.valid || !validation.normalized) {
+      setErrorMessage(validation.error ?? "Enter a valid 10-digit mobile number.");
       return;
     }
 
@@ -50,50 +56,36 @@ export function LoginScreen({
     try {
       const apiBase = process.env.EXPO_PUBLIC_API_URL;
       if (apiBase) {
-        const response = await fetch(`${apiBase}/api/auth/login`, {
+        const res = await fetch(`${apiBase}/api/auth/otp/send`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            identifier: validation.normalizedIdentifier,
-            password,
-          }),
+          body: JSON.stringify({ mobileNumber: validation.normalized }),
         });
+        const payload = (await res.json().catch(() => null)) as {
+          registered?: boolean;
+          otpToken?: string;
+          devOtp?: string;
+          error?: string;
+        } | null;
 
-        if (!response.ok) {
-          const payload = (await response.json().catch(() => null)) as {
-            message?: string;
-          } | null;
-          setErrorMessage(
-            payload?.message ?? "Unable to sign in. Please check your credentials."
-          );
+        if (!res.ok) {
+          setErrorMessage(payload?.error ?? "Unable to send OTP.");
           return;
         }
 
-        const data = (await response.json()) as {
-          user: MobileUser;
-          accessToken?: string;
-          refreshToken?: string;
-        };
-        onLoginSuccess(
-          data.user,
-          data.accessToken && data.refreshToken
-            ? { accessToken: data.accessToken, refreshToken: data.refreshToken }
-            : undefined
-        );
+        if (payload?.registered === false) {
+          setUnregisteredPrompt(true);
+          return;
+        }
+
+        setOtpToken(payload?.otpToken ?? null);
+        setDevOtpHint(payload?.devOtp ?? null);
+        setOtpSent(true);
         return;
       }
 
-      // Preview session before backend API URL is configured: always defaults to B2C retail.
-      const isEmail = validation.normalizedIdentifier.includes("@");
-      onLoginSuccess({
-        id: "session-preview",
-        fullName: isEmail
-          ? validation.normalizedIdentifier.split("@")[0]
-          : "Customer",
-        email: isEmail ? validation.normalizedIdentifier : "",
-        mobileNumber: isEmail ? "" : validation.normalizedIdentifier,
-        customerType: "B2C",
-      });
+      // Preview flow when backend API URL is not configured
+      setOtpSent(true);
     } catch {
       setErrorMessage(
         "Unable to reach VRCELL POINT servers. Please check your connection."
@@ -103,8 +95,70 @@ export function LoginScreen({
     }
   };
 
+  const handleVerifyOtp = async () => {
+    setErrorMessage(null);
+    const mobileCheck = validateMobileNumber(mobileNumber);
+    if (!mobileCheck.valid || !mobileCheck.normalized) {
+      setErrorMessage(mobileCheck.error ?? "Invalid mobile number.");
+      return;
+    }
+
+    const otpCheck = validateOtpCode(otp);
+    if (!otpCheck.valid || !otpCheck.normalized) {
+      setErrorMessage(otpCheck.error ?? "Enter the 6-digit OTP.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const apiBase = process.env.EXPO_PUBLIC_API_URL;
+      if (apiBase && otpToken) {
+        const res = await fetch(`${apiBase}/api/auth/otp/verify`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            mobileNumber: mobileCheck.normalized,
+            otp: otpCheck.normalized,
+            otpToken,
+          }),
+        });
+        const data = (await res.json().catch(() => null)) as {
+          user?: MobileUser;
+          accessToken?: string;
+          refreshToken?: string;
+          message?: string;
+        } | null;
+
+        if (!res.ok || !data?.user) {
+          setErrorMessage(data?.message ?? "Invalid or expired OTP.");
+          return;
+        }
+
+        onLoginSuccess(
+          data.user,
+          data.accessToken && data.refreshToken
+            ? { accessToken: data.accessToken, refreshToken: data.refreshToken }
+            : undefined
+        );
+        return;
+      }
+
+      onLoginSuccess({
+        id: "session-preview",
+        fullName: "Customer",
+        email: "",
+        mobileNumber: mobileCheck.normalized,
+        customerType: "B2C",
+      });
+    } catch {
+      setErrorMessage("Unable to verify OTP right now.");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   return (
-    <SafeAreaView style={styles.safeArea}>
+    <SafeAreaView style={styles.safeArea} edges={["top", "left", "right", "bottom"]}>
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -124,15 +178,13 @@ export function LoginScreen({
               />
             </View>
             <Text style={styles.brandTitle}>VRCELL POINT</Text>
-            <Text style={styles.brandSubtitle}>
-              Mobile Spare Parts • Retail &amp; Wholesale
-            </Text>
+            <Text style={styles.brandSubtitle}>Mobile Spare Parts</Text>
           </View>
 
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>Welcome back</Text>
+            <Text style={styles.cardTitle}>Sign in with Mobile</Text>
             <Text style={styles.cardSubtitle}>
-              Sign in with your email or registered 10-digit mobile number
+              Enter your registered 10-digit mobile number to receive a one-time verification code
             </Text>
 
             {errorMessage ? (
@@ -141,79 +193,91 @@ export function LoginScreen({
               </View>
             ) : null}
 
-            {infoMessage ? (
-              <View style={styles.infoBanner}>
-                <Text style={styles.infoText}>{infoMessage}</Text>
+            {unregisteredPrompt ? (
+              <View style={styles.unregisteredCard}>
+                <Text style={styles.unregisteredTitle}>
+                  Mobile Number Not Registered
+                </Text>
+                <Text style={styles.unregisteredText}>
+                  We couldn&apos;t find an account for {mobileNumber}. Register now as a Customer or Business Partner.
+                </Text>
+                <View style={styles.unregisteredActions}>
+                  <Pressable
+                    onPress={() => onPressRegister?.("B2C")}
+                    style={styles.unregBtnPrimary}
+                  >
+                    <Text style={styles.unregBtnPrimaryText}>
+                      Register as Customer
+                    </Text>
+                  </Pressable>
+                  <Pressable
+                    onPress={() => onPressRegister?.("B2B")}
+                    style={styles.unregBtnSecondary}
+                  >
+                    <Text style={styles.unregBtnSecondaryText}>
+                      Register as Business Partner
+                    </Text>
+                  </Pressable>
+                </View>
               </View>
             ) : null}
 
             <View style={styles.fieldGroup}>
-              <Text style={styles.label}>Email or Mobile Number</Text>
+              <Text style={styles.label}>Mobile Number</Text>
               <TextInput
-                value={identifier}
+                value={mobileNumber}
                 onChangeText={(text) => {
-                  setIdentifier(text);
+                  setMobileNumber(text.replace(/[^0-9]/g, ""));
                   if (errorMessage) setErrorMessage(null);
+                  if (unregisteredPrompt) setUnregisteredPrompt(false);
                 }}
-                placeholder="e.g. shop@example.com or 9876543210"
+                placeholder="Enter 10-digit mobile number"
                 placeholderTextColor={COLORS.onSurfaceVariant}
-                autoCapitalize="none"
-                autoCorrect={false}
-                keyboardType="email-address"
-                returnKeyType="next"
-                style={styles.input}
-                accessibilityLabel="Email or Mobile Number"
+                keyboardType="phone-pad"
+                maxLength={10}
+                editable={!otpSent}
+                style={[styles.input, otpSent && styles.inputDisabled]}
+                accessibilityLabel="Mobile Number"
               />
             </View>
 
-            <View style={styles.fieldGroup}>
-              <View style={styles.labelRow}>
-                <Text style={styles.label}>Password</Text>
-                <Pressable
-                  onPress={() => {
-                    if (onPressForgotPassword) {
-                      onPressForgotPassword();
-                    } else {
-                      setInfoMessage(
-                        "Password reset OTP will be available once auth service is connected."
-                      );
-                    }
-                  }}
-                  hitSlop={8}
-                >
-                  <Text style={styles.linkText}>Forgot Password?</Text>
-                </Pressable>
-              </View>
-              <View style={styles.passwordWrap}>
+            {otpSent ? (
+              <View style={styles.fieldGroup}>
+                <View style={styles.labelRow}>
+                  <Text style={styles.label}>Enter 6-Digit OTP</Text>
+                  <Pressable
+                    onPress={() => {
+                      setOtpSent(false);
+                      setOtp("");
+                      setOtpToken(null);
+                      setDevOtpHint(null);
+                    }}
+                    hitSlop={8}
+                  >
+                    <Text style={styles.linkText}>Change Number</Text>
+                  </Pressable>
+                </View>
                 <TextInput
-                  value={password}
+                  value={otp}
                   onChangeText={(text) => {
-                    setPassword(text);
+                    setOtp(text.replace(/[^0-9]/g, ""));
                     if (errorMessage) setErrorMessage(null);
                   }}
-                  placeholder="Enter your password"
+                  placeholder="6-digit OTP"
                   placeholderTextColor={COLORS.onSurfaceVariant}
-                  secureTextEntry={!showPassword}
-                  autoCapitalize="none"
-                  returnKeyType="done"
-                  onSubmitEditing={handleSignIn}
-                  style={styles.passwordInput}
-                  accessibilityLabel="Password"
+                  keyboardType="number-pad"
+                  maxLength={6}
+                  style={styles.input}
+                  accessibilityLabel="OTP Verification Code"
                 />
-                <Pressable
-                  onPress={() => setShowPassword((prev) => !prev)}
-                  style={styles.toggleBtn}
-                  hitSlop={8}
-                >
-                  <Text style={styles.toggleBtnText}>
-                    {showPassword ? "Hide" : "Show"}
-                  </Text>
-                </Pressable>
+                {devOtpHint ? (
+                  <Text style={styles.devHint}>Dev OTP: {devOtpHint}</Text>
+                ) : null}
               </View>
-            </View>
+            ) : null}
 
             <Pressable
-              onPress={handleSignIn}
+              onPress={otpSent ? handleVerifyOtp : handleSendOtp}
               disabled={submitting}
               style={({ pressed }) => [
                 styles.primaryButton,
@@ -221,50 +285,46 @@ export function LoginScreen({
                 submitting && styles.primaryButtonDisabled,
               ]}
               accessibilityRole="button"
-              accessibilityLabel="Sign In"
+              accessibilityLabel={otpSent ? "Verify & Sign In" : "Send OTP"}
             >
               {submitting ? (
                 <ActivityIndicator color={COLORS.onPrimary} />
               ) : (
-                <Text style={styles.primaryButtonText}>Sign In</Text>
+                <Text style={styles.primaryButtonText}>
+                  {otpSent ? "Verify & Sign In" : "Send OTP"}
+                </Text>
               )}
             </Pressable>
 
-            <View style={styles.b2bNotice}>
-              <Text style={styles.b2bNoticeTitle}>B2B Wholesale Access</Text>
-              <Text style={styles.b2bNoticeText}>
-                Wholesale pricing is unlocked automatically after admin approval of
-                your business verification documents.
-              </Text>
-            </View>
+            {otpSent ? (
+              <Pressable
+                onPress={handleSendOtp}
+                disabled={submitting}
+                style={styles.resendBtn}
+              >
+                <Text style={styles.linkText}>Resend OTP</Text>
+              </Pressable>
+            ) : null}
           </View>
 
           <View style={styles.footer}>
             <Text style={styles.footerPrompt}>New to VRCELL POINT?</Text>
             <View style={styles.registerRow}>
               <Pressable
-                onPress={() => {
-                  if (onPressRegister) {
-                    onPressRegister("B2C");
-                  } else {
-                    setInfoMessage("B2C registration flow coming in the auth module.");
-                  }
-                }}
+                onPress={() => onPressRegister?.("B2C")}
                 style={styles.secondaryChip}
               >
-                <Text style={styles.secondaryChipText}>Register Retail (B2C)</Text>
+                <Text style={styles.secondaryChipText}>
+                  Register as Customer
+                </Text>
               </Pressable>
               <Pressable
-                onPress={() => {
-                  if (onPressRegister) {
-                    onPressRegister("B2B");
-                  } else {
-                    setInfoMessage("B2B partner application flow coming in the auth module.");
-                  }
-                }}
+                onPress={() => onPressRegister?.("B2B")}
                 style={styles.secondaryChip}
               >
-                <Text style={styles.secondaryChipText}>Apply Wholesale (B2B)</Text>
+                <Text style={styles.secondaryChipText}>
+                  Register as Business Partner
+                </Text>
               </Pressable>
             </View>
           </View>
@@ -304,7 +364,7 @@ const styles = StyleSheet.create({
     borderColor: COLORS.outlineVariant,
     shadowColor: COLORS.primary,
     shadowOffset: { width: 0, height: 6 },
-    shadowOpacity: 0.1,
+    shadowOpacity: 0.12,
     shadowRadius: 14,
     elevation: 4,
   },
@@ -330,7 +390,7 @@ const styles = StyleSheet.create({
     padding: 20,
     borderWidth: 1,
     borderColor: COLORS.outlineVariant,
-    shadowColor: "#19131F",
+    shadowColor: COLORS.onSurface,
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.05,
     shadowRadius: 12,
@@ -360,17 +420,52 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: "600",
   },
-  infoBanner: {
-    backgroundColor: COLORS.primaryContainer,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+  unregisteredCard: {
+    backgroundColor: COLORS.warningContainer,
+    borderRadius: 14,
+    padding: 14,
     marginBottom: 14,
+    gap: 8,
   },
-  infoText: {
-    color: COLORS.onPrimaryContainer,
-    fontSize: 13,
-    fontWeight: "600",
+  unregisteredTitle: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: COLORS.onWarningContainer,
+  },
+  unregisteredText: {
+    fontSize: 12,
+    color: COLORS.onWarningContainer,
+    lineHeight: 17,
+  },
+  unregisteredActions: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+    marginTop: 4,
+  },
+  unregBtnPrimary: {
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+  },
+  unregBtnPrimaryText: {
+    color: COLORS.onPrimary,
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  unregBtnSecondary: {
+    backgroundColor: COLORS.surface,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: COLORS.outlineVariant,
+  },
+  unregBtnSecondaryText: {
+    color: COLORS.onSurface,
+    fontSize: 12,
+    fontWeight: "700",
   },
   fieldGroup: {
     marginBottom: 14,
@@ -402,28 +497,11 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: COLORS.onSurface,
   },
-  passwordWrap: {
-    flexDirection: "row",
-    alignItems: "center",
-    height: 48,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: COLORS.outlineVariant,
-    backgroundColor: COLORS.surfaceContainerLow,
-    paddingLeft: 14,
-    paddingRight: 10,
+  inputDisabled: {
+    opacity: 0.7,
   },
-  passwordInput: {
-    flex: 1,
-    fontSize: 14,
-    color: COLORS.onSurface,
-    height: "100%",
-  },
-  toggleBtn: {
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-  },
-  toggleBtnText: {
+  devHint: {
+    marginTop: 6,
     fontSize: 12,
     fontWeight: "700",
     color: COLORS.primary,
@@ -447,24 +525,9 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: "700",
   },
-  b2bNotice: {
-    marginTop: 16,
-    backgroundColor: COLORS.surfaceContainerLow,
-    borderRadius: 12,
-    padding: 12,
-    borderWidth: 1,
-    borderColor: COLORS.outlineVariant,
-  },
-  b2bNoticeTitle: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: COLORS.onPrimaryContainer,
-  },
-  b2bNoticeText: {
-    marginTop: 3,
-    fontSize: 12,
-    color: COLORS.onSurfaceVariant,
-    lineHeight: 17,
+  resendBtn: {
+    marginTop: 12,
+    alignItems: "center",
   },
   footer: {
     marginTop: 20,
@@ -477,6 +540,8 @@ const styles = StyleSheet.create({
   },
   registerRow: {
     flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "center",
     gap: 10,
   },
   secondaryChip: {
