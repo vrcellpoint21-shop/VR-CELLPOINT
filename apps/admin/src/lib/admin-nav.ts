@@ -15,6 +15,7 @@ export type AdminNavIcon =
   | "promotions"
   | "banners"
   | "reports"
+  | "auditLogs"
   | "settings";
 
 export interface AdminNavItem {
@@ -66,6 +67,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
       { label: "Coupons & Offers", href: "/promotions", icon: "promotions" },
       { label: "Mobile Banners", href: "/banners", icon: "banners" },
       { label: "Reports", href: "/reports", icon: "reports" },
+      { label: "Audit Logs", href: "/audit-logs", icon: "auditLogs" },
       { label: "Settings", href: "/settings", icon: "settings" },
     ],
   },

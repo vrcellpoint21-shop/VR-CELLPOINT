@@ -83,7 +83,8 @@ describe("Admin navigation configuration", () => {
   it("contains unique, well-formed routes for every sidebar item", () => {
     const items = ADMIN_NAV_GROUPS.flatMap((g) => g.items);
     const hrefs = items.map((i) => i.href);
-    expect(items.length).toBe(17);
+    expect(items.length).toBe(18);
+    expect(hrefs).toContain("/audit-logs");
     expect(new Set(hrefs).size).toBe(hrefs.length);
     for (const item of items) {
       expect(item.href.startsWith("/")).toBe(true);

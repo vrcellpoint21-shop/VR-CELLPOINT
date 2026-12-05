@@ -171,13 +171,12 @@ export function ProductsView() {
             >
               Bulk CSV Import
             </Link>
-            <button
-              type="button"
-              onClick={() => setShowForm((prev) => !prev)}
+            <Link
+              href="/products/new"
               className="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-on-primary hover:bg-secondary"
             >
-              {showForm ? "Close Form" : "+ Add Product"}
-            </button>
+              + Add Product
+            </Link>
           </div>
         </div>
 

@@ -13,6 +13,7 @@ import {
   CreditCard,
   QrCode,
   RotateCcw,
+  ScrollText,
   Settings,
   ShieldCheck,
   ShoppingBag,
@@ -42,6 +43,7 @@ const ICON_MAP: Record<AdminNavIcon, React.ComponentType<{ className?: string }>
   promotions: Megaphone,
   banners: ImageIcon,
   reports: BarChart3,
+  auditLogs: ScrollText,
   settings: Settings,
 };
 
