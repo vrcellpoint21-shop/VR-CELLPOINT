@@ -1,0 +1,10 @@
+import { Suspense } from "react";
+import { ProductEditView } from "@/components/admin/ProductEditView";
+
+export default function ProductEditPage() {
+  return (
+    <Suspense fallback={<div className="p-8 text-sm">Loading product editor...</div>}>
+      <ProductEditView />
+    </Suspense>
+  );
+}
