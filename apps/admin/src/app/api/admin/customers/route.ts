@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import type { CustomerType } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { requireAdminSession } from "@/lib/admin-guard";
+import { hashPassword } from "@/lib/auth-security";
 
 export async function GET() {
   try {
@@ -31,6 +32,86 @@ export async function GET() {
     console.error("Failed to fetch customers:", error);
     return NextResponse.json(
       { error: "Unable to load customers." },
+      { status: 500 }
+    );
+  }
+}
+
+/** POST /api/admin/customers — create a new customer from the admin console */
+export async function POST(request: Request) {
+  const guard = await requireAdminSession("customers.write");
+  if (!guard.ok) return guard.response;
+
+  try {
+    const body = (await request.json()) as {
+      fullName?: string;
+      email?: string;
+      mobileNumber?: string;
+      customerType?: "B2C" | "APPROVED_B2B" | "SUSPENDED";
+      password?: string;
+    };
+
+    const mobile = body.mobileNumber?.trim() ?? "";
+    if (
+      !body.fullName?.trim() ||
+      !body.email?.trim() ||
+      !/^\d{10}$/.test(mobile) ||
+      !body.password ||
+      body.password.length < 6
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            "Full name, valid email, 10-digit mobile, and a password (6+ chars) are required.",
+        },
+        { status: 400 }
+      );
+    }
+
+    const exists = await prisma.customer.findFirst({
+      where: {
+        OR: [
+          { email: body.email.trim().toLowerCase() },
+          { mobileNumber: mobile },
+        ],
+      },
+      select: { id: true },
+    });
+    if (exists) {
+      return NextResponse.json(
+        { error: "A customer with this email or mobile already exists." },
+        { status: 409 }
+      );
+    }
+
+    const passwordHash = await hashPassword(body.password);
+    const customer = await prisma.$transaction(async (tx) => {
+      const c = await tx.customer.create({
+        data: {
+          fullName: body.fullName!.trim(),
+          email: body.email!.trim().toLowerCase(),
+          mobileNumber: mobile,
+          passwordHash,
+          customerType: body.customerType ?? "B2C",
+        },
+      });
+      await tx.auditLog.create({
+        data: {
+          actorType: "ADMIN",
+          actorId: guard.session.sub,
+          action: "CUSTOMER_CREATED",
+          entityType: "Customer",
+          entityId: c.id,
+        },
+      });
+      return c;
+    });
+
+    return NextResponse.json({ customer: { id: customer.id } }, { status: 201 });
+  } catch (error) {
+    console.error("Customer create error:", error);
+    return NextResponse.json(
+      { error: "Unable to create the customer." },
       { status: 500 }
     );
   }

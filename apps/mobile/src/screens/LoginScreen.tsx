@@ -94,7 +94,7 @@ export function LoginScreen({
       }
     } catch {
       setErrorMessage(
-        "Unable to reach VRCELL POINT servers. Please check your connection."
+        "Unable to reach VRShop1 servers. Please check your connection."
       );
     } finally {
       setSubmitting(false);
@@ -185,7 +185,7 @@ export function LoginScreen({
                 source={require("../../assets/logo.png")}
                 style={styles.logoImage}
                 resizeMode="contain"
-                accessibilityLabel="VRCELL POINT Logo"
+                accessibilityLabel="VRShop1 Logo"
               />
             </View>
             <Text style={styles.brandTitle}>VRShop1</Text>

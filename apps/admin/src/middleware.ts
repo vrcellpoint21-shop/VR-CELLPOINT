@@ -4,7 +4,15 @@ import {
   verifyAdminSessionToken,
 } from "./lib/auth-security";
 
-const PUBLIC_PATHS = ["/login", "/icon.png"];
+const PUBLIC_PATHS = [
+  "/login",
+  "/forgot-password",
+  "/reset-password",
+  "/verify-otp",
+  "/session-expired",
+  "/access-denied",
+  "/icon.png",
+];
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;

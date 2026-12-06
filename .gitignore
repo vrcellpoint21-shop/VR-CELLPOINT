@@ -39,3 +39,5 @@ Thumbs.db
 
 # Prisma generated client (if custom output)
 apps/admin/src/generated/
+.meta-panel-trigger
+meta.bat

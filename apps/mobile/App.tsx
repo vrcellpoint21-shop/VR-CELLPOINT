@@ -303,8 +303,9 @@ export default function App() {
       {screen === "edit_profile" && currentUser && (
         <EditProfileScreen
           user={currentUser}
+          accessToken={accessToken}
           onBack={() => setScreen("profile")}
-          onSave={(updated) => {
+          onSaved={(updated) => {
             setCurrentUser((prev) => (prev ? { ...prev, ...updated } : prev));
             setScreen("profile");
           }}
@@ -312,9 +313,9 @@ export default function App() {
       )}
       {screen === "help_support" && (
         <HelpSupportScreen
+          accessToken={accessToken}
           onBack={() => setScreen("profile")}
           onOpenReturnRequest={() => setScreen("return_request")}
-          onOpenB2BStatus={() => setScreen(b2bSummary ? "b2b_status" : "b2b_register")}
         />
       )}
       {screen === "preferences" && (

@@ -116,6 +116,15 @@ export default function AdminLoginPage() {
             {submitting ? "Signing in..." : "Sign In to Console"}
           </button>
         </form>
+
+        <p className="mt-5 text-center text-xs">
+          <a
+            href="/forgot-password"
+            className="font-semibold text-primary hover:underline"
+          >
+            Forgot password?
+          </a>
+        </p>
       </div>
     </div>
   );

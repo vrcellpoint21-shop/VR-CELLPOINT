@@ -1,10 +1,13 @@
 import { NextResponse } from "next/server";
 import type { OrderStatus } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
+import { requireAdminSession } from "@/lib/admin-guard";
 import { canTransitionOrderStatus } from "@/lib/orders";
 
 export async function GET() {
   try {
+    const guard = await requireAdminSession();
+    if (!guard.ok) return guard.response;
     const orders = await prisma.order.findMany({
       include: {
         customer: { select: { fullName: true, email: true } },
@@ -39,6 +42,8 @@ export async function GET() {
 
 export async function PATCH(request: Request) {
   try {
+    const guard = await requireAdminSession("orders.write");
+    if (!guard.ok) return guard.response;
     const body = (await request.json()) as {
       orderId?: string;
       status?: OrderStatus;

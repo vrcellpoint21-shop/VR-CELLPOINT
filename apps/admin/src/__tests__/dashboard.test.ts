@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
+vi.mock("@/lib/admin-guard", () => ({
+  requireAdminSession: vi.fn().mockResolvedValue({
+    ok: true,
+    session: { sub: "admin-1", roleSlug: "super_admin", permissions: ["*"] },
+  }),
+}));
+
 vi.mock("@/lib/prisma", () => ({
   prisma: {
     customer: { count: vi.fn().mockResolvedValue(0) },

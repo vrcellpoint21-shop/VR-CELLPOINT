@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { verifyCustomerToken } from "@/lib/auth-security";
+import {
+  verifyCustomerToken,
+  verifyPassword,
+  hashPassword,
+} from "@/lib/auth-security";
 
 const addressSchema = z.object({
   label: z.string().trim().min(1).default("Shop"),
@@ -14,12 +18,32 @@ const addressSchema = z.object({
   isDefault: z.boolean().default(false),
 });
 
-export async function GET(request: Request) {
-  const authHeader = request.headers.get("authorization");
-  const bearerToken = authHeader?.startsWith("Bearer ")
-    ? authHeader.slice(7)
-    : null;
+const patchProfileSchema = z
+  .object({
+    fullName: z.string().trim().min(2).optional(),
+    email: z.string().trim().email().optional(),
+    currentPassword: z.string().optional(),
+    newPassword: z.string().min(8).optional(),
+  })
+  .refine(
+    (d) => {
+      // If newPassword is provided, currentPassword must be too
+      if (d.newPassword && !d.currentPassword) return false;
+      return true;
+    },
+    {
+      message: "Current password is required to set a new password.",
+      path: ["currentPassword"],
+    }
+  );
 
+function getBearerToken(request: Request): string | null {
+  const authHeader = request.headers.get("authorization");
+  return authHeader?.startsWith("Bearer ") ? authHeader.slice(7) : null;
+}
+
+export async function GET(request: Request) {
+  const bearerToken = getBearerToken(request);
   if (!bearerToken) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
@@ -48,12 +72,8 @@ export async function GET(request: Request) {
   return NextResponse.json({ profile: customer });
 }
 
-export async function POST(request: Request) {
-  const authHeader = request.headers.get("authorization");
-  const bearerToken = authHeader?.startsWith("Bearer ")
-    ? authHeader.slice(7)
-    : null;
-
+export async function PATCH(request: Request) {
+  const bearerToken = getBearerToken(request);
   if (!bearerToken) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
@@ -62,7 +82,106 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Invalid token" }, { status: 401 });
   }
 
-  const raw = await request.json();
+  const raw = await request.json().catch(() => null);
+  if (!raw) {
+    return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
+  }
+
+  const parsed = patchProfileSchema.safeParse(raw);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message ?? "Invalid profile data." },
+      { status: 400 }
+    );
+  }
+
+  const { fullName, email, currentPassword, newPassword } = parsed.data;
+
+  // Nothing to update
+  if (!fullName && !email && !newPassword) {
+    return NextResponse.json(
+      { error: "No fields to update." },
+      { status: 400 }
+    );
+  }
+
+  // Load current record — only fetch passwordHash if we need to verify
+  const customer = await prisma.customer.findUnique({
+    where: { id: verified.sub },
+    select: {
+      id: true,
+      fullName: true,
+      email: true,
+      mobileNumber: true,
+      customerType: true,
+      passwordHash: true,
+    },
+  });
+
+  if (!customer) {
+    return NextResponse.json({ error: "Customer not found." }, { status: 404 });
+  }
+
+  // Password change: verify current password first
+  if (newPassword) {
+    const passwordOk = await verifyPassword(currentPassword!, customer.passwordHash);
+    if (!passwordOk) {
+      return NextResponse.json(
+        { error: "Current password is incorrect." },
+        { status: 403 }
+      );
+    }
+  }
+
+  // Email uniqueness check
+  if (email && email.toLowerCase() !== customer.email.toLowerCase()) {
+    const conflict = await prisma.customer.findUnique({
+      where: { email: email.toLowerCase() },
+      select: { id: true },
+    });
+    if (conflict) {
+      return NextResponse.json(
+        { error: "This email address is already in use." },
+        { status: 409 }
+      );
+    }
+  }
+
+  const updateData: Record<string, unknown> = {};
+  if (fullName) updateData.fullName = fullName;
+  if (email) updateData.email = email.toLowerCase();
+  if (newPassword) updateData.passwordHash = await hashPassword(newPassword);
+
+  const updated = await prisma.customer.update({
+    where: { id: verified.sub },
+    data: updateData,
+    select: {
+      id: true,
+      fullName: true,
+      email: true,
+      mobileNumber: true,
+      customerType: true,
+    },
+  });
+
+  return NextResponse.json({ profile: updated });
+}
+
+export async function POST(request: Request) {
+  const bearerToken = getBearerToken(request);
+  if (!bearerToken) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const verified = await verifyCustomerToken(bearerToken, "access");
+  if (!verified) {
+    return NextResponse.json({ error: "Invalid token" }, { status: 401 });
+  }
+
+  const raw = await request.json().catch(() => null);
+  if (!raw) {
+    return NextResponse.json({ error: "Invalid request body." }, { status: 400 });
+  }
+
   const parsed = addressSchema.safeParse(raw);
   if (!parsed.success) {
     return NextResponse.json(

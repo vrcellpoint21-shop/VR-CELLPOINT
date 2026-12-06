@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireAdminSession } from "@/lib/admin-guard";
 import {
   PricingSummaryPayload,
   computeQuantityTiers,
@@ -8,6 +9,8 @@ import {
 
 export async function GET() {
   try {
+    const guard = await requireAdminSession();
+    if (!guard.ok) return guard.response;
     const [products, overrides] = await Promise.all([
       prisma.product.findMany({
         orderBy: { updatedAt: "desc" },

@@ -209,11 +209,11 @@ export function HomeScreen({
                 source={require("../../assets/logo.png")}
                 style={styles.headerLogo}
                 resizeMode="contain"
-                accessibilityLabel="VRCELL POINT Logo"
+                accessibilityLabel="VRShop1 Logo"
               />
             </View>
             <View>
-              <Text style={styles.headerBrandTitle}>VRCELL POINT</Text>
+              <Text style={styles.headerBrandTitle}>VRShop1</Text>
               <Text style={styles.headerBrandSub}>Mobile Spare Parts</Text>
             </View>
           </View>

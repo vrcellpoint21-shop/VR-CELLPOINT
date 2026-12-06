@@ -37,3 +37,37 @@ export async function verifyOtpChallenge(
     return false;
   }
 }
+
+/**
+ * Email-bound OTP challenge for admin password reset (AdminUser accounts do
+ * not necessarily have a mobile number, so the challenge binds to email).
+ */
+export async function signEmailOtpChallenge(
+  email: string,
+  otp: string,
+  purpose: "admin_reset" | "admin_reset_confirmed" = "admin_reset"
+): Promise<string> {
+  return new SignJWT({ email, otp, purpose })
+    .setProtectedHeader({ alg: "HS256" })
+    .setIssuedAt()
+    .setExpirationTime("10m")
+    .sign(getOtpSecret());
+}
+
+export async function verifyEmailOtpChallenge(
+  otpToken: string,
+  email: string,
+  otp: string,
+  purpose: "admin_reset" | "admin_reset_confirmed" = "admin_reset"
+): Promise<boolean> {
+  try {
+    const { payload } = await jwtVerify(otpToken, getOtpSecret());
+    return (
+      payload.purpose === purpose &&
+      payload.email === email &&
+      payload.otp === otp
+    );
+  } catch {
+    return false;
+  }
+}

@@ -1,8 +1,11 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireAdminSession } from "@/lib/admin-guard";
 
 export async function GET() {
   try {
+    const guard = await requireAdminSession();
+    if (!guard.ok) return guard.response;
     const orders = await prisma.order.findMany({
       where: {
         status: { in: ["CANCELLED", "RETURNED"] },
