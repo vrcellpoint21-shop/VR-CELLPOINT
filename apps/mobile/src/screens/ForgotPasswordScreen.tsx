@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { getBottomBarPadding } from "../lib/safe-area";
+import { getApiBaseUrl } from "../lib/api";
 import { COLORS } from "../theme/colors";
 
 interface ForgotPasswordScreenProps {
@@ -118,7 +119,7 @@ function useCountdown(seconds: number, active: boolean) {
 // ─── Main screen ──────────────────────────────────────────────────────────────
 export function ForgotPasswordScreen({ onBack, onDone }: ForgotPasswordScreenProps) {
   const insets = useSafeAreaInsets();
-  const apiBase = process.env.EXPO_PUBLIC_API_URL ?? "";
+  const apiBase = getApiBaseUrl();
 
   const [step, setStep] = useState<Step>("identifier");
 

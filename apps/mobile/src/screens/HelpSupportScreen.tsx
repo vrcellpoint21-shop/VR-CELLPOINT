@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { getBottomBarPadding } from "../lib/safe-area";
+import { getApiBaseUrl } from "../lib/api";
 import { COLORS } from "../theme/colors";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -321,7 +322,7 @@ export function HelpSupportScreen({
   onOpenReturnRequest,
 }: HelpSupportScreenProps) {
   const insets = useSafeAreaInsets();
-  const apiBase = process.env.EXPO_PUBLIC_API_URL ?? "";
+  const apiBase = getApiBaseUrl();
 
   const [tickets, setTickets] = useState<SupportTicket[]>([]);
   const [loading, setLoading] = useState(false);

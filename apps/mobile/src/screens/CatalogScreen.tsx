@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { CustomerType } from "../lib/auth";
+import { getApiBaseUrl } from "../lib/api";
 import { CatalogSortOption, sortCatalogProducts } from "../lib/catalog";
 import {
   HomeProductCard,
@@ -41,7 +42,7 @@ export function CatalogScreen({
   const [sortBy, setSortBy] = useState<CatalogSortOption>("newest");
 
   useEffect(() => {
-    const apiBase = process.env.EXPO_PUBLIC_API_URL;
+    const apiBase = getApiBaseUrl();
     if (!apiBase) return;
     let cancelled = false;
     setLoading(true);

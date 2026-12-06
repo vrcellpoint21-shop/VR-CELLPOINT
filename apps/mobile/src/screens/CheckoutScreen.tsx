@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { getBottomBarPadding } from "../lib/safe-area";
+import { getApiBaseUrl } from "../lib/api";
 import { CustomerType } from "../lib/auth";
 import {
   CartItem,
@@ -77,7 +78,7 @@ export function CheckoutScreen({
 
     setSubmitting(true);
     try {
-      const apiBase = process.env.EXPO_PUBLIC_API_URL;
+      const apiBase = getApiBaseUrl();
       if (apiBase && accessToken) {
         const res = await fetch(`${apiBase}/api/orders/checkout`, {
           method: "POST",

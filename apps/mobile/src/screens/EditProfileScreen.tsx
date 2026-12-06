@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { MobileUser } from "../lib/auth";
+import { getApiBaseUrl } from "../lib/api";
 import { getBottomBarPadding } from "../lib/safe-area";
 import { COLORS } from "../theme/colors";
 
@@ -29,7 +30,7 @@ export function EditProfileScreen({
   onSaved,
 }: EditProfileScreenProps) {
   const insets = useSafeAreaInsets();
-  const apiBase = process.env.EXPO_PUBLIC_API_URL ?? "";
+  const apiBase = getApiBaseUrl();
 
   // Personal info
   const [fullName, setFullName] = useState(user.fullName);

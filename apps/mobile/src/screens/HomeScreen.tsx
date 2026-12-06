@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { getBottomBarPadding } from "../lib/safe-area";
+import { getApiBaseUrl } from "../lib/api";
 import { MobileUser, getTierLabel } from "../lib/auth";
 import {
   HomePayload,
@@ -71,7 +72,7 @@ export function HomeScreen({
   const tierInfo = getTierLabel(user.customerType);
 
   useEffect(() => {
-    const apiBase = process.env.EXPO_PUBLIC_API_URL;
+    const apiBase = getApiBaseUrl();
     if (!apiBase) {
       return;
     }
