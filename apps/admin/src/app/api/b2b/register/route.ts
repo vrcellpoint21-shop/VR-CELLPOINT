@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
-import { verifyCustomerToken } from "@/lib/auth-security";
+import { hashPassword, verifyCustomerToken } from "@/lib/auth-security";
 
 const b2bRegisterBodySchema = z.object({
   businessName: z.string().trim().min(2),
@@ -30,19 +30,16 @@ export async function POST(request: Request) {
       ? authHeader.slice(7)
       : null;
 
-    if (!bearerToken) {
-      return NextResponse.json(
-        { error: "Authentication is required to submit a B2B application." },
-        { status: 401 }
-      );
-    }
-
-    const verified = await verifyCustomerToken(bearerToken, "access");
-    if (!verified) {
-      return NextResponse.json(
-        { error: "Invalid or expired access token." },
-        { status: 401 }
-      );
+    let customerId: string | null = null;
+    if (bearerToken) {
+      const verified = await verifyCustomerToken(bearerToken, "access");
+      if (!verified) {
+        return NextResponse.json(
+          { error: "Invalid or expired access token." },
+          { status: 401 }
+        );
+      }
+      customerId = verified.sub;
     }
 
     const raw = await request.json();
@@ -57,13 +54,46 @@ export async function POST(request: Request) {
     const input = parsed.data;
 
     const application = await prisma.$transaction(async (tx) => {
-      await tx.customer.update({
-        where: { id: verified.sub },
-        data: { customerType: "B2B_APPLICANT" },
-      });
+      if (!customerId) {
+        const existingCustomer = await tx.customer.findFirst({
+          where: {
+            OR: [
+              { mobileNumber: input.contactNumber },
+              { email: input.email },
+            ],
+          },
+          select: { id: true },
+        });
+        if (existingCustomer) {
+          customerId = existingCustomer.id;
+          await tx.customer.update({
+            where: { id: customerId },
+            data: { customerType: "B2B_APPLICANT", isMobileVerified: true },
+          });
+        } else {
+          const passwordHash = await hashPassword(crypto.randomUUID());
+          const createdCustomer = await tx.customer.create({
+            data: {
+              fullName: input.ownerName,
+              email: input.email,
+              mobileNumber: input.contactNumber,
+              passwordHash,
+              customerType: "B2B_APPLICANT",
+              isMobileVerified: true,
+            },
+            select: { id: true },
+          });
+          customerId = createdCustomer.id;
+        }
+      } else {
+        await tx.customer.update({
+          where: { id: customerId },
+          data: { customerType: "B2B_APPLICANT" },
+        });
+      }
 
       const app = await tx.b2BApplication.upsert({
-        where: { customerId: verified.sub },
+        where: { customerId },
         update: {
           businessName: input.businessName,
           ownerName: input.ownerName,
@@ -76,7 +106,7 @@ export async function POST(request: Request) {
           status: "PENDING",
         },
         create: {
-          customerId: verified.sub,
+          customerId: customerId!,
           businessName: input.businessName,
           ownerName: input.ownerName,
           contactNumber: input.contactNumber,

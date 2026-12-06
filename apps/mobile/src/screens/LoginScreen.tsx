@@ -17,6 +17,7 @@ import {
   validateMobileNumber,
   validateOtpCode,
 } from "../lib/auth";
+import { getApiBaseUrl } from "../lib/api";
 import { isLocallyRegisteredMobile } from "../lib/session";
 import { COLORS } from "../theme/colors";
 
@@ -55,7 +56,7 @@ export function LoginScreen({
 
     setSubmitting(true);
     try {
-      const apiBase = process.env.EXPO_PUBLIC_API_URL;
+      const apiBase = getApiBaseUrl();
       if (apiBase) {
         const res = await fetch(`${apiBase}/api/auth/otp/send`, {
           method: "POST",
@@ -121,7 +122,7 @@ export function LoginScreen({
 
     setSubmitting(true);
     try {
-      const apiBase = process.env.EXPO_PUBLIC_API_URL;
+      const apiBase = getApiBaseUrl();
       if (apiBase && otpToken) {
         const res = await fetch(`${apiBase}/api/auth/otp/verify`, {
           method: "POST",
@@ -316,7 +317,7 @@ export function LoginScreen({
                 <Text style={styles.linkText}>Resend OTP</Text>
               </Pressable>
             ) : null}
-            {!process.env.EXPO_PUBLIC_API_URL ? (
+            {!getApiBaseUrl() ? (
               <Text style={styles.testHint}>
                 Test Registered: 9876543210 (OTP: 123456) · Any other number shows registration options
               </Text>

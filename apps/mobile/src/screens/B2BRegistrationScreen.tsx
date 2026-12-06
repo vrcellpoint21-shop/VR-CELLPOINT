@@ -16,6 +16,8 @@ import {
   B2BUploadedDoc,
   validateB2BRegistration,
 } from "../lib/b2b";
+import { getApiBaseUrl } from "../lib/api";
+import { saveRegisteredMobile } from "../lib/session";
 import { COLORS } from "../theme/colors";
 
 interface B2BRegistrationScreenProps {
@@ -85,7 +87,7 @@ export function B2BRegistrationScreen({
 
     setSubmitting(true);
     try {
-      const apiBase = process.env.EXPO_PUBLIC_API_URL;
+      const apiBase = getApiBaseUrl();
       if (apiBase) {
         const res = await fetch(`${apiBase}/api/b2b/register`, {
           method: "POST",
@@ -114,6 +116,7 @@ export function B2BRegistrationScreen({
         }
       }
 
+      await saveRegisteredMobile(contactNumber.trim());
       onSubmitted({
         referenceCode: `B2B-${Math.floor(1000 + Math.random() * 9000)}`,
         businessName: businessName.trim(),

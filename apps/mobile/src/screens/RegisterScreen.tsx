@@ -11,6 +11,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { MobileUser } from "../lib/auth";
 import { getBottomBarPadding } from "../lib/safe-area";
+import { getApiBaseUrl } from "../lib/api";
 import { saveRegisteredMobile } from "../lib/session";
 import { COLORS } from "../theme/colors";
 
@@ -156,7 +157,7 @@ export function RegisterScreen({
   const [sending, setSending] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  const apiBase = process.env.EXPO_PUBLIC_API_URL ?? "";
+  const apiBase = getApiBaseUrl();
 
   // ── Validate form before sending OTP ────────────────────────────────────
   const validateForm = (): string | null => {

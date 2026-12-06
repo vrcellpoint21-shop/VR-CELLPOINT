@@ -3,6 +3,7 @@ import { StatusBar } from "expo-status-bar";
 import { Alert } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { MobileUser } from "./src/lib/auth";
+import { getApiBaseUrl } from "./src/lib/api";
 import { B2BApplicationSummary } from "./src/lib/b2b";
 import { CartItem, OrderConfirmationSummary } from "./src/lib/cart";
 import { SavedAddress } from "./src/lib/catalog";
@@ -175,7 +176,7 @@ export default function App() {
   const [walletBalance, setWalletBalance] = useState<number>(2500);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
-  const apiBase = process.env.EXPO_PUBLIC_API_URL ?? "";
+  const apiBase = getApiBaseUrl();
 
   const hydrateAuthenticatedState = async (token: string) => {
     if (!apiBase || !token) return;
