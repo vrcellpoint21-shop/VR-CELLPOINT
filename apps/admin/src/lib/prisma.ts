@@ -21,11 +21,11 @@ function getOrCreatePrismaClient(): PrismaClient {
     globalForPrisma.pgPool ??
     new Pool({
       connectionString,
+      max: 20,
+      idleTimeoutMillis: 30000,
     });
 
-  if (process.env.NODE_ENV !== "production") {
-    globalForPrisma.pgPool = pool;
-  }
+  globalForPrisma.pgPool = pool;
 
   const adapter = new PrismaPg(pool);
   const client = new PrismaClient({
@@ -33,9 +33,7 @@ function getOrCreatePrismaClient(): PrismaClient {
     log: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],
   });
 
-  if (process.env.NODE_ENV !== "production") {
-    globalForPrisma.prisma = client;
-  }
+  globalForPrisma.prisma = client;
 
   return client;
 }

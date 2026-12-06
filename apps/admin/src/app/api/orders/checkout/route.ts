@@ -193,10 +193,15 @@ export async function POST(request: Request) {
       });
 
       for (const item of resolvedItems) {
-        await tx.inventory.update({
-          where: { id: item.inventoryId },
-          data: { reservedQty: item.reservedQty + item.quantity },
-        });
+        const updatedRows = await tx.$executeRaw`
+          UPDATE "Inventory"
+          SET "reservedQty" = "reservedQty" + ${item.quantity}, "updatedAt" = NOW()
+          WHERE "id" = ${item.inventoryId}
+            AND ("quantity" - "reservedQty") >= ${item.quantity}
+        `;
+        if (updatedRows === 0) {
+          throw new Error(`INSUFFICIENT_STOCK:${item.productName}`);
+        }
         await tx.stockMovement.create({
           data: {
             productId: item.productId,
@@ -231,6 +236,16 @@ export async function POST(request: Request) {
       { status: 201 }
     );
   } catch (error) {
+    if (
+      error instanceof Error &&
+      error.message.startsWith("INSUFFICIENT_STOCK:")
+    ) {
+      const name = error.message.slice("INSUFFICIENT_STOCK:".length);
+      return NextResponse.json(
+        { error: `Insufficient stock for ${name}.` },
+        { status: 409 }
+      );
+    }
     console.error("Checkout error:", error);
     return NextResponse.json(
       { error: "Unable to complete checkout." },
