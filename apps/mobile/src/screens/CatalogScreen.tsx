@@ -12,7 +12,6 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { CustomerType } from "../lib/auth";
 import { CatalogSortOption, sortCatalogProducts } from "../lib/catalog";
 import {
-  DEFAULT_QUICK_CATEGORIES,
   HomeProductCard,
   filterHomeProducts,
   formatINR,
@@ -89,7 +88,10 @@ export function CatalogScreen({
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.pills}
         >
-          {DEFAULT_QUICK_CATEGORIES.map((cat) => {
+          {[
+            "All Parts",
+            ...Array.from(new Set(products.map((p) => p.category).filter(Boolean))),
+          ].map((cat) => {
             const active = category === cat;
             return (
               <Pressable
