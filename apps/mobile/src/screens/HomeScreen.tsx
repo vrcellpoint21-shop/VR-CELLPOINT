@@ -130,7 +130,7 @@ export function HomeScreen({
     });
   }, [payload.newArrivals, searchQuery, selectedCategory, selectedBrand]);
 
-  const activeBanner = payload.banners[0] ?? createEmptyHomePayload().banners[0];
+  const activeBanner = payload.banners[0] ?? null;
 
   const renderProductSection = (
     title: string,
@@ -346,24 +346,26 @@ export function HomeScreen({
         </ScrollView>
 
         {/* Promotional Banner */}
-        <View style={styles.promoBanner}>
-          <View style={styles.promoBadge}>
-            <Text style={styles.promoBadgeText}>{activeBanner.badge}</Text>
+        {activeBanner ? (
+          <View style={styles.promoBanner}>
+            <View style={styles.promoBadge}>
+              <Text style={styles.promoBadgeText}>{activeBanner.badge}</Text>
+            </View>
+            <Text style={styles.promoTitle}>{activeBanner.title}</Text>
+            <Text style={styles.promoSubtitle}>{activeBanner.subtitle}</Text>
+            <View style={styles.promoFooter}>
+              <Pressable
+                onPress={() => setActiveTab("categories")}
+                style={styles.promoCta}
+              >
+                <Text style={styles.promoCtaText}>{activeBanner.ctaLabel}</Text>
+              </Pressable>
+              <Text style={styles.signedInText}>
+                Signed in as {user.fullName}
+              </Text>
+            </View>
           </View>
-          <Text style={styles.promoTitle}>{activeBanner.title}</Text>
-          <Text style={styles.promoSubtitle}>{activeBanner.subtitle}</Text>
-          <View style={styles.promoFooter}>
-            <Pressable
-              onPress={() => setActiveTab("categories")}
-              style={styles.promoCta}
-            >
-              <Text style={styles.promoCtaText}>{activeBanner.ctaLabel}</Text>
-            </Pressable>
-            <Text style={styles.signedInText}>
-              Signed in as {user.fullName}
-            </Text>
-          </View>
-        </View>
+        ) : null}
 
         {/* Featured Categories 4-Column Grid */}
         <View style={styles.sectionBlock}>
