@@ -2,12 +2,17 @@ import { z } from "zod";
 
 export const customerRegisterSchema = z.object({
   fullName: z.string().trim().min(2, "Full name is required"),
-  email: z.string().trim().email("Valid email address is required").toLowerCase(),
+  email: z
+    .string()
+    .trim()
+    .email("Valid email address is required")
+    .toLowerCase()
+    .optional(),
   mobileNumber: z
     .string()
     .trim()
     .regex(/^\d{10}$/, "10-digit mobile number is required"),
-  password: z.string().min(6, "Password must be at least 6 characters"),
+  password: z.string().min(6, "Password must be at least 6 characters").optional(),
   accountType: z.enum(["B2C", "B2B"]).default("B2C"),
   b2bDetails: z
     .object({

@@ -138,13 +138,11 @@ export function RegisterScreen({
 }: RegisterScreenProps) {
   const insets = useSafeAreaInsets();
 
-  // Step 1 — form fields
+  // Step 1 — form fields (passwordless: mobile + OTP)
   const [tab, setTab] = useState<AccountTab>("B2C");
   const [fullName, setFullName] = useState("");
   const [mobileNumber, setMobileNumber] = useState("");
   const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
 
   // Step 2 — OTP
   const [step, setStep] = useState<Step>("form");
@@ -163,9 +161,9 @@ export function RegisterScreen({
   const validateForm = (): string | null => {
     if (fullName.trim().length < 2) return "Enter your full name.";
     if (!/^\d{10}$/.test(mobileNumber.trim())) return "Enter a valid 10-digit mobile number.";
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return "Enter a valid email address.";
-    if (password.length < 6) return "Password must be at least 6 characters.";
-    if (password !== confirmPassword) return "Passwords do not match.";
+    if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      return "Enter a valid email address.";
+    }
     return null;
   };
 
@@ -207,7 +205,7 @@ export function RegisterScreen({
       setSending(false);
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [apiBase, fullName, mobileNumber, email, password, confirmPassword]);
+  }, [apiBase, fullName, mobileNumber, email]);
 
   // ── Resend OTP ───────────────────────────────────────────────────────────
   const handleResend = useCallback(async () => {
@@ -273,8 +271,7 @@ export function RegisterScreen({
           body: JSON.stringify({
             fullName: fullName.trim(),
             mobileNumber: mobileNumber.trim(),
-            email: email.trim().toLowerCase(),
-            password,
+            ...(email.trim() ? { email: email.trim().toLowerCase() } : {}),
             accountType: tab,
           }),
         });
@@ -312,7 +309,7 @@ export function RegisterScreen({
     } finally {
       setSubmitting(false);
     }
-  }, [apiBase, otp, otpToken, mobileNumber, fullName, email, password, tab, onRegistered]);
+  }, [apiBase, otp, otpToken, mobileNumber, fullName, email, tab, onRegistered]);
 
   // ── Tab switch redirects B2B to the dedicated screen ────────────────────
   const handleTabPress = (t: AccountTab) => {
@@ -392,33 +389,13 @@ export function RegisterScreen({
               returnKeyType="next"
             />
 
-            <Text style={styles.label}>Email Address</Text>
+            <Text style={styles.label}>Email Address (Optional)</Text>
             <TextInput
               value={email}
               onChangeText={setEmail}
               placeholder="ravi@example.com"
               keyboardType="email-address"
               autoCapitalize="none"
-              style={styles.input}
-              returnKeyType="next"
-            />
-
-            <Text style={styles.label}>Password</Text>
-            <TextInput
-              value={password}
-              onChangeText={setPassword}
-              placeholder="Minimum 6 characters"
-              secureTextEntry
-              style={styles.input}
-              returnKeyType="next"
-            />
-
-            <Text style={styles.label}>Confirm Password</Text>
-            <TextInput
-              value={confirmPassword}
-              onChangeText={setConfirmPassword}
-              placeholder="Re-enter password"
-              secureTextEntry
               style={styles.input}
               returnKeyType="done"
               onSubmitEditing={handleSendOtp}
