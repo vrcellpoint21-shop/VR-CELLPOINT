@@ -186,6 +186,7 @@ export function PromotionsView() {
                   <th className="px-4 py-3 text-xs font-semibold text-on-surface-variant">Min Order</th>
                   <th className="px-4 py-3 text-xs font-semibold text-on-surface-variant">Target</th>
                   <th className="px-4 py-3 text-xs font-semibold text-on-surface-variant">Used</th>
+                  <th className="px-4 py-3 text-xs font-semibold text-on-surface-variant">Status</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-outline-variant">
@@ -204,6 +205,26 @@ export function PromotionsView() {
                     </td>
                     <td className="px-4 py-3 text-xs font-semibold">{c.applicableTo}</td>
                     <td className="px-4 py-3 text-sm tabular-nums">{c.usedCount}</td>
+                    <td className="px-4 py-3">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          await fetch("/api/admin/promotions", {
+                            method: "PATCH",
+                            headers: { "Content-Type": "application/json" },
+                            body: JSON.stringify({ id: c.id, isActive: !c.isActive }),
+                          });
+                          await loadCoupons();
+                        }}
+                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                          c.isActive
+                            ? "bg-emerald-100 text-emerald-800"
+                            : "bg-slate-100 text-slate-600"
+                        }`}
+                      >
+                        {c.isActive ? "Active" : "Paused"}
+                      </button>
+                    </td>
                   </tr>
                 ))}
               </tbody>

@@ -216,6 +216,97 @@ export function SettingsView() {
                 Require OTP verification during customer registration
               </label>
 
+              <div className="border-t border-outline-variant pt-4">
+                <h2 className="text-sm font-bold text-on-surface">
+                  Payment Gateway, Email &amp; SMS Providers
+                </h2>
+                <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-3">
+                  <label className="flex flex-col gap-1 text-xs font-semibold text-on-surface">
+                    Cashfree Environment
+                    <select
+                      value={form.cashfreeEnv ?? "SANDBOX"}
+                      onChange={(e) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          cashfreeEnv: e.target.value as "SANDBOX" | "PRODUCTION",
+                        }))
+                      }
+                      className="rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-sm"
+                    >
+                      <option value="SANDBOX">Sandbox (Test)</option>
+                      <option value="PRODUCTION">Production (Live)</option>
+                    </select>
+                  </label>
+                  <label className="flex flex-col gap-1 text-xs font-semibold text-on-surface">
+                    SMTP Host (Email)
+                    <input
+                      type="text"
+                      value={form.smtpHost ?? ""}
+                      onChange={(e) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          smtpHost: e.target.value,
+                        }))
+                      }
+                      placeholder="smtp.sendgrid.net"
+                      className="rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-sm"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1 text-xs font-semibold text-on-surface">
+                    SMS / OTP Provider
+                    <input
+                      type="text"
+                      value={form.smsProvider ?? "MSG91 / Mock OTP"}
+                      onChange={(e) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          smsProvider: e.target.value,
+                        }))
+                      }
+                      className="rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-sm"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              <div className="border-t border-outline-variant pt-4">
+                <h2 className="text-sm font-bold text-on-surface">
+                  Policy &amp; Warranty Management
+                </h2>
+                <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-3">
+                  <label className="flex flex-col gap-1 text-xs font-semibold text-on-surface">
+                    Return Window (Days)
+                    <input
+                      type="number"
+                      min={0}
+                      max={90}
+                      value={form.returnWindowDays ?? 7}
+                      onChange={(e) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          returnWindowDays: Number(e.target.value),
+                        }))
+                      }
+                      className="rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-sm"
+                    />
+                  </label>
+                  <label className="flex flex-col gap-1 text-xs font-semibold text-on-surface md:col-span-2">
+                    Default Warranty Policy
+                    <input
+                      type="text"
+                      value={form.warrantyTerms ?? ""}
+                      onChange={(e) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          warrantyTerms: e.target.value,
+                        }))
+                      }
+                      className="rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-sm"
+                    />
+                  </label>
+                </div>
+              </div>
+
               <div className="flex justify-end">
                 <button
                   type="submit"

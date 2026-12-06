@@ -94,6 +94,41 @@ export async function POST(request: Request) {
   }
 }
 
+export async function PATCH(request: Request) {
+  const guard = await requireAdminSession("promotions.write");
+  if (!guard.ok) return guard.response;
+
+  try {
+    const raw = (await request.json()) as {
+      id?: string;
+      isActive?: boolean;
+      applicableTo?: "ALL" | "B2C" | "B2B";
+      discountValue?: number;
+    };
+    if (!raw.id) {
+      return NextResponse.json({ error: "Coupon id is required." }, { status: 400 });
+    }
+
+    const updated = await prisma.coupon.update({
+      where: { id: raw.id },
+      data: {
+        ...(typeof raw.isActive === "boolean" ? { isActive: raw.isActive } : {}),
+        ...(raw.applicableTo ? { applicableTo: raw.applicableTo } : {}),
+        ...(typeof raw.discountValue === "number" && raw.discountValue > 0
+          ? { discountValue: raw.discountValue }
+          : {}),
+      },
+    });
+    return NextResponse.json({ coupon: updated });
+  } catch (error) {
+    console.error("Update coupon error:", error);
+    return NextResponse.json(
+      { error: "Unable to update coupon." },
+      { status: 500 }
+    );
+  }
+}
+
 export async function DELETE(request: Request) {
   const guard = await requireAdminSession("promotions.write");
   if (!guard.ok) return guard.response;
