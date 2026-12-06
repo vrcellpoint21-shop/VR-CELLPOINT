@@ -98,8 +98,9 @@ export function LoginScreen({
         setUnregisteredPrompt(true);
       }
     } catch {
+      const target = getApiBaseUrl() || "backend";
       setErrorMessage(
-        "Unable to reach VRShop1 servers. Please check your connection."
+        `Unable to reach VRShop1 servers (${target}). Please check your connection.`
       );
     } finally {
       setSubmitting(false);
