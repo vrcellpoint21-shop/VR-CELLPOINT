@@ -58,8 +58,16 @@ export function ReportsView() {
   }, []);
 
   const summary = data?.summary;
+  const [exportState, setExportState] = useState<
+    "idle" | "processing" | "completed"
+  >("idle");
+  const hasNoReportData =
+    !loading &&
+    (summary?.totalOrders ?? 0) === 0 &&
+    (data?.auditLogs.length ?? 0) === 0;
 
   const handleDownloadCsv = () => {
+    setExportState("processing");
     const lines = [
       ["Metric", "Value"],
       ["Report Category", category],
@@ -88,6 +96,7 @@ export function ReportsView() {
     a.download = `vrcell-report-${category.toLowerCase().replace(/[^a-z0-9]+/g, "-")}-${dateRange}.csv`;
     a.click();
     URL.revokeObjectURL(url);
+    setExportState("completed");
   };
 
   return (
@@ -117,12 +126,25 @@ export function ReportsView() {
             <button
               type="button"
               onClick={handleDownloadCsv}
-              className="rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-on-primary hover:bg-secondary"
+              disabled={exportState === "processing" || hasNoReportData}
+              className="rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-on-primary hover:bg-secondary disabled:opacity-50"
             >
-              Download CSV
+              {exportState === "processing" ? "Exporting..." : "Download CSV"}
             </button>
           </div>
         </div>
+
+        {exportState === "completed" && (
+          <div className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-800">
+            Report export completed ({category} · {dateRange}).
+          </div>
+        )}
+
+        {hasNoReportData && (
+          <div className="rounded-xl border border-outline-variant bg-surface p-6 text-center text-xs text-on-surface-variant">
+            No report data available for this period yet.
+          </div>
+        )}
 
         <div className="flex flex-wrap items-center gap-2">
           {REPORT_CATEGORIES.map((item) => (

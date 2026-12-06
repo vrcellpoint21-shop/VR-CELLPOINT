@@ -72,6 +72,13 @@ export function CartScreen({
           <>
             {items.map((item) => {
               const unitPrice = getApplicablePrice(item.product, customerType);
+              const stockUnavailable =
+                item.product.stockQty <= 0 ||
+                item.quantity > item.product.stockQty;
+              const priceChanged =
+                item.product.mrp != null &&
+                item.product.mrp > unitPrice &&
+                !stockUnavailable;
               return (
                 <View key={item.product.id} style={styles.itemCard}>
                   <View style={styles.itemHeader}>
@@ -81,6 +88,15 @@ export function CartScreen({
                       <Text style={styles.itemCompat}>
                         {item.product.compatibility}
                       </Text>
+                      {stockUnavailable ? (
+                        <Text style={styles.stockWarnText}>
+                          Stock unavailable ({item.product.stockQty} left)
+                        </Text>
+                      ) : priceChanged ? (
+                        <Text style={styles.priceNoticeText}>
+                          Price updated for your tier
+                        </Text>
+                      ) : null}
                     </View>
                     <Pressable
                       onPress={() => onRemoveItem(item.product.id)}
@@ -165,8 +181,27 @@ export function CartScreen({
               {formatINR(totals.totalAmount)}
             </Text>
           </View>
-          <Pressable onPress={onProceedToCheckout} style={styles.checkoutBtn}>
-            <Text style={styles.checkoutBtnText}>Proceed to Checkout →</Text>
+          <Pressable
+            onPress={onProceedToCheckout}
+            disabled={items.some(
+              (i) => i.product.stockQty <= 0 || i.quantity > i.product.stockQty
+            )}
+            style={[
+              styles.checkoutBtn,
+              items.some(
+                (i) => i.product.stockQty <= 0 || i.quantity > i.product.stockQty
+              )
+                ? styles.checkoutBtnDisabled
+                : null,
+            ]}
+          >
+            <Text style={styles.checkoutBtnText}>
+              {items.some(
+                (i) => i.product.stockQty <= 0 || i.quantity > i.product.stockQty
+              )
+                ? "Fix Stock Issues"
+                : "Proceed to Checkout →"}
+            </Text>
           </Pressable>
         </View>
       ) : null}
@@ -258,6 +293,19 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   itemPrice: { fontSize: 16, fontWeight: "800", color: COLORS.onSurface },
+  stockWarnText: {
+    marginTop: 4,
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#BA1A1A",
+  },
+  priceNoticeText: {
+    marginTop: 4,
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#1D4ED8",
+  },
+  checkoutBtnDisabled: { opacity: 0.5 },
   stepper: {
     flexDirection: "row",
     alignItems: "center",

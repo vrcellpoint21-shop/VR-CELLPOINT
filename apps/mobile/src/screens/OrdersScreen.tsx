@@ -71,8 +71,30 @@ export function OrdersScreen({
                     {order.itemCount} units · {formatINR(order.totals.totalAmount)}
                   </Text>
                 </View>
-                <View style={styles.badge}>
-                  <Text style={styles.badgeText}>{order.paymentStatus}</Text>
+                <View
+                  style={[
+                    styles.badge,
+                    order.paymentStatus === "CANCELLATION_PENDING" ||
+                    order.paymentStatus === "CANCELLED"
+                      ? styles.badgeWarn
+                      : null,
+                  ]}
+                >
+                  <Text
+                    style={[
+                      styles.badgeText,
+                      order.paymentStatus === "CANCELLATION_PENDING" ||
+                      order.paymentStatus === "CANCELLED"
+                        ? styles.badgeWarnText
+                        : null,
+                    ]}
+                  >
+                    {order.paymentStatus === "CANCELLATION_PENDING"
+                      ? "Cancellation Pending"
+                      : order.paymentStatus === "CANCELLED"
+                        ? "Cancelled"
+                        : order.paymentStatus}
+                  </Text>
                 </View>
               </View>
 
@@ -112,7 +134,9 @@ export function OrdersScreen({
                       <Text style={styles.returnActionText}>Track Order</Text>
                     </Pressable>
                   ) : null}
-                  {onCancelOrder ? (
+                  {onCancelOrder &&
+                  order.paymentStatus !== "CANCELLED" &&
+                  order.paymentStatus !== "CANCELLATION_PENDING" ? (
                     <Pressable
                       onPress={() => onCancelOrder(order)}
                       style={styles.cancelActionBtn}
@@ -212,6 +236,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   cancelActionText: { fontSize: 12, fontWeight: "700", color: COLORS.error },
+  badgeWarn: { backgroundColor: "#FEF3C7" },
+  badgeWarnText: { color: "#9A5B00" },
   returnActionBtn: {
     flex: 1,
     height: 38,
