@@ -384,10 +384,27 @@ export default function App() {
   };
 
   const handleToggleWishlist = (product: HomeProductCard) => {
-    setWishlistItems((prev) => {
-      const exists = prev.some((i) => i.id === product.id);
-      return exists ? prev.filter((i) => i.id !== product.id) : [...prev, product];
-    });
+    const exists = wishlistItems.some((i) => i.id === product.id);
+    setWishlistItems((prev) =>
+      exists ? prev.filter((i) => i.id !== product.id) : [...prev, product]
+    );
+    if (apiBase && accessToken) {
+      if (exists) {
+        void fetch(
+          `${apiBase}/api/mobile/wishlist?productId=${encodeURIComponent(product.id)}`,
+          { method: "DELETE", headers: { Authorization: `Bearer ${accessToken}` } }
+        );
+      } else {
+        void fetch(`${apiBase}/api/mobile/wishlist`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${accessToken}`,
+          },
+          body: JSON.stringify({ productId: product.id }),
+        });
+      }
+    }
   };
 
   return (
@@ -856,20 +873,28 @@ export default function App() {
           mode="add"
           onBack={() => setScreen("saved_addresses")}
           onSave={(addr) => {
-            setAddresses((prev) => [
-              ...prev,
-              {
-                id: `addr-${Date.now()}`,
-                label: addr.addressType || "Address",
-                recipientName: addr.name,
-                phone: addr.mobile,
-                line1: addr.addressLine1,
-                city: addr.city,
-                state: addr.state,
-                postalCode: addr.pincode,
-                isDefault: false,
-              },
-            ]);
+            const nextAddr = {
+              id: `addr-${Date.now()}`,
+              label: addr.addressType || "Address",
+              recipientName: addr.name,
+              phone: addr.mobile,
+              line1: addr.addressLine1,
+              city: addr.city,
+              state: addr.state,
+              postalCode: addr.pincode,
+              isDefault: false,
+            };
+            setAddresses((prev) => [...prev, nextAddr]);
+            if (apiBase && accessToken) {
+              void fetch(`${apiBase}/api/mobile/profile`, {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  Authorization: `Bearer ${accessToken}`,
+                },
+                body: JSON.stringify(nextAddr),
+              });
+            }
             setScreen("saved_addresses");
           }}
         />
