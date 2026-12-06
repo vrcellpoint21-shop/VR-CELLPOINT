@@ -106,7 +106,7 @@ export function CompatibilityCheckScreen({
   onViewProduct,
 }: CompatibilityCheckScreenProps) {
   const insets = useSafeAreaInsets();
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const apiBase = process.env.EXPO_PUBLIC_API_URL ?? "";
 
   const [query, setQuery] = useState("");

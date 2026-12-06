@@ -165,6 +165,8 @@ export default function App() {
   const [orders, setOrders] = useState<OrderConfirmationSummary[]>([]);
   const [notifications, setNotifications] = useState<MobileNotificationItem[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
+  const [searchResults, setSearchResults] = useState<HomeProductCard[]>([]);
+  const [searchLoading, setSearchLoading] = useState(false);
   const [recentSearches, setRecentSearches] = useState<string[]>([
     "iPhone 15 Pro OLED",
     "Samsung S23 Ultra Display",
@@ -172,6 +174,102 @@ export default function App() {
   const [appliedCoupon, setAppliedCoupon] = useState<string | undefined>(undefined);
   const [walletBalance, setWalletBalance] = useState<number>(2500);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+
+  const apiBase = process.env.EXPO_PUBLIC_API_URL ?? "";
+
+  const hydrateAuthenticatedState = async (token: string) => {
+    if (!apiBase || !token) return;
+    const headers = { Authorization: `Bearer ${token}` };
+    const [cartRes, wishRes, notifRes, profRes, b2bRes, ordersRes] =
+      await Promise.allSettled([
+        fetch(`${apiBase}/api/mobile/cart`, { headers }),
+        fetch(`${apiBase}/api/mobile/wishlist`, { headers }),
+        fetch(`${apiBase}/api/mobile/notifications`, { headers }),
+        fetch(`${apiBase}/api/mobile/profile`, { headers }),
+        fetch(`${apiBase}/api/b2b/status`, { headers }),
+        fetch(`${apiBase}/api/orders`, { headers }),
+      ]);
+
+    if (cartRes.status === "fulfilled" && cartRes.value.ok) {
+      const json = (await cartRes.value.json()) as { items?: CartItem[] };
+      if (json.items) setCartItems(json.items);
+    }
+    if (wishRes.status === "fulfilled" && wishRes.value.ok) {
+      const json = (await wishRes.value.json()) as { items?: HomeProductCard[] };
+      if (json.items) setWishlistItems(json.items);
+    }
+    if (notifRes.status === "fulfilled" && notifRes.value.ok) {
+      const json = (await notifRes.value.json()) as {
+        notifications?: MobileNotificationItem[];
+      };
+      if (json.notifications) setNotifications(json.notifications);
+    }
+    if (profRes.status === "fulfilled" && profRes.value.ok) {
+      const json = (await profRes.value.json()) as { addresses?: SavedAddress[] };
+      if (json.addresses) setAddresses(json.addresses);
+    }
+    if (b2bRes.status === "fulfilled" && b2bRes.value.ok) {
+      const json = (await b2bRes.value.json()) as {
+        application?: B2BApplicationSummary | null;
+      };
+      if (json.application !== undefined) setB2bSummary(json.application);
+    }
+    if (ordersRes.status === "fulfilled" && ordersRes.value.ok) {
+      const json = (await ordersRes.value.json()) as {
+        orders?: Array<{
+          orderNumber: string;
+          paymentStatus: string;
+          totalAmount: number;
+          itemCount: number;
+        }>;
+      };
+      if (json.orders) {
+        setOrders(
+          json.orders.map((o) => ({
+            orderNumber: o.orderNumber,
+            paymentStatus: o.paymentStatus,
+            paymentMethod: "CASHFREE",
+            shippingAddress: {
+              recipientName: "",
+              phone: "",
+              line1: "",
+              city: "",
+              state: "",
+              postalCode: "",
+            },
+            itemCount: o.itemCount,
+            totals: {
+              subtotal: o.totalAmount,
+              discountAmount: 0,
+              taxAmount: 0,
+              shippingCharge: 0,
+              totalAmount: o.totalAmount,
+            },
+          }))
+        );
+      }
+    }
+  };
+
+  const runProductSearch = async (query: string) => {
+    setSearchQuery(query);
+    if (!apiBase) return;
+    setSearchLoading(true);
+    try {
+      const headers: Record<string, string> = {};
+      if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+      const res = await fetch(
+        `${apiBase}/api/mobile/products?q=${encodeURIComponent(query)}`,
+        { headers }
+      );
+      if (res.ok) {
+        const json = (await res.json()) as { products?: HomeProductCard[] };
+        setSearchResults(json.products ?? []);
+      }
+    } finally {
+      setSearchLoading(false);
+    }
+  };
 
   useEffect(() => {
     if (screen !== "splash") return;
@@ -181,7 +279,9 @@ export default function App() {
       if (!active) return;
       if (saved?.user) {
         setCurrentUser(saved.user);
-        setAccessToken(saved.accessToken ?? "");
+        const token = saved.accessToken ?? "";
+        setAccessToken(token);
+        void hydrateAuthenticatedState(token);
         setScreen("home");
       } else {
         setScreen("onboarding");
@@ -206,6 +306,7 @@ export default function App() {
       refreshToken: nextRefresh,
       user,
     });
+    void hydrateAuthenticatedState(nextAccess);
     setScreen("home");
   };
 
@@ -219,22 +320,40 @@ export default function App() {
   };
 
   const handleAddToCart = (product: HomeProductCard, quantity = 1) => {
+    let nextQty = quantity;
     setCartItems((prev) => {
       const existing = prev.find((i) => i.product.id === product.id);
       if (existing) {
+        nextQty = existing.quantity + quantity;
         return prev.map((i) =>
           i.product.id === product.id
-            ? { ...i, quantity: i.quantity + quantity }
+            ? { ...i, quantity: nextQty }
             : i
         );
       }
       return [...prev, { product, quantity }];
     });
+    if (apiBase && accessToken) {
+      void fetch(`${apiBase}/api/mobile/cart`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({ productId: product.id, quantity: nextQty }),
+      });
+    }
   };
 
   const handleUpdateCartQty = (productId: string, nextQty: number) => {
     if (nextQty <= 0) {
       setCartItems((prev) => prev.filter((i) => i.product.id !== productId));
+      if (apiBase && accessToken) {
+        void fetch(
+          `${apiBase}/api/mobile/cart?productId=${encodeURIComponent(productId)}`,
+          { method: "DELETE", headers: { Authorization: `Bearer ${accessToken}` } }
+        );
+      }
       return;
     }
     setCartItems((prev) =>
@@ -242,10 +361,26 @@ export default function App() {
         i.product.id === productId ? { ...i, quantity: nextQty } : i
       )
     );
+    if (apiBase && accessToken) {
+      void fetch(`${apiBase}/api/mobile/cart`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({ productId, quantity: nextQty }),
+      });
+    }
   };
 
   const handleRemoveCartItem = (productId: string) => {
     setCartItems((prev) => prev.filter((i) => i.product.id !== productId));
+    if (apiBase && accessToken) {
+      void fetch(
+        `${apiBase}/api/mobile/cart?productId=${encodeURIComponent(productId)}`,
+        { method: "DELETE", headers: { Authorization: `Bearer ${accessToken}` } }
+      );
+    }
   };
 
   const handleToggleWishlist = (product: HomeProductCard) => {
@@ -558,7 +693,7 @@ export default function App() {
           recentSearches={recentSearches}
           onBack={() => setScreen("home")}
           onSearch={(q) => {
-            setSearchQuery(q);
+            void runProductSearch(q);
             setRecentSearches((prev) => [q, ...prev.filter((x) => x !== q)].slice(0, 8));
             setScreen("search_results");
           }}
@@ -570,7 +705,12 @@ export default function App() {
       {screen === "search_results" && currentUser && (
         <SearchResultsScreen
           query={searchQuery}
-          results={[]}
+          results={searchResults.map((p) => ({
+            ...p,
+            mrp: p.mrp ?? p.retailPrice,
+            wholesalePrice: p.wholesalePrice ?? p.retailPrice,
+          }))}
+          loading={searchLoading}
           customerType={currentUser.customerType}
           onBack={() => setScreen("search")}
           onProductPress={(p) => {
@@ -587,7 +727,7 @@ export default function App() {
             });
             setScreen("product_details");
           }}
-          onSearchChange={(q) => setSearchQuery(q)}
+          onSearchChange={(q) => void runProductSearch(q)}
           onOpenFilters={() => setScreen("search_filters")}
         />
       )}

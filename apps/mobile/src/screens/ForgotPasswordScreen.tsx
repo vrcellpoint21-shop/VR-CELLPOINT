@@ -30,7 +30,7 @@ interface OtpBoxesProps {
 }
 
 function OtpBoxes({ value, onChange, disabled }: OtpBoxesProps) {
-  const inputs = useRef<Array<TextInput | null>>([]);
+  const inputs = useRef<Array<React.ComponentRef<typeof TextInput> | null>>([]);
 
   const handleKey = (index: number, char: string) => {
     if (!/^\d$/.test(char)) return;
