@@ -11,6 +11,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { MobileUser } from "../lib/auth";
 import { getBottomBarPadding } from "../lib/safe-area";
+import { saveRegisteredMobile } from "../lib/session";
 import { COLORS } from "../theme/colors";
 
 interface RegisterScreenProps {
@@ -286,6 +287,7 @@ export function RegisterScreen({
           return;
         }
         if (regJson.user) {
+          await saveRegisteredMobile(mobileNumber.trim());
           onRegistered(
             regJson.user,
             regJson.accessToken && regJson.refreshToken
@@ -297,6 +299,7 @@ export function RegisterScreen({
       }
 
       // Offline / no API — proceed directly
+      await saveRegisteredMobile(mobileNumber.trim());
       onRegistered({
         id: `new-${tab.toLowerCase()}`,
         fullName: fullName.trim(),

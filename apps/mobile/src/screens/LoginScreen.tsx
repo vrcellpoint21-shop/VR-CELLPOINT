@@ -17,6 +17,7 @@ import {
   validateMobileNumber,
   validateOtpCode,
 } from "../lib/auth";
+import { isLocallyRegisteredMobile } from "../lib/session";
 import { COLORS } from "../theme/colors";
 
 interface LoginScreenProps {
@@ -85,8 +86,11 @@ export function LoginScreen({
       }
 
       // Preview/test mode when backend API URL is not configured:
-      // 9876543210 is treated as registered (OTP: 123456); any other number shows Register options.
-      if (validation.normalized === "9876543210") {
+      // 9876543210 or any previously registered number is treated as registered (OTP: 123456).
+      const locallyRegistered = await isLocallyRegisteredMobile(
+        validation.normalized
+      );
+      if (locallyRegistered) {
         setDevOtpHint("123456");
         setOtpSent(true);
       } else {
