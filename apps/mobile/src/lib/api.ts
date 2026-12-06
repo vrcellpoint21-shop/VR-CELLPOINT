@@ -9,8 +9,8 @@ export function getApiBaseUrl(): string {
   if (!raw) return "";
   if (Platform.OS === "android") {
     return raw.replace(
-      /^(https?:\/\/)(localhost|127\.0\.0\.1)(:\d+)?$/i,
-      "$110.0.2.2$3"
+      /^(https?:\/\/)(?:localhost|127\.0\.0\.1)(:\d+)?$/i,
+      (_match: string, proto: string, port = "") => `${proto}10.0.2.2${port}`
     );
   }
   return raw;
