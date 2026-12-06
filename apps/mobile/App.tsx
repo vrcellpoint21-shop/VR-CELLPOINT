@@ -580,16 +580,34 @@ export default function App() {
         <SavedAddressesScreen
           addresses={addresses}
           onBack={() => setScreen("profile")}
-          onAddAddress={(addr) => setAddresses((prev) => [...prev, addr])}
+          onAddAddress={(addr) => {
+            setAddresses((prev) => [...prev, addr]);
+            if (apiBase && accessToken) {
+              void fetch(`${apiBase}/api/mobile/profile`, {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  Authorization: `Bearer ${accessToken}`,
+                },
+                body: JSON.stringify(addr),
+              });
+            }
+          }}
         />
       )}
       {screen === "notifications" && (
         <NotificationsScreen
           notifications={notifications}
           onBack={() => setScreen("profile")}
-          onMarkAllRead={() =>
-            setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })))
-          }
+          onMarkAllRead={() => {
+            setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
+            if (apiBase && accessToken) {
+              void fetch(`${apiBase}/api/mobile/notifications`, {
+                method: "PATCH",
+                headers: { Authorization: `Bearer ${accessToken}` },
+              });
+            }
+          }}
         />
       )}
       {screen === "b2b_quick_order" && currentUser && (
@@ -942,15 +960,37 @@ export default function App() {
       {screen === "terms_warranty" && (
         <TermsPrivacyWarrantyScreen onBack={() => setScreen("profile")} />
       )}
-      {screen === "order_tracking" && (selectedOrder || lastOrder) && (
-        <OrderTrackingScreen
-          orderNumber={(selectedOrder ?? lastOrder)!.orderNumber}
-          currentStatus="shipped"
-          trackingEvents={[]}
-          onBack={() => setScreen("orders")}
-          onContactSupport={() => setScreen("help_support")}
-        />
-      )}
+      {screen === "order_tracking" && (selectedOrder || lastOrder) && (() => {
+        const ord = (selectedOrder ?? lastOrder)!;
+        const isCancelled =
+          ord.paymentStatus === "CANCELLED" ||
+          ord.paymentStatus === "CANCELLATION_PENDING";
+        const isPaid = ord.paymentStatus === "SUCCESS";
+        return (
+          <OrderTrackingScreen
+            orderNumber={ord.orderNumber}
+            currentStatus={isCancelled ? "cancelled" : isPaid ? "confirmed" : "placed"}
+            trackingEvents={[
+              {
+                status: "Order Placed",
+                timestamp: "Confirmed",
+                description: `Order #${ord.orderNumber} (${ord.itemCount} units) received.`,
+              },
+              ...(isPaid
+                ? [
+                    {
+                      status: "Payment Confirmed",
+                      timestamp: "Verified",
+                      description: "Payment settled. Warehouse packing queued.",
+                    },
+                  ]
+                : []),
+            ]}
+            onBack={() => setScreen("orders")}
+            onContactSupport={() => setScreen("help_support")}
+          />
+        );
+      })()}
       {screen === "payment_processing" && lastOrder && (
         <PaymentProcessingScreen
           orderNumber={lastOrder.orderNumber}
