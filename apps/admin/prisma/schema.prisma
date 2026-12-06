@@ -133,6 +133,11 @@ model Customer {
   wishlistItems    WishlistItem[]
   orders           Order[]
   notifications    Notification[]
+  groupAssignments CustomerGroupAssignment[]
+  wishlist         Wishlist?
+  returnRequests   ReturnRequest[]
+  couponRedemptions CouponRedemption[]
+  deviceTokens     DeviceToken[]
 }
 
 model CustomerAddress {
@@ -198,6 +203,7 @@ model Category {
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
   products  Product[]
+  subcategories Subcategory[]
 }
 
 model Brand {
@@ -267,6 +273,11 @@ model Product {
   cartItems      CartItem[]
   wishlistItems  WishlistItem[]
   orderItems     OrderItem[]
+  variants       ProductVariant[]
+  productPrices  ProductPrice[]
+  priceBreaks    QuantityPriceBreak[]
+  priceLogs      PriceChangeLog[]
+  reservations   StockReservation[]
 }
 
 model ProductImage {
@@ -377,6 +388,7 @@ model Coupon {
   isActive          Boolean      @default(true)
   createdAt         DateTime     @default(now())
   updatedAt         DateTime     @updatedAt
+  redemptions       CouponRedemption[]
 }
 
 model Order {
@@ -400,6 +412,9 @@ model Order {
   items                OrderItem[]
   statusHistory        OrderStatusHistory[]
   payments             Payment[]
+  returns              ReturnRequest[]
+  shipments            Shipment[]
+  couponRedemptions    CouponRedemption[]
 }
 
 model OrderItem {
@@ -413,6 +428,7 @@ model OrderItem {
   quantity            Int
   unitPrice           Decimal @db.Decimal(10, 2)
   totalPrice          Decimal @db.Decimal(10, 2)
+  returnItems         ReturnItem[]
 }
 
 model OrderStatusHistory {
@@ -441,6 +457,7 @@ model Payment {
   rawResponse      Json?
   createdAt        DateTime      @default(now())
   updatedAt        DateTime      @updatedAt
+  refunds          Refund[]
 }
 
 model PaymentWebhookLog {
@@ -495,4 +512,244 @@ model AuditLog {
   metadata   Json?
   ipAddress  String?
   createdAt  DateTime @default(now())
+}
+
+model CustomerGroup {
+  id          String                    @id @default(cuid())
+  name        String                    @unique
+  code        String                    @unique
+  description String?
+  isActive    Boolean                   @default(true)
+  createdAt   DateTime                  @default(now())
+  updatedAt   DateTime                  @updatedAt
+  assignments CustomerGroupAssignment[]
+  priceLists  PriceList[]
+}
+
+model CustomerGroupAssignment {
+  id         String        @id @default(cuid())
+  customerId String
+  customer   Customer      @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  groupId    String
+  group      CustomerGroup @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  assignedAt DateTime      @default(now())
+
+  @@unique([customerId, groupId])
+}
+
+model Subcategory {
+  id         String   @id @default(cuid())
+  categoryId String
+  category   Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  name       String
+  slug       String   @unique
+  imageUrl   String?
+  sortOrder  Int      @default(0)
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model ProductVariant {
+  id             String   @id @default(cuid())
+  productId      String
+  product        Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  sku            String   @unique
+  variantName    String
+  attributes     Json?
+  retailPrice    Decimal? @db.Decimal(10, 2)
+  wholesalePrice Decimal? @db.Decimal(10, 2)
+  stockQty       Int      @default(0)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model PriceList {
+  id              String         @id @default(cuid())
+  name            String
+  code            String         @unique
+  customerGroupId String?
+  customerGroup   CustomerGroup? @relation(fields: [customerGroupId], references: [id])
+  currency        String         @default("INR")
+  effectiveFrom   DateTime?
+  effectiveTo     DateTime?
+  isActive        Boolean        @default(true)
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  prices          ProductPrice[]
+}
+
+model ProductPrice {
+  id          String    @id @default(cuid())
+  priceListId String
+  priceList   PriceList @relation(fields: [priceListId], references: [id], onDelete: Cascade)
+  productId   String
+  product     Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  price       Decimal   @db.Decimal(10, 2)
+  minQty      Int       @default(1)
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@unique([priceListId, productId, minQty])
+}
+
+model QuantityPriceBreak {
+  id           String       @id @default(cuid())
+  productId    String
+  product      Product      @relation(fields: [productId], references: [id], onDelete: Cascade)
+  customerType CustomerType @default(APPROVED_B2B)
+  minQty       Int
+  maxQty       Int?
+  unitPrice    Decimal      @db.Decimal(10, 2)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  @@unique([productId, customerType, minQty])
+}
+
+model PriceChangeLog {
+  id                String   @id @default(cuid())
+  productId         String
+  product           Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  fieldChanged      String
+  oldValue          Decimal  @db.Decimal(10, 2)
+  newValue          Decimal  @db.Decimal(10, 2)
+  changedByAdminId  String?
+  reason            String?
+  createdAt         DateTime @default(now())
+}
+
+model StockReservation {
+  id          String    @id @default(cuid())
+  productId   String
+  product     Product   @relation(fields: [productId], references: [id], onDelete: Cascade)
+  orderId     String?
+  quantity    Int
+  status      String    @default("ACTIVE")
+  expiresAt   DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+model Wishlist {
+  id         String   @id @default(cuid())
+  customerId String   @unique
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+model ReturnRequest {
+  id           String       @id @default(cuid())
+  returnNumber String       @unique
+  orderId      String
+  order        Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  customerId   String
+  customer     Customer     @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  reason       String
+  status       String       @default("REQUESTED")
+  refundAmount Decimal?     @db.Decimal(10, 2)
+  adminNotes   String?
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+  items        ReturnItem[]
+}
+
+model ReturnItem {
+  id              String        @id @default(cuid())
+  returnRequestId String
+  returnRequest   ReturnRequest @relation(fields: [returnRequestId], references: [id], onDelete: Cascade)
+  orderItemId     String
+  orderItem       OrderItem     @relation(fields: [orderItemId], references: [id], onDelete: Cascade)
+  quantity        Int
+  conditionNotes  String?
+}
+
+model Refund {
+  id              String   @id @default(cuid())
+  paymentId       String
+  payment         Payment  @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  gatewayRefundId String?  @unique
+  amount          Decimal  @db.Decimal(10, 2)
+  status          String   @default("INITIATED")
+  reason          String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+}
+
+model ShippingRule {
+  id                String   @id @default(cuid())
+  name              String
+  courierName       String
+  minOrderAmount    Decimal  @default(0) @db.Decimal(10, 2)
+  freeAboveAmount   Decimal? @db.Decimal(10, 2)
+  flatCharge        Decimal  @db.Decimal(10, 2)
+  estimatedDays     String?
+  isActive          Boolean  @default(true)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+}
+
+model Shipment {
+  id             String                  @id @default(cuid())
+  orderId        String
+  order          Order                   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  courierName    String
+  awbNumber      String                  @unique
+  status         String                  @default("PACKED")
+  dispatchedAt   DateTime?
+  deliveredAt    DateTime?
+  createdAt      DateTime                @default(now())
+  updatedAt      DateTime                @updatedAt
+  trackingEvents ShipmentTrackingEvent[]
+}
+
+model ShipmentTrackingEvent {
+  id          String   @id @default(cuid())
+  shipmentId  String
+  shipment    Shipment @relation(fields: [shipmentId], references: [id], onDelete: Cascade)
+  status      String
+  location    String?
+  description String?
+  eventAt     DateTime @default(now())
+}
+
+model Promotion {
+  id           String       @id @default(cuid())
+  name         String
+  description  String?
+  discountType DiscountType
+  value        Decimal      @db.Decimal(10, 2)
+  audience     String       @default("ALL")
+  startsAt     DateTime?
+  endsAt       DateTime?
+  isActive     Boolean      @default(true)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+}
+
+model CouponRedemption {
+  id         String   @id @default(cuid())
+  couponId   String
+  coupon     Coupon   @relation(fields: [couponId], references: [id], onDelete: Cascade)
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  orderId    String
+  order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  discount   Decimal  @db.Decimal(10, 2)
+  redeemedAt DateTime @default(now())
+
+  @@unique([couponId, orderId])
+}
+
+model DeviceToken {
+  id         String   @id @default(cuid())
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  platform   String
+  token      String   @unique
+  isActive   Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
 }
