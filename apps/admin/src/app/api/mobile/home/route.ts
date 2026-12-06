@@ -122,6 +122,7 @@ export async function GET(request: Request) {
       categories: categories.map((c) => ({
         id: c.id,
         name: c.name,
+        imageUrl: c.imageUrl,
         iconName: "smartphone",
         accentBg: "#DBEAFE",
       })),

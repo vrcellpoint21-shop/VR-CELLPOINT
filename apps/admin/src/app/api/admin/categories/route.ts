@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdminSession } from "@/lib/admin-guard";
-import { categoryCreateSchema, slugify } from "@/lib/catalog";
+import {
+  categoryCreateSchema,
+  categoryUpdateSchema,
+  slugify,
+} from "@/lib/catalog";
 
 export async function GET() {
   try {
@@ -20,6 +24,7 @@ export async function GET() {
         slug: c.slug,
         parentId: c.parentId,
         parentName: c.parent?.name ?? null,
+        imageUrl: c.imageUrl,
         sortOrder: c.sortOrder,
         isActive: c.isActive,
         productCount: c._count.products,
@@ -35,6 +40,9 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const guard = await requireAdminSession("categories.write");
+  if (!guard.ok) return guard.response;
+
   try {
     const raw = await request.json();
     const parsed = categoryCreateSchema.safeParse(raw);
@@ -59,6 +67,7 @@ export async function POST(request: Request) {
         name: parsed.data.name,
         slug,
         parentId: parsed.data.parentId || null,
+        imageUrl: parsed.data.imageUrl || null,
         sortOrder: parsed.data.sortOrder,
       },
     });
@@ -68,6 +77,42 @@ export async function POST(request: Request) {
     console.error("Failed to create category:", error);
     return NextResponse.json(
       { error: "Unable to create category." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function PATCH(request: Request) {
+  const guard = await requireAdminSession("categories.write");
+  if (!guard.ok) return guard.response;
+
+  try {
+    const raw = await request.json();
+    const parsed = categoryUpdateSchema.safeParse(raw);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message ?? "Invalid category update." },
+        { status: 400 }
+      );
+    }
+
+    const { id, ...fields } = parsed.data;
+    const updated = await prisma.category.update({
+      where: { id },
+      data: {
+        ...(fields.name ? { name: fields.name, slug: slugify(fields.name) } : {}),
+        ...(fields.parentId !== undefined ? { parentId: fields.parentId || null } : {}),
+        ...(fields.imageUrl !== undefined ? { imageUrl: fields.imageUrl || null } : {}),
+        ...(fields.sortOrder !== undefined ? { sortOrder: fields.sortOrder } : {}),
+        ...(fields.isActive !== undefined ? { isActive: fields.isActive } : {}),
+      },
+    });
+
+    return NextResponse.json({ category: updated });
+  } catch (error) {
+    console.error("Failed to update category:", error);
+    return NextResponse.json(
+      { error: "Unable to update category." },
       { status: 500 }
     );
   }

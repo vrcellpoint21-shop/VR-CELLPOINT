@@ -25,6 +25,7 @@ export interface HomeBanner {
 export interface HomeCategory {
   id: string;
   name: string;
+  imageUrl?: string | null;
   iconName: string;
   accentBg: string;
 }

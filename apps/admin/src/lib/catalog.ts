@@ -12,7 +12,17 @@ export function slugify(input: string): string {
 export const categoryCreateSchema = z.object({
   name: z.string().trim().min(2, "Category name is required"),
   parentId: z.string().trim().optional().nullable(),
+  imageUrl: z.string().trim().optional().nullable(),
   sortOrder: z.number().int().min(0).default(0),
+});
+
+export const categoryUpdateSchema = z.object({
+  id: z.string().trim().min(1, "Category id is required"),
+  name: z.string().trim().min(2).optional(),
+  parentId: z.string().trim().optional().nullable(),
+  imageUrl: z.string().trim().optional().nullable(),
+  sortOrder: z.number().int().min(0).optional(),
+  isActive: z.boolean().optional(),
 });
 
 export const brandCreateSchema = z.object({

@@ -384,7 +384,16 @@ export function HomeScreen({
                     { backgroundColor: cat.accentBg },
                   ]}
                 >
-                  <Text style={styles.categoryTileGlyph}>◈</Text>
+                  {cat.imageUrl ? (
+                    <Image
+                      source={{ uri: cat.imageUrl }}
+                      style={styles.categoryTileImage}
+                      resizeMode="cover"
+                      accessibilityLabel={`${cat.name} category image`}
+                    />
+                  ) : (
+                    <Text style={styles.categoryTileGlyph}>◈</Text>
+                  )}
                 </View>
                 <Text style={styles.categoryTileName} numberOfLines={1}>
                   {cat.name}
@@ -796,6 +805,11 @@ const styles = StyleSheet.create({
   categoryTileGlyph: {
     fontSize: 16,
     color: COLORS.onPrimaryContainer,
+  },
+  categoryTileImage: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
   },
   categoryTileName: {
     fontSize: 11,
