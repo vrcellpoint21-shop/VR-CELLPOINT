@@ -47,7 +47,7 @@ export default function AdminVerifyOtpPage() {
       }
 
       sessionStorage.setItem("admin-reset-confirmed", json.confirmedToken);
-      window.location.href = "/reset-password";
+      router.push("/reset-password");
     } catch {
       setError("Unable to reach the server.");
     } finally {

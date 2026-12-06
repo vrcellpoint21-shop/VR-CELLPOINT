@@ -2,9 +2,11 @@
 
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { FormEvent, useState } from "react";
 
 export default function AdminForgotPasswordPage() {
+  const router = useRouter();
   const [email, setEmail] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<
@@ -48,7 +50,7 @@ export default function AdminForgotPasswordPage() {
       });
 
       setTimeout(() => {
-        window.location.href = "/verify-otp";
+        router.push("/verify-otp");
       }, 900);
     } catch {
       setFeedback({ type: "err", text: "Unable to reach the server." });
