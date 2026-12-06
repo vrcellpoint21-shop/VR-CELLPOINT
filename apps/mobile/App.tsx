@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { StatusBar } from "expo-status-bar";
+import { Alert } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { MobileUser } from "./src/lib/auth";
 import { B2BApplicationSummary } from "./src/lib/b2b";
@@ -11,39 +12,83 @@ import {
   loadMobileSession,
   saveMobileSession,
 } from "./src/lib/session";
+import { AccountSettingsScreen } from "./src/screens/AccountSettingsScreen";
+import { AddEditAddressScreen } from "./src/screens/AddEditAddressScreen";
+import { AdditionalInformationRequestScreen } from "./src/screens/AdditionalInformationRequestScreen";
+import { AppInitializationScreen } from "./src/screens/AppInitializationScreen";
+import { AppPermissionsScreen } from "./src/screens/AppPermissionsScreen";
+import { B2BApplicationPreviewScreen } from "./src/screens/B2BApplicationPreviewScreen";
 import { B2BApplicationStatusScreen } from "./src/screens/B2BApplicationStatusScreen";
+import { B2BApplicationSubmissionSuccessScreen } from "./src/screens/B2BApplicationSubmissionSuccessScreen";
+import { B2BApprovedRejectedScreen } from "./src/screens/B2BApprovedRejectedScreen";
+import { B2BBulkQuoteRequestScreen } from "./src/screens/B2BBulkQuoteRequestScreen";
 import { B2BCreditLedgerScreen } from "./src/screens/B2BCreditLedgerScreen";
+import { B2BCreditLimitRequestScreen } from "./src/screens/B2BCreditLimitRequestScreen";
+import { B2BGSTInvoicesScreen } from "./src/screens/B2BGSTInvoicesScreen";
 import { B2BQuickOrderScreen } from "./src/screens/B2BQuickOrderScreen";
 import { B2BRegistrationScreen } from "./src/screens/B2BRegistrationScreen";
+import { BusinessAddressScreen } from "./src/screens/BusinessAddressScreen";
+import { BusinessProfileScreen } from "./src/screens/BusinessProfileScreen";
 import { CancelOrderScreen } from "./src/screens/CancelOrderScreen";
 import { CartScreen } from "./src/screens/CartScreen";
 import { CatalogScreen } from "./src/screens/CatalogScreen";
 import { CheckoutScreen } from "./src/screens/CheckoutScreen";
+import { CompatibilityCheckScreen } from "./src/screens/CompatibilityCheckScreen";
+import { CouponPromosScreen } from "./src/screens/CouponPromosScreen";
+import { DeliveryLocationSelectionScreen } from "./src/screens/DeliveryLocationSelectionScreen";
 import { EditProfileScreen } from "./src/screens/EditProfileScreen";
+import { EmptyStatesScreen } from "./src/screens/EmptyStatesScreen";
+import { FAQScreen } from "./src/screens/FAQScreen";
 import { ForgotPasswordScreen } from "./src/screens/ForgotPasswordScreen";
+import { GSTINDetailsScreen } from "./src/screens/GSTINDetailsScreen";
 import { HelpSupportScreen } from "./src/screens/HelpSupportScreen";
 import { HomeScreen } from "./src/screens/HomeScreen";
 import { LoginScreen } from "./src/screens/LoginScreen";
+import { LogoutConfirmationScreen } from "./src/screens/LogoutConfirmationScreen";
 import {
   MobileNotificationItem,
   NotificationsScreen,
 } from "./src/screens/NotificationsScreen";
+import { OfflineMaintenanceScreen } from "./src/screens/OfflineMaintenanceScreen";
 import { OnboardingScreen } from "./src/screens/OnboardingScreen";
 import { OrderConfirmationScreen } from "./src/screens/OrderConfirmationScreen";
 import { OrdersScreen } from "./src/screens/OrdersScreen";
+import { OrderTrackingScreen } from "./src/screens/OrderTrackingScreen";
+import { PANDetailsScreen } from "./src/screens/PANDetailsScreen";
+import { PaymentProcessingScreen } from "./src/screens/PaymentProcessingScreen";
 import { PaymentStatusScreen } from "./src/screens/PaymentStatusScreen";
 import { PreferencesScreen } from "./src/screens/PreferencesScreen";
 import { ProductDetailsScreen } from "./src/screens/ProductDetailsScreen";
+import { ProductImageGalleryScreen } from "./src/screens/ProductImageGalleryScreen";
+import { ProductListingScreen } from "./src/screens/ProductListingScreen";
+import { ProductReviewsScreen } from "./src/screens/ProductReviewsScreen";
 import { ProfileScreen } from "./src/screens/ProfileScreen";
+import { RecentSearchesScreen } from "./src/screens/RecentSearchesScreen";
+import { RefundStatusScreen } from "./src/screens/RefundStatusScreen";
 import { RegisterScreen } from "./src/screens/RegisterScreen";
 import { ReturnRequestScreen } from "./src/screens/ReturnRequestScreen";
+import { ReturnRequestStatusScreen } from "./src/screens/ReturnRequestStatusScreen";
 import { SavedAddressesScreen } from "./src/screens/SavedAddressesScreen";
+import { SearchByBrandScreen } from "./src/screens/SearchByBrandScreen";
+import { SearchByModelScreen } from "./src/screens/SearchByModelScreen";
+import { SearchBySKUScreen } from "./src/screens/SearchBySKUScreen";
+import { SearchFiltersScreen } from "./src/screens/SearchFiltersScreen";
+import { SearchResultsScreen } from "./src/screens/SearchResultsScreen";
+import { SearchScreen } from "./src/screens/SearchScreen";
+import { SearchSuggestionsScreen } from "./src/screens/SearchSuggestionsScreen";
+import { SelectAccountTypeScreen } from "./src/screens/SelectAccountTypeScreen";
 import { SplashScreen } from "./src/screens/SplashScreen";
+import { TermsPrivacyWarrantyScreen } from "./src/screens/TermsPrivacyWarrantyScreen";
+import { UploadBusinessDocumentsScreen } from "./src/screens/UploadBusinessDocumentsScreen";
+import { WalletStoreCreditsScreen } from "./src/screens/WalletStoreCreditsScreen";
 import { WishlistScreen } from "./src/screens/WishlistScreen";
 
 type ScreenState =
   | "splash"
+  | "app_init"
+  | "app_permissions"
   | "onboarding"
+  | "select_account_type"
   | "login"
   | "forgot_password"
   | "register"
@@ -51,23 +96,60 @@ type ScreenState =
   | "b2b_status"
   | "b2b_quick_order"
   | "b2b_credit_ledger"
+  | "b2b_gst_invoices"
+  | "b2b_bulk_quote"
+  | "b2b_credit_limit"
+  | "b2b_approved_rejected"
+  | "b2b_additional_info"
+  | "b2b_business_profile"
+  | "b2b_business_address"
+  | "b2b_gstin_details"
+  | "b2b_pan_details"
+  | "b2b_upload_docs"
+  | "b2b_preview"
+  | "b2b_submit_success"
   | "home"
   | "catalog"
+  | "search"
+  | "search_results"
+  | "search_suggestions"
+  | "search_filters"
+  | "search_by_brand"
+  | "search_by_model"
+  | "search_by_sku"
+  | "recent_searches"
+  | "product_listing"
+  | "compatibility_check"
   | "product_details"
+  | "product_gallery"
+  | "product_reviews"
   | "wishlist"
   | "profile"
   | "edit_profile"
+  | "account_settings"
   | "saved_addresses"
+  | "add_edit_address"
+  | "delivery_location"
+  | "wallet_credits"
+  | "coupon_promos"
   | "help_support"
+  | "faq"
+  | "terms_warranty"
   | "preferences"
   | "notifications"
   | "cart"
   | "checkout"
+  | "payment_processing"
   | "payment_status"
   | "order_confirmation"
   | "orders"
+  | "order_tracking"
   | "cancel_order"
-  | "return_request";
+  | "return_request"
+  | "return_status"
+  | "refund_status"
+  | "empty_states"
+  | "offline_maintenance";
 
 export default function App() {
   const [screen, setScreen] = useState<ScreenState>("splash");
@@ -82,6 +164,14 @@ export default function App() {
   const [selectedOrder, setSelectedOrder] = useState<OrderConfirmationSummary | null>(null);
   const [orders, setOrders] = useState<OrderConfirmationSummary[]>([]);
   const [notifications, setNotifications] = useState<MobileNotificationItem[]>([]);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [recentSearches, setRecentSearches] = useState<string[]>([
+    "iPhone 15 Pro OLED",
+    "Samsung S23 Ultra Display",
+  ]);
+  const [appliedCoupon, setAppliedCoupon] = useState<string | undefined>(undefined);
+  const [walletBalance, setWalletBalance] = useState<number>(2500);
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
   useEffect(() => {
     if (screen !== "splash") return;
@@ -297,7 +387,17 @@ export default function App() {
           onOpenEditProfile={() => setScreen("edit_profile")}
           onOpenHelpSupport={() => setScreen("help_support")}
           onOpenPreferences={() => setScreen("preferences")}
-          onLogout={handleLogout}
+          onOpenSearch={() => setScreen("search")}
+          onOpenCompatibility={() => setScreen("compatibility_check")}
+          onOpenWallet={() => setScreen("wallet_credits")}
+          onOpenCoupons={() => setScreen("coupon_promos")}
+          onOpenGSTInvoices={() => setScreen("b2b_gst_invoices")}
+          onOpenBulkQuote={() => setScreen("b2b_bulk_quote")}
+          onOpenCreditLimitRequest={() => setScreen("b2b_credit_limit")}
+          onOpenAccountSettings={() => setScreen("account_settings")}
+          onOpenFAQ={() => setScreen("faq")}
+          onOpenTerms={() => setScreen("terms_warranty")}
+          onLogout={() => setShowLogoutConfirm(true)}
         />
       )}
       {screen === "edit_profile" && currentUser && (
@@ -395,6 +495,10 @@ export default function App() {
         <OrdersScreen
           orders={orders}
           onBack={() => setScreen("home")}
+          onTrackOrder={(order) => {
+            setSelectedOrder(order);
+            setScreen("order_tracking");
+          }}
           onCancelOrder={(order) => {
             setSelectedOrder(order);
             setScreen("cancel_order");
@@ -432,6 +536,465 @@ export default function App() {
           onCheckOrders={() => setScreen("orders")}
         />
       )}
+      {screen === "app_init" && (
+        <AppInitializationScreen onComplete={() => setScreen("onboarding")} />
+      )}
+      {screen === "app_permissions" && (
+        <AppPermissionsScreen
+          onComplete={() => setScreen("home")}
+          onSkip={() => setScreen("home")}
+        />
+      )}
+      {screen === "select_account_type" && (
+        <SelectAccountTypeScreen
+          onSelect={(type) =>
+            setScreen(type === "business" ? "b2b_register" : "register")
+          }
+          onBack={() => setScreen("login")}
+        />
+      )}
+      {screen === "search" && (
+        <SearchScreen
+          recentSearches={recentSearches}
+          onBack={() => setScreen("home")}
+          onSearch={(q) => {
+            setSearchQuery(q);
+            setRecentSearches((prev) => [q, ...prev.filter((x) => x !== q)].slice(0, 8));
+            setScreen("search_results");
+          }}
+          onSearchBySKU={() => setScreen("search_by_sku")}
+          onSearchByBrand={() => setScreen("search_by_brand")}
+          onSearchByModel={() => setScreen("search_by_model")}
+        />
+      )}
+      {screen === "search_results" && currentUser && (
+        <SearchResultsScreen
+          query={searchQuery}
+          results={[]}
+          customerType={currentUser.customerType}
+          onBack={() => setScreen("search")}
+          onProductPress={(p) => {
+            setSelectedProduct({
+              id: p.id,
+              sku: p.sku,
+              name: p.name,
+              brand: p.brand,
+              category: p.category,
+              compatibility: "",
+              retailPrice: p.retailPrice,
+              wholesalePrice: p.wholesalePrice,
+              stockQty: p.stockQty,
+            });
+            setScreen("product_details");
+          }}
+          onSearchChange={(q) => setSearchQuery(q)}
+          onOpenFilters={() => setScreen("search_filters")}
+        />
+      )}
+      {screen === "search_suggestions" && (
+        <SearchSuggestionsScreen
+          query={searchQuery}
+          suggestions={[]}
+          onQueryChange={setSearchQuery}
+          onSuggestionSelect={(s) => {
+            setSearchQuery(s.text);
+            setScreen("search_results");
+          }}
+          onBack={() => setScreen("search")}
+          onClear={() => setSearchQuery("")}
+        />
+      )}
+      {screen === "search_filters" && (
+        <SearchFiltersScreen
+          onBack={() => setScreen("search_results")}
+          onApplyFilters={() => setScreen("search_results")}
+          onResetFilters={() => setSearchQuery("")}
+        />
+      )}
+      {screen === "search_by_brand" && (
+        <SearchByBrandScreen
+          onBack={() => setScreen("search")}
+          onSelectBrand={(brand) => {
+            setSearchQuery(brand);
+            setScreen("search_results");
+          }}
+        />
+      )}
+      {screen === "search_by_model" && (
+        <SearchByModelScreen
+          onBack={() => setScreen("search")}
+          onSelectModel={(brand, model) => {
+            setSearchQuery(`${brand} ${model}`);
+            setScreen("search_results");
+          }}
+        />
+      )}
+      {screen === "search_by_sku" && (
+        <SearchBySKUScreen
+          onBack={() => setScreen("search")}
+          onSearch={(sku) => {
+            setSearchQuery(sku);
+            setScreen("search_results");
+          }}
+        />
+      )}
+      {screen === "recent_searches" && (
+        <RecentSearchesScreen
+          recentSearches={recentSearches.map((q, idx) => ({
+            id: String(idx),
+            query: q,
+            timestamp: new Date(),
+          }))}
+          onSearchSelect={(q) => {
+            setSearchQuery(q);
+            setScreen("search_results");
+          }}
+          onSearchRemove={(id) =>
+            setRecentSearches((prev) => prev.filter((_, idx) => String(idx) !== id))
+          }
+          onClearAll={() => setRecentSearches([])}
+          onBack={() => setScreen("search")}
+        />
+      )}
+      {screen === "product_listing" && currentUser && (
+        <ProductListingScreen
+          products={[]}
+          customerType={currentUser.customerType}
+          onBack={() => setScreen("catalog")}
+          onProductPress={() => setScreen("product_details")}
+          onOpenFilters={() => setScreen("search_filters")}
+        />
+      )}
+      {screen === "compatibility_check" && currentUser && (
+        <CompatibilityCheckScreen
+          customerType={currentUser.customerType}
+          accessToken={accessToken}
+          onBack={() => setScreen("profile")}
+          onViewProduct={(id, sku, name) => {
+            setSelectedProduct({
+              id,
+              sku,
+              name,
+              brand: "OEM",
+              category: "Spare Parts",
+              compatibility: "",
+              retailPrice: 0,
+              wholesalePrice: 0,
+              stockQty: 1,
+            });
+            setScreen("product_details");
+          }}
+        />
+      )}
+      {screen === "product_gallery" && (
+        <ProductImageGalleryScreen
+          images={[]}
+          productName={selectedProduct?.name ?? "Product"}
+          onBack={() => setScreen("product_details")}
+        />
+      )}
+      {screen === "product_reviews" && (
+        <ProductReviewsScreen
+          productName={selectedProduct?.name ?? "Product"}
+          averageRating={4.5}
+          totalReviews={24}
+          reviews={[]}
+          onBack={() => setScreen("product_details")}
+        />
+      )}
+      {screen === "account_settings" && (
+        <AccountSettingsScreen
+          onBack={() => setScreen("profile")}
+          onSave={() => {
+            Alert.alert("Saved", "Account settings updated.");
+            setScreen("profile");
+          }}
+        />
+      )}
+      {screen === "add_edit_address" && (
+        <AddEditAddressScreen
+          mode="add"
+          onBack={() => setScreen("saved_addresses")}
+          onSave={(addr) => {
+            setAddresses((prev) => [
+              ...prev,
+              {
+                id: `addr-${Date.now()}`,
+                label: addr.addressType || "Address",
+                recipientName: addr.name,
+                phone: addr.mobile,
+                line1: addr.addressLine1,
+                city: addr.city,
+                state: addr.state,
+                postalCode: addr.pincode,
+                isDefault: false,
+              },
+            ]);
+            setScreen("saved_addresses");
+          }}
+        />
+      )}
+      {screen === "delivery_location" && (
+        <DeliveryLocationSelectionScreen
+          recentLocations={[]}
+          popularLocations={[]}
+          onLocationSelect={() => setScreen("home")}
+          onSearchLocations={async () => []}
+          onUseCurrentLocation={() => setScreen("home")}
+          onBack={() => setScreen("home")}
+        />
+      )}
+      {screen === "wallet_credits" && currentUser && (
+        <WalletStoreCreditsScreen
+          balance={walletBalance}
+          userName={currentUser.fullName}
+          onBack={() => setScreen("profile")}
+          onAddMoney={(amt) => setWalletBalance((b) => b + amt)}
+        />
+      )}
+      {screen === "coupon_promos" && (
+        <CouponPromosScreen
+          cartTotal={cartItems.reduce(
+            (sum, item) => sum + item.product.retailPrice * item.quantity,
+            0
+          )}
+          appliedCouponCode={appliedCoupon}
+          onBack={() => setScreen("profile")}
+          onApplyCoupon={(code) => {
+            setAppliedCoupon(code);
+            Alert.alert("Coupon Applied", `${code} applied to cart.`);
+            setScreen("cart");
+          }}
+          onRemoveCoupon={() => setAppliedCoupon(undefined)}
+        />
+      )}
+      {screen === "faq" && (
+        <FAQScreen
+          onBack={() => setScreen("profile")}
+          onContactSupport={() => setScreen("help_support")}
+        />
+      )}
+      {screen === "terms_warranty" && (
+        <TermsPrivacyWarrantyScreen onBack={() => setScreen("profile")} />
+      )}
+      {screen === "order_tracking" && (selectedOrder || lastOrder) && (
+        <OrderTrackingScreen
+          orderNumber={(selectedOrder ?? lastOrder)!.orderNumber}
+          currentStatus="shipped"
+          trackingEvents={[]}
+          onBack={() => setScreen("orders")}
+          onContactSupport={() => setScreen("help_support")}
+        />
+      )}
+      {screen === "payment_processing" && lastOrder && (
+        <PaymentProcessingScreen
+          orderNumber={lastOrder.orderNumber}
+          amount={lastOrder.totals.totalAmount}
+          paymentMethod="UPI"
+          onComplete={(ok) =>
+            setScreen(ok ? "order_confirmation" : "payment_status")
+          }
+        />
+      )}
+      {screen === "return_status" && (selectedOrder || lastOrder) && (
+        <ReturnRequestStatusScreen
+          returnStatus={{
+            returnId: "RET-9012",
+            orderId: (selectedOrder ?? lastOrder)!.orderNumber,
+            productName: "Spare Part Order",
+            productSku: "VP-PART",
+            status: "approved",
+            requestDate: new Date(),
+            reason: "Defective part",
+            refundAmount: (selectedOrder ?? lastOrder)!.totals.totalAmount,
+            timeline: [],
+          }}
+          onBack={() => setScreen("orders")}
+          onContactSupport={() => setScreen("help_support")}
+          onViewOrder={() => setScreen("orders")}
+        />
+      )}
+      {screen === "refund_status" && (selectedOrder || lastOrder) && (
+        <RefundStatusScreen
+          refundStatus={{
+            refundId: "REF-8821",
+            orderId: (selectedOrder ?? lastOrder)!.orderNumber,
+            amount: (selectedOrder ?? lastOrder)!.totals.totalAmount,
+            status: "processing",
+            initiatedDate: new Date(),
+            paymentMethod: "UPI",
+            accountDetails: "Registered UPI",
+            reason: "Order cancellation / return",
+            timeline: [],
+          }}
+          onBack={() => setScreen("orders")}
+          onViewOrder={() => setScreen("orders")}
+          onContactSupport={() => setScreen("help_support")}
+        />
+      )}
+      {screen === "b2b_gst_invoices" && currentUser && (
+        <B2BGSTInvoicesScreen
+          gstNumber="27AABCU9603R1ZM"
+          businessName={b2bSummary?.businessName || currentUser.fullName}
+          onBack={() => setScreen("profile")}
+          onDownloadInvoice={(id) =>
+            Alert.alert("Invoice", `Downloading GST invoice ${id}.`)
+          }
+          onViewInvoice={(id) =>
+            Alert.alert("Invoice Preview", `Viewing GST invoice ${id}.`)
+          }
+        />
+      )}
+      {screen === "b2b_bulk_quote" && currentUser && (
+        <B2BBulkQuoteRequestScreen
+          businessName={b2bSummary?.businessName || currentUser.fullName}
+          onBack={() => setScreen("profile")}
+          onSubmitQuote={(items) => {
+            Alert.alert("Quote Requested", `Submitted ${items.length} SKU lines.`);
+            setScreen("profile");
+          }}
+        />
+      )}
+      {screen === "b2b_credit_limit" && currentUser && (
+        <B2BCreditLimitRequestScreen
+          currentLimit={500000}
+          utilizedAmount={181130}
+          businessName={b2bSummary?.businessName || currentUser.fullName}
+          onBack={() => setScreen("profile")}
+          onSubmitRequest={(limit) => {
+            Alert.alert(
+              "Request Submitted",
+              `Credit limit increase to ₹${limit.toLocaleString("en-IN")} requested.`
+            );
+            setScreen("profile");
+          }}
+        />
+      )}
+      {screen === "b2b_approved_rejected" && (
+        <B2BApprovedRejectedScreen
+          status={b2bSummary?.status === "REJECTED" ? "rejected" : "approved"}
+          businessName={b2bSummary?.businessName}
+          onBack={() => setScreen("profile")}
+          onReapply={() => setScreen("b2b_register")}
+          onViewDashboard={() => setScreen("b2b_quick_order")}
+        />
+      )}
+      {screen === "b2b_additional_info" && (
+        <AdditionalInformationRequestScreen
+          applicationId={b2bSummary?.referenceCode ?? "B2B-APP"}
+          requests={[]}
+          onBack={() => setScreen("b2b_status")}
+          onSubmit={() => setScreen("b2b_status")}
+          onUploadDocument={async () => {}}
+        />
+      )}
+      {screen === "b2b_business_profile" && currentUser && (
+        <BusinessProfileScreen
+          profile={{
+            businessName: b2bSummary?.businessName || currentUser.fullName,
+            businessType: "Mobile Repair Centre",
+            gstNumber: "27AABCU9603R1ZM",
+            panNumber: "AABCU9603R",
+            registrationDate: new Date(),
+            address: {
+              street: "Shop 12, Mobile Market",
+              city: "Pune",
+              state: "MH",
+              pincode: "411001",
+            },
+            contactPerson: currentUser.fullName,
+            contactEmail: currentUser.email ?? "",
+            contactPhone: currentUser.mobileNumber ?? "",
+            creditLimit: 500000,
+            creditUsed: 181130,
+            accountStatus: "active",
+            verificationStatus: "verified",
+          }}
+          onBack={() => setScreen("profile")}
+          onEdit={() => setScreen("b2b_register")}
+          onViewDocuments={() => setScreen("b2b_upload_docs")}
+          onViewCreditDetails={() => setScreen("b2b_credit_ledger")}
+        />
+      )}
+      {screen === "b2b_business_address" && (
+        <BusinessAddressScreen
+          onBack={() => setScreen("b2b_register")}
+          onContinue={() => setScreen("b2b_gstin_details")}
+        />
+      )}
+      {screen === "b2b_gstin_details" && (
+        <GSTINDetailsScreen
+          onBack={() => setScreen("b2b_business_address")}
+          onContinue={() => setScreen("b2b_pan_details")}
+        />
+      )}
+      {screen === "b2b_pan_details" && (
+        <PANDetailsScreen
+          onBack={() => setScreen("b2b_gstin_details")}
+          onContinue={() => setScreen("b2b_upload_docs")}
+        />
+      )}
+      {screen === "b2b_upload_docs" && (
+        <UploadBusinessDocumentsScreen
+          documents={[]}
+          onBack={() => setScreen("b2b_pan_details")}
+          onUploadDocument={async () => {}}
+          onRemoveDocument={() => {}}
+          onContinue={() => setScreen("b2b_preview")}
+        />
+      )}
+      {screen === "b2b_preview" && (
+        <B2BApplicationPreviewScreen
+          applicationData={{
+            businessDetails: {
+              businessName: b2bSummary?.businessName ?? "",
+              businessType: "Mobile Repair Centre",
+              contactPerson: currentUser?.fullName ?? "",
+              email: currentUser?.email ?? "",
+              phone: currentUser?.mobileNumber ?? "",
+            },
+            businessAddress: {
+              building: "",
+              street: "",
+              city: "",
+              state: "",
+              pincode: "",
+            },
+            documents: [],
+          }}
+          onBack={() => setScreen("b2b_upload_docs")}
+          onEdit={() => setScreen("b2b_register")}
+          onSubmit={() => setScreen("b2b_submit_success")}
+        />
+      )}
+      {screen === "b2b_submit_success" && (
+        <B2BApplicationSubmissionSuccessScreen
+          applicationId={b2bSummary?.referenceCode ?? "B2B-NEW"}
+          submittedDate={new Date()}
+          estimatedVerificationDays={2}
+          onBackToHome={() => setScreen("home")}
+          onViewApplication={() => setScreen("b2b_status")}
+          onContactSupport={() => setScreen("help_support")}
+        />
+      )}
+      {screen === "empty_states" && (
+        <EmptyStatesScreen onBack={() => setScreen("home")} />
+      )}
+      {screen === "offline_maintenance" && (
+        <OfflineMaintenanceScreen
+          onRetry={() => setScreen("home")}
+          onContactSupport={() => setScreen("help_support")}
+        />
+      )}
+      <LogoutConfirmationScreen
+        visible={showLogoutConfirm}
+        userName={currentUser?.fullName}
+        onCancel={() => setShowLogoutConfirm(false)}
+        onConfirm={() => {
+          setShowLogoutConfirm(false);
+          handleLogout();
+        }}
+      />
     </SafeAreaProvider>
   );
 }

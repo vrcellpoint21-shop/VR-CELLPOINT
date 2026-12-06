@@ -14,6 +14,7 @@ import { COLORS } from "../theme/colors";
 interface OrdersScreenProps {
   orders: OrderConfirmationSummary[];
   onBack: () => void;
+  onTrackOrder?: (order: OrderConfirmationSummary) => void;
   onCancelOrder?: (order: OrderConfirmationSummary) => void;
   onReturnOrder?: (order: OrderConfirmationSummary) => void;
 }
@@ -29,6 +30,7 @@ const TRACKING_STEPS = [
 export function OrdersScreen({
   orders,
   onBack,
+  onTrackOrder,
   onCancelOrder,
   onReturnOrder,
 }: OrdersScreenProps) {
@@ -100,8 +102,16 @@ export function OrdersScreen({
                 })}
               </View>
 
-              {(onCancelOrder || onReturnOrder) ? (
+              {(onTrackOrder || onCancelOrder || onReturnOrder) ? (
                 <View style={styles.actionRow}>
+                  {onTrackOrder ? (
+                    <Pressable
+                      onPress={() => onTrackOrder(order)}
+                      style={styles.returnActionBtn}
+                    >
+                      <Text style={styles.returnActionText}>Track Order</Text>
+                    </Pressable>
+                  ) : null}
                   {onCancelOrder ? (
                     <Pressable
                       onPress={() => onCancelOrder(order)}

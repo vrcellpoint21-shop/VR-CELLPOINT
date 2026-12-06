@@ -25,6 +25,16 @@ interface ProfileScreenProps {
   onOpenEditProfile?: () => void;
   onOpenHelpSupport?: () => void;
   onOpenPreferences?: () => void;
+  onOpenSearch?: () => void;
+  onOpenCompatibility?: () => void;
+  onOpenWallet?: () => void;
+  onOpenCoupons?: () => void;
+  onOpenGSTInvoices?: () => void;
+  onOpenBulkQuote?: () => void;
+  onOpenCreditLimitRequest?: () => void;
+  onOpenFAQ?: () => void;
+  onOpenTerms?: () => void;
+  onOpenAccountSettings?: () => void;
   onLogout: () => void;
 }
 
@@ -41,6 +51,16 @@ export function ProfileScreen({
   onOpenEditProfile,
   onOpenHelpSupport,
   onOpenPreferences,
+  onOpenSearch,
+  onOpenCompatibility,
+  onOpenWallet,
+  onOpenCoupons,
+  onOpenGSTInvoices,
+  onOpenBulkQuote,
+  onOpenCreditLimitRequest,
+  onOpenFAQ,
+  onOpenTerms,
+  onOpenAccountSettings,
   onLogout,
 }: ProfileScreenProps) {
   const tier = getTierLabel(user.customerType);
@@ -128,6 +148,56 @@ export function ProfileScreen({
           {onOpenPreferences ? (
             <Pressable onPress={onOpenPreferences} style={styles.linkBtn}>
               <Text style={styles.linkBtnText}>Notification Settings &amp; About →</Text>
+            </Pressable>
+          ) : null}
+          {onOpenSearch ? (
+            <Pressable onPress={onOpenSearch} style={styles.linkBtn}>
+              <Text style={styles.linkBtnText}>Advanced Search (SKU / Brand / Model) →</Text>
+            </Pressable>
+          ) : null}
+          {onOpenCompatibility ? (
+            <Pressable onPress={onOpenCompatibility} style={styles.linkBtn}>
+              <Text style={styles.linkBtnText}>Device Compatibility Checker →</Text>
+            </Pressable>
+          ) : null}
+          {onOpenWallet ? (
+            <Pressable onPress={onOpenWallet} style={styles.linkBtn}>
+              <Text style={styles.linkBtnText}>Wallet &amp; Store Credits →</Text>
+            </Pressable>
+          ) : null}
+          {onOpenCoupons ? (
+            <Pressable onPress={onOpenCoupons} style={styles.linkBtn}>
+              <Text style={styles.linkBtnText}>Coupons &amp; Promo Offers →</Text>
+            </Pressable>
+          ) : null}
+          {onOpenGSTInvoices ? (
+            <Pressable onPress={onOpenGSTInvoices} style={styles.linkBtn}>
+              <Text style={styles.linkBtnText}>B2B GST Tax Invoices →</Text>
+            </Pressable>
+          ) : null}
+          {onOpenBulkQuote ? (
+            <Pressable onPress={onOpenBulkQuote} style={styles.linkBtn}>
+              <Text style={styles.linkBtnText}>Request B2B Bulk Quote →</Text>
+            </Pressable>
+          ) : null}
+          {onOpenCreditLimitRequest ? (
+            <Pressable onPress={onOpenCreditLimitRequest} style={styles.linkBtn}>
+              <Text style={styles.linkBtnText}>Request Credit Limit Increase →</Text>
+            </Pressable>
+          ) : null}
+          {onOpenAccountSettings ? (
+            <Pressable onPress={onOpenAccountSettings} style={styles.linkBtn}>
+              <Text style={styles.linkBtnText}>Account Settings →</Text>
+            </Pressable>
+          ) : null}
+          {onOpenFAQ ? (
+            <Pressable onPress={onOpenFAQ} style={styles.linkBtn}>
+              <Text style={styles.linkBtnText}>FAQs &amp; Help Guides →</Text>
+            </Pressable>
+          ) : null}
+          {onOpenTerms ? (
+            <Pressable onPress={onOpenTerms} style={styles.linkBtn}>
+              <Text style={styles.linkBtnText}>Terms, Privacy &amp; Warranty →</Text>
             </Pressable>
           ) : null}
         </View>
