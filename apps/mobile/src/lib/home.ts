@@ -102,17 +102,9 @@ export function getApplicablePrice(
  */
 export function createEmptyHomePayload(): HomePayload {
   return {
-    banners: [
-      {
-        id: "default-welcome",
-        badge: "GENUINE SPARES",
-        title: "Quality Mobile Spare Parts",
-        subtitle: "OEM-grade displays, batteries & boards with fast dispatch",
-        ctaLabel: "Browse Catalog",
-      },
-    ],
-    categories: DEFAULT_FEATURED_CATEGORIES,
-    brands: DEFAULT_BRANDS,
+    banners: [],
+    categories: [],
+    brands: [],
     bestSellers: [],
     newArrivals: [],
     recentlyViewed: [],

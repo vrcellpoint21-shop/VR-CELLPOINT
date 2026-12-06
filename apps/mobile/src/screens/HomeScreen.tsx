@@ -13,7 +13,6 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { getBottomBarPadding } from "../lib/safe-area";
 import { MobileUser, getTierLabel } from "../lib/auth";
 import {
-  DEFAULT_QUICK_CATEGORIES,
   HomePayload,
   HomeProductCard,
   createEmptyHomePayload,
@@ -330,7 +329,7 @@ export function HomeScreen({
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.pillsRow}
         >
-          {DEFAULT_QUICK_CATEGORIES.map((category) => {
+          {["All Parts", ...payload.categories.map((c) => c.name)].map((category) => {
             const selected = selectedCategory === category;
             return (
               <Pressable
@@ -371,36 +370,42 @@ export function HomeScreen({
           <View style={styles.sectionHeader}>
             <Text style={styles.sectionTitle}>Featured Categories</Text>
           </View>
-          <View style={styles.categoryGrid}>
-            {payload.categories.map((cat) => (
-              <Pressable
-                key={cat.id}
-                onPress={() => setSelectedCategory(cat.name)}
-                style={styles.categoryTile}
-              >
-                <View
-                  style={[
-                    styles.categoryIconBox,
-                    { backgroundColor: cat.accentBg },
-                  ]}
+          {payload.categories.length === 0 ? (
+            <Text style={styles.emptyHint}>
+              No featured categories in Admin Panel yet.
+            </Text>
+          ) : (
+            <View style={styles.categoryGrid}>
+              {payload.categories.map((cat) => (
+                <Pressable
+                  key={cat.id}
+                  onPress={() => setSelectedCategory(cat.name)}
+                  style={styles.categoryTile}
                 >
-                  {cat.imageUrl ? (
-                    <Image
-                      source={{ uri: cat.imageUrl }}
-                      style={styles.categoryTileImage}
-                      resizeMode="cover"
-                      accessibilityLabel={`${cat.name} category image`}
-                    />
-                  ) : (
-                    <Text style={styles.categoryTileGlyph}>◈</Text>
-                  )}
-                </View>
-                <Text style={styles.categoryTileName} numberOfLines={1}>
-                  {cat.name}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
+                  <View
+                    style={[
+                      styles.categoryIconBox,
+                      { backgroundColor: cat.accentBg },
+                    ]}
+                  >
+                    {cat.imageUrl ? (
+                      <Image
+                        source={{ uri: cat.imageUrl }}
+                        style={styles.categoryTileImage}
+                        resizeMode="cover"
+                        accessibilityLabel={`${cat.name} category image`}
+                      />
+                    ) : (
+                      <Text style={styles.categoryTileGlyph}>◈</Text>
+                    )}
+                  </View>
+                  <Text style={styles.categoryTileName} numberOfLines={1}>
+                    {cat.name}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          )}
         </View>
 
         {/* Shop by Mobile Brand */}
@@ -925,6 +930,11 @@ const styles = StyleSheet.create({
   },
   stockOut: {
     color: COLORS.error,
+  },
+  emptyHint: {
+    fontSize: 12,
+    color: COLORS.onSurfaceVariant,
+    paddingVertical: 8,
   },
   bottomNav: {
     flexDirection: "row",
