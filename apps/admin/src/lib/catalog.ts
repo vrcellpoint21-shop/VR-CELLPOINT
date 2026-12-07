@@ -9,6 +9,26 @@ export function slugify(input: string): string {
     .replace(/^-+|-+$/g, "");
 }
 
+function skuSegment(raw: string | undefined, fallback: string, len = 3): string {
+  const cleaned = (raw ?? "").replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+  if (!cleaned) return fallback;
+  return cleaned.slice(0, len).padEnd(len, "X").slice(0, len);
+}
+
+export function generateSkuCode(options?: {
+  brandName?: string;
+  categoryName?: string;
+  productName?: string;
+}): string {
+  const brandPart = skuSegment(options?.brandName, "VRS", 3);
+  const catPart = skuSegment(options?.categoryName, "PRT", 3);
+  const prodPart = skuSegment(options?.productName, "", 3);
+  const suffix = Math.random().toString(36).slice(2, 6).toUpperCase().padEnd(4, "0");
+  return prodPart
+    ? `VR-${brandPart}-${catPart}-${prodPart}-${suffix}`
+    : `VR-${brandPart}-${catPart}-${suffix}`;
+}
+
 export const categoryCreateSchema = z.object({
   name: z.string().trim().min(2, "Category name is required"),
   parentId: z.string().trim().optional().nullable(),
