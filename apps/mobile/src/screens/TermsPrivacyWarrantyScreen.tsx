@@ -30,7 +30,7 @@ export function TermsPrivacyWarrantyScreen({
       <View style={styles.section}>
         <Text style={styles.heading}>1. Acceptance of Terms</Text>
         <Text style={styles.paragraph}>
-          By accessing and using VRCELL POINT mobile app, you accept and agree to be
+          By accessing and using VRShop1 mobile app, you accept and agree to be
           bound by these Terms and Conditions. If you do not agree to these terms,
           please do not use our services.
         </Text>
@@ -92,7 +92,7 @@ export function TermsPrivacyWarrantyScreen({
       <View style={styles.section}>
         <Text style={styles.heading}>7. Limitation of Liability</Text>
         <Text style={styles.paragraph}>
-          VRCELL POINT shall not be liable for any indirect, incidental, special, or
+          VRShop1 shall not be liable for any indirect, incidental, special, or
           consequential damages arising from your use of the app or products purchased
           through it.
         </Text>
@@ -203,7 +203,7 @@ export function TermsPrivacyWarrantyScreen({
       <View style={styles.section}>
         <Text style={styles.heading}>1. Warranty Coverage</Text>
         <Text style={styles.paragraph}>
-          All mobile spare parts sold by VRCELL POINT come with manufacturer warranty
+          All mobile spare parts sold by VRShop1 come with manufacturer warranty
           as specified on each product page. Standard warranty periods:
         </Text>
         <Text style={styles.listItem}>• Displays: 6 months</Text>

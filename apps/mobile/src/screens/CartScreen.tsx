@@ -54,7 +54,7 @@ export function CartScreen({
       >
         <View style={styles.noticeCard}>
           <Text style={styles.noticeText}>
-            Prices &amp; stock availability are revalidated by VRCELL POINT servers before order placement.
+            Prices &amp; stock availability are revalidated by VRShop1 servers before order placement.
           </Text>
         </View>
 

@@ -294,7 +294,7 @@ export function ForgotPasswordScreen({ onBack, onDone }: ForgotPasswordScreenPro
         </Pressable>
         <View>
           <Text style={styles.headerTitle}>Reset Password</Text>
-          <Text style={styles.headerSub}>Recover your VRCELL POINT account</Text>
+          <Text style={styles.headerSub}>Recover your VRShop1 account</Text>
         </View>
       </View>
 

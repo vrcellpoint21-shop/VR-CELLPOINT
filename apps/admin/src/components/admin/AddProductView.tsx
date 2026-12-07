@@ -137,7 +137,7 @@ export function AddProductView() {
               <span>/</span>
               <span className="text-on-surface">Add Product</span>
             </div>
-            <h1 className="mt-1 text-2xl font-bold text-on-surface">
+            <h1 className="mt-1 font-display text-[28px] font-bold leading-tight text-on-surface">
               Add New Product
             </h1>
             <p className="mt-0.5 text-xs text-on-surface-variant">

@@ -29,6 +29,7 @@ export function RolesView() {
   const [adminUsers, setAdminUsers] = useState<AdminUserRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [showAddUser, setShowAddUser] = useState(false);
+  const [confirmSuspendId, setConfirmSuspendId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
   const [fullName, setFullName] = useState("");
@@ -288,17 +289,45 @@ export function RolesView() {
                             : "Never"}
                         </td>
                         <td className="px-5 py-3">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              handleUpdateUser(user.id, {
-                                isActive: !user.isActive,
-                              })
-                            }
-                            className="rounded-lg border border-outline-variant px-3 py-1 text-[11px] font-semibold text-on-surface hover:border-primary"
-                          >
-                            {user.isActive ? "Suspend" : "Activate"}
-                          </button>
+                          {confirmSuspendId === user.id ? (
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => setConfirmSuspendId(null)}
+                                className="rounded-lg border border-outline-variant px-2 py-1 text-[11px] font-semibold"
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setConfirmSuspendId(null);
+                                  void handleUpdateUser(user.id, {
+                                    isActive: false,
+                                  });
+                                }}
+                                className="rounded-lg bg-rose-600 px-2.5 py-1 text-[11px] font-semibold text-white"
+                              >
+                                Confirm
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (user.isActive) {
+                                  setConfirmSuspendId(user.id);
+                                } else {
+                                  void handleUpdateUser(user.id, {
+                                    isActive: true,
+                                  });
+                                }
+                              }}
+                              className="rounded-lg border border-outline-variant px-3 py-1 text-[11px] font-semibold text-on-surface hover:border-primary"
+                            >
+                              {user.isActive ? "Suspend" : "Activate"}
+                            </button>
+                          )}
                         </td>
                       </tr>
                     ))}

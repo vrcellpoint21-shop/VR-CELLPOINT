@@ -306,7 +306,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "What voids the replacement warranty?",
-    a: "Physical cracks, torn flex cables, adhesive residue, or tampered VRCELL POINT security seals are not eligible for RMA.",
+    a: "Physical cracks, torn flex cables, adhesive residue, or tampered VRShop1 security seals are not eligible for RMA.",
   },
   {
     q: "How long does RMA pickup take?",

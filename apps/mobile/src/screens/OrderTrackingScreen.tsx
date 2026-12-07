@@ -74,7 +74,7 @@ const SAMPLE_EVENTS: TrackingEvent[] = [
     status: "Confirmed",
     timestamp: "2024-01-16 06:45 PM",
     location: "Mumbai Warehouse",
-    description: "Order confirmed by VRCELL POINT. Processing started.",
+    description: "Order confirmed by VRShop1. Processing started.",
   },
   {
     status: "Placed",

@@ -57,7 +57,7 @@ export function AppInitializationScreen({ onComplete }: AppInitializationScreenP
           <View style={styles.logoBox}>
             <Text style={styles.logoText}>VR</Text>
           </View>
-          <Text style={styles.brandName}>VRCELL POINT</Text>
+          <Text style={styles.brandName}>VRShop1</Text>
           <Text style={styles.brandTagline}>Mobile Spare Parts</Text>
         </View>
 
@@ -75,7 +75,7 @@ export function AppInitializationScreen({ onComplete }: AppInitializationScreenP
 
         {/* Footer */}
         <View style={styles.footer}>
-          <Text style={styles.footerText}>Powered by VRCELL POINT</Text>
+          <Text style={styles.footerText}>Powered by VRShop1</Text>
           <Text style={styles.versionText}>Version 1.0.0</Text>
         </View>
       </Animated.View>

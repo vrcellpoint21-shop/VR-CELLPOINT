@@ -3,6 +3,7 @@ import {
   ActivityIndicator,
   Image,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -63,6 +64,7 @@ export function HomeScreen({
   const insets = useSafeAreaInsets();
   const [payload, setPayload] = useState<HomePayload>(createEmptyHomePayload);
   const [loading, setLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("All Parts");
   const [selectedBrand, setSelectedBrand] = useState<string | null>(null);
@@ -71,40 +73,29 @@ export function HomeScreen({
 
   const tierInfo = getTierLabel(user.customerType);
 
-  useEffect(() => {
+  const loadFeed = async (isRefresh = false) => {
     const apiBase = getApiBaseUrl();
-    if (!apiBase) {
-      return;
-    }
-
-    let cancelled = false;
-    setLoading(true);
-    fetch(`${apiBase}/api/mobile/home`, {
-      headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
-    })
-      .then(async (res) => {
-        if (!res.ok) throw new Error("Failed to load home feed");
-        return (await res.json()) as HomePayload;
-      })
-      .then((data) => {
-        if (!cancelled) {
-          setPayload(data);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setStatusNotice("Showing offline catalog shell. Connect backend to load live inventory.");
-        }
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setLoading(false);
-        }
+    if (!apiBase) return;
+    if (isRefresh) setRefreshing(true);
+    else setLoading(true);
+    try {
+      const res = await fetch(`${apiBase}/api/mobile/home`, {
+        headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
       });
+      if (!res.ok) throw new Error("Failed to load home feed");
+      const data = (await res.json()) as HomePayload;
+      setPayload(data);
+      setStatusNotice(null);
+    } catch {
+      setStatusNotice("Showing offline catalog shell. Connect backend to load live inventory.");
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  };
 
-    return () => {
-      cancelled = true;
-    };
+  useEffect(() => {
+    void loadFeed(false);
   }, []);
 
   const filteredBestSellers = useMemo(() => {
@@ -314,6 +305,14 @@ export function HomeScreen({
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => void loadFeed(true)}
+            colors={[COLORS.primary]}
+          />
+        }
       >
         {statusNotice ? (
           <View style={styles.noticeBanner}>

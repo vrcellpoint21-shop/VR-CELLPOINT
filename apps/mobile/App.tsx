@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { StatusBar } from "expo-status-bar";
-import { Alert } from "react-native";
+import { Alert, BackHandler } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { MobileUser } from "./src/lib/auth";
 import { getApiBaseUrl } from "./src/lib/api";
@@ -153,8 +153,41 @@ type ScreenState =
   | "offline_maintenance";
 
 export default function App() {
-  const [screen, setScreen] = useState<ScreenState>("splash");
+  const [screen, setScreenState] = useState<ScreenState>("splash");
+  const [screenHistory, setScreenHistory] = useState<ScreenState[]>([]);
+  const setScreen = (next: ScreenState) => {
+    setScreenHistory((prev) =>
+      screen !== "splash" && screen !== next ? [...prev.slice(-15), screen] : prev
+    );
+    setScreenState(next);
+  };
+
   const [currentUser, setCurrentUser] = useState<MobileUser | null>(null);
+
+  useEffect(() => {
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (
+        screen === "home" ||
+        screen === "login" ||
+        screen === "onboarding" ||
+        screen === "splash"
+      ) {
+        return false;
+      }
+      setScreenHistory((prev) => {
+        if (prev.length === 0) {
+          setScreenState(currentUser ? "home" : "login");
+          return prev;
+        }
+        const copy = [...prev];
+        const last = copy.pop()!;
+        setScreenState(last);
+        return copy;
+      });
+      return true;
+    });
+    return () => sub.remove();
+  }, [screen, currentUser]);
   const [accessToken, setAccessToken] = useState<string>("");
   const [b2bSummary, setB2bSummary] = useState<B2BApplicationSummary | null>(null);
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
@@ -666,6 +699,7 @@ export default function App() {
         <OrdersScreen
           orders={orders}
           onBack={() => setScreen("home")}
+          onRefresh={() => hydrateAuthenticatedState(accessToken)}
           onTrackOrder={(order) => {
             setSelectedOrder(order);
             setScreen("order_tracking");

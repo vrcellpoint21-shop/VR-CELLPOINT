@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -38,25 +39,27 @@ export function CatalogScreen({
   const [products, setProducts] = useState<HomeProductCard[]>([]);
   const [loading, setLoading] = useState(false);
   const [query, setQuery] = useState("");
+  const [refreshing, setRefreshing] = useState(false);
   const [category, setCategory] = useState(initialCategory);
   const [sortBy, setSortBy] = useState<CatalogSortOption>("newest");
 
-  useEffect(() => {
+  const loadCatalog = async (isRefresh = false) => {
     const apiBase = getApiBaseUrl();
     if (!apiBase) return;
-    let cancelled = false;
-    setLoading(true);
-    fetch(`${apiBase}/api/mobile/products`)
-      .then((res) => res.json() as Promise<{ products?: HomeProductCard[] }>)
-      .then((json) => {
-        if (!cancelled) setProducts(json.products ?? []);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
+    if (isRefresh) setRefreshing(true);
+    else setLoading(true);
+    try {
+      const res = await fetch(`${apiBase}/api/mobile/products`);
+      const json = (await res.json()) as { products?: HomeProductCard[] };
+      setProducts(json.products ?? []);
+    } finally {
+      setLoading(false);
+      setRefreshing(false);
+    }
+  };
+
+  useEffect(() => {
+    void loadCatalog(false);
   }, []);
 
   const visibleProducts = useMemo(() => {
@@ -140,6 +143,14 @@ export function CatalogScreen({
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => void loadCatalog(true)}
+            colors={[COLORS.primary]}
+          />
+        }
       >
         {loading ? (
           <View style={styles.emptyCard}>

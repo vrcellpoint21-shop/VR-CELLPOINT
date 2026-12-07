@@ -193,6 +193,13 @@ export function CategoriesBrandsView() {
                     onChange={(e) => {
                       const file = e.target.files?.[0];
                       if (!file) return;
+                      if (file.size > 512 * 1024) {
+                        setFeedback({
+                          type: "err",
+                          text: "Image must be under 512 KB. Use a compressed image or CDN URL.",
+                        });
+                        return;
+                      }
                       const reader = new FileReader();
                       reader.onload = () => {
                         if (typeof reader.result === "string") {

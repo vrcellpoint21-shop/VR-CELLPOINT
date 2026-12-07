@@ -120,7 +120,7 @@ export function B2BApplicationStatusScreen({
                 </Text>
                 <Text style={styles.stepSub}>
                   {isApproved
-                    ? "Verified by VRCELL POINT team"
+                    ? "Verified by VRShop1 team"
                     : "Usually completed within 24 hours"}
                 </Text>
               </View>

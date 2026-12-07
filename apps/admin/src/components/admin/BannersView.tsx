@@ -21,6 +21,7 @@ export function BannersView() {
   const [saving, setSaving] = useState(false);
   const [showCreate, setShowCreate] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{
     type: "ok" | "err";
     text: string;
@@ -343,13 +344,35 @@ export function BannersView() {
                         >
                           Edit
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDelete(banner.id)}
-                          className="rounded-lg border border-rose-200 px-3 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-50"
-                        >
-                          Delete
-                        </button>
+                        {confirmDeleteId === banner.id ? (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => setConfirmDeleteId(null)}
+                              className="rounded-lg border border-outline-variant px-2.5 py-1 text-xs font-semibold"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setConfirmDeleteId(null);
+                                void handleDelete(banner.id);
+                              }}
+                              className="rounded-lg bg-rose-600 px-2.5 py-1 text-xs font-semibold text-white"
+                            >
+                              Confirm Delete
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(banner.id)}
+                            className="rounded-lg border border-rose-200 px-3 py-1 text-xs font-semibold text-rose-700 hover:bg-rose-50"
+                          >
+                            Delete
+                          </button>
+                        )}
                       </>
                     )}
                   </div>

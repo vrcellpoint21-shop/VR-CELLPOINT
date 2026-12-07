@@ -147,7 +147,7 @@ export function ShippingView() {
       <div className="space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-on-surface">
+            <h1 className="font-display text-[28px] font-bold leading-tight text-on-surface">
               Shipping &amp; Courier Partners
             </h1>
             <p className="mt-0.5 text-xs text-on-surface-variant">

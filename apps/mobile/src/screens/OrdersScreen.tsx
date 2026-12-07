@@ -1,6 +1,7 @@
-import React from "react";
+import React, { useState } from "react";
 import {
   Pressable,
+  RefreshControl,
   ScrollView,
   StyleSheet,
   Text,
@@ -14,6 +15,7 @@ import { COLORS } from "../theme/colors";
 interface OrdersScreenProps {
   orders: OrderConfirmationSummary[];
   onBack: () => void;
+  onRefresh?: () => Promise<void> | void;
   onTrackOrder?: (order: OrderConfirmationSummary) => void;
   onCancelOrder?: (order: OrderConfirmationSummary) => void;
   onReturnOrder?: (order: OrderConfirmationSummary) => void;
@@ -30,10 +32,22 @@ const TRACKING_STEPS = [
 export function OrdersScreen({
   orders,
   onBack,
+  onRefresh,
   onTrackOrder,
   onCancelOrder,
   onReturnOrder,
 }: OrdersScreenProps) {
+  const [refreshing, setRefreshing] = useState(false);
+
+  const handleRefresh = async () => {
+    if (!onRefresh) return;
+    setRefreshing(true);
+    try {
+      await onRefresh();
+    } finally {
+      setRefreshing(false);
+    }
+  };
   return (
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.header}>
@@ -50,6 +64,15 @@ export function OrdersScreen({
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        refreshControl={
+          onRefresh ? (
+            <RefreshControl
+              refreshing={refreshing}
+              onRefresh={() => void handleRefresh()}
+              colors={[COLORS.primary]}
+            />
+          ) : undefined
+        }
       >
         {orders.length === 0 ? (
           <View style={styles.emptyCard}>
