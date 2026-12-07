@@ -1,21 +1,51 @@
+import crypto from "crypto";
 import { SignJWT, jwtVerify } from "jose";
 
+const MAX_OTP_ATTEMPTS = 5;
+const otpAttempts = new Map<string, number>();
+const consumedJtis = new Set<string>();
+
 function getOtpSecret(): Uint8Array {
-  const secret =
-    process.env.JWT_ACCESS_SECRET || "dev-only-vrcell-otp-secret-32chars";
-  return new TextEncoder().encode(secret);
+  const secret = process.env.JWT_ACCESS_SECRET;
+  if (secret && secret.length >= 16) {
+    return new TextEncoder().encode(secret);
+  }
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("JWT_ACCESS_SECRET must be configured in production.");
+  }
+  return new TextEncoder().encode("dev-only-vrcell-otp-secret-32chars");
 }
 
 export function generateSixDigitOtp(): string {
-  return String(Math.floor(100000 + Math.random() * 900000));
+  return String(crypto.randomInt(100000, 1000000));
+}
+
+function recordAttemptAndConsume(jti: string | undefined, matched: boolean): boolean {
+  if (!jti || consumedJtis.has(jti)) {
+    return false;
+  }
+  const attempts = (otpAttempts.get(jti) ?? 0) + 1;
+  otpAttempts.set(jti, attempts);
+  if (matched) {
+    consumedJtis.add(jti);
+    otpAttempts.delete(jti);
+    return true;
+  }
+  if (attempts >= MAX_OTP_ATTEMPTS) {
+    consumedJtis.add(jti);
+    otpAttempts.delete(jti);
+  }
+  return false;
 }
 
 export async function signOtpChallenge(
   mobileNumber: string,
-  otp: string
+  otp: string,
+  purpose: "login_otp" | "reset_otp" | "reset_confirmed" = "login_otp"
 ): Promise<string> {
-  return new SignJWT({ mobileNumber, otp, purpose: "login_otp" })
+  return new SignJWT({ mobileNumber, otp, purpose })
     .setProtectedHeader({ alg: "HS256" })
+    .setJti(crypto.randomUUID())
     .setIssuedAt()
     .setExpirationTime("10m")
     .sign(getOtpSecret());
@@ -24,15 +54,16 @@ export async function signOtpChallenge(
 export async function verifyOtpChallenge(
   otpToken: string,
   mobileNumber: string,
-  otp: string
+  otp: string,
+  purpose: "login_otp" | "reset_otp" | "reset_confirmed" = "login_otp"
 ): Promise<boolean> {
   try {
     const { payload } = await jwtVerify(otpToken, getOtpSecret());
-    return (
-      payload.purpose === "login_otp" &&
+    const matched =
+      payload.purpose === purpose &&
       payload.mobileNumber === mobileNumber &&
-      payload.otp === otp
-    );
+      payload.otp === otp;
+    return recordAttemptAndConsume(payload.jti, matched);
   } catch {
     return false;
   }
@@ -49,6 +80,7 @@ export async function signEmailOtpChallenge(
 ): Promise<string> {
   return new SignJWT({ email, otp, purpose })
     .setProtectedHeader({ alg: "HS256" })
+    .setJti(crypto.randomUUID())
     .setIssuedAt()
     .setExpirationTime("10m")
     .sign(getOtpSecret());
@@ -62,11 +94,11 @@ export async function verifyEmailOtpChallenge(
 ): Promise<boolean> {
   try {
     const { payload } = await jwtVerify(otpToken, getOtpSecret());
-    return (
+    const matched =
       payload.purpose === purpose &&
       payload.email === email &&
-      payload.otp === otp
-    );
+      payload.otp === otp;
+    return recordAttemptAndConsume(payload.jti, matched);
   } catch {
     return false;
   }

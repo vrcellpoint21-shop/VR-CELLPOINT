@@ -23,6 +23,7 @@ import { COLORS } from "../theme/colors";
 
 interface CatalogScreenProps {
   customerType: CustomerType;
+  accessToken?: string;
   initialCategory?: string;
   onBack: () => void;
   onSelectProduct: (product: HomeProductCard) => void;
@@ -31,6 +32,7 @@ interface CatalogScreenProps {
 
 export function CatalogScreen({
   customerType,
+  accessToken,
   initialCategory = "All Parts",
   onBack,
   onSelectProduct,
@@ -38,6 +40,7 @@ export function CatalogScreen({
 }: CatalogScreenProps) {
   const [products, setProducts] = useState<HomeProductCard[]>([]);
   const [loading, setLoading] = useState(false);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [refreshing, setRefreshing] = useState(false);
   const [category, setCategory] = useState(initialCategory);
@@ -48,10 +51,24 @@ export function CatalogScreen({
     if (!apiBase) return;
     if (isRefresh) setRefreshing(true);
     else setLoading(true);
+    setErrorMessage(null);
     try {
-      const res = await fetch(`${apiBase}/api/mobile/products`);
-      const json = (await res.json()) as { products?: HomeProductCard[] };
+      const res = await fetch(`${apiBase}/api/mobile/products`, {
+        headers: accessToken
+          ? { Authorization: `Bearer ${accessToken}` }
+          : undefined,
+      });
+      const json = (await res.json()) as {
+        products?: HomeProductCard[];
+        error?: string;
+      };
+      if (!res.ok) {
+        setErrorMessage(json.error ?? "Unable to load catalog.");
+        return;
+      }
       setProducts(json.products ?? []);
+    } catch {
+      setErrorMessage("Network error while loading catalog.");
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -156,6 +173,17 @@ export function CatalogScreen({
           <View style={styles.emptyCard}>
             <ActivityIndicator color={COLORS.primary} />
             <Text style={styles.emptySub}>Loading spare parts catalog...</Text>
+          </View>
+        ) : errorMessage ? (
+          <View style={styles.emptyCard}>
+            <Text style={styles.emptyTitle}>Unable to load catalog</Text>
+            <Text style={styles.emptySub}>{errorMessage}</Text>
+            <Pressable
+              onPress={() => void loadCatalog(false)}
+              style={{ marginTop: 10, paddingHorizontal: 14, paddingVertical: 8, backgroundColor: COLORS.primary, borderRadius: 8 }}
+            >
+              <Text style={{ color: "#fff", fontWeight: "700", fontSize: 12 }}>Retry</Text>
+            </Pressable>
           </View>
         ) : visibleProducts.length === 0 ? (
           <View style={styles.emptyCard}>

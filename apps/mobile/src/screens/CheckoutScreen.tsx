@@ -26,6 +26,7 @@ interface CheckoutScreenProps {
   items: CartItem[];
   customerType: CustomerType;
   accessToken?: string;
+  initialCouponCode?: string;
   onBack: () => void;
   onOrderPlaced: (summary: OrderConfirmationSummary) => void;
 }
@@ -40,6 +41,7 @@ export function CheckoutScreen({
   items,
   customerType,
   accessToken,
+  initialCouponCode,
   onBack,
   onOrderPlaced,
 }: CheckoutScreenProps) {
@@ -50,7 +52,7 @@ export function CheckoutScreen({
   const [city, setCity] = useState("");
   const [stateName, setStateName] = useState("");
   const [postalCode, setPostalCode] = useState("");
-  const [couponCode, setCouponCode] = useState("");
+  const [couponCode, setCouponCode] = useState(initialCouponCode ?? "");
   const [paymentMethod, setPaymentMethod] = useState<
     "CASHFREE_UPI" | "CASHFREE_CARD" | "CASHFREE_NETBANKING"
   >("CASHFREE_UPI");

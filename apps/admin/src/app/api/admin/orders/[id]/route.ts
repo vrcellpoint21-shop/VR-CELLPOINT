@@ -1,10 +1,14 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireAdminSession } from "@/lib/admin-guard";
 
 export async function GET(
   _request: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  const guard = await requireAdminSession("orders.read");
+  if (!guard.ok) return guard.response;
+
   try {
     const { id } = await context.params;
     const order = await prisma.order.findUnique({

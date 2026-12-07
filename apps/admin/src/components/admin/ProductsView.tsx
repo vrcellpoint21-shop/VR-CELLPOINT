@@ -382,16 +382,21 @@ export function ProductsView() {
                   <th className="px-4 py-3 text-xs font-semibold text-on-surface-variant">Retail</th>
                   <th className="px-4 py-3 text-xs font-semibold text-on-surface-variant">Wholesale</th>
                   <th className="px-4 py-3 text-xs font-semibold text-on-surface-variant">Stock</th>
+                  <th className="px-4 py-3 text-right text-xs font-semibold text-on-surface-variant">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-outline-variant">
                 {filteredProducts.map((p) => (
                   <tr key={p.id} className="hover:bg-surface-container-low">
                     <td className="px-4 py-3 font-mono text-xs text-primary whitespace-nowrap">
-                      {p.sku}
+                      <Link href={`/products/${p.id}`} className="hover:underline">
+                        {p.sku}
+                      </Link>
                     </td>
                     <td className="px-4 py-3 text-sm font-semibold text-on-surface">
-                      {p.name}
+                      <Link href={`/products/${p.id}`} className="hover:text-primary">
+                        {p.name}
+                      </Link>
                       <span className="block text-xs font-normal text-on-surface-variant">
                         {p.brandName}
                       </span>
@@ -415,6 +420,16 @@ export function ProductsView() {
                       >
                         {p.stockQty} units
                       </span>
+                    </td>
+                    <td className="px-4 py-3 text-right whitespace-nowrap text-xs font-semibold">
+                      <div className="inline-flex items-center gap-3">
+                        <Link href={`/products/${p.id}`} className="text-primary hover:underline">
+                          View
+                        </Link>
+                        <Link href={`/products/${p.id}/edit`} className="text-on-surface-variant hover:text-primary">
+                          Edit
+                        </Link>
+                      </div>
                     </td>
                   </tr>
                 ))}

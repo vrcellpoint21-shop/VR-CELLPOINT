@@ -76,13 +76,9 @@ export async function GET(request: Request) {
 
     const all = await loadAllTickets();
 
-    // Filter to this customer's tickets by customerId or by customerName match
+    // Filter strictly to this customer's tickets by customerId
     const mine: CustomerSupportTicket[] = all
-      .filter(
-        (t) =>
-          t.customerId === verified.sub ||
-          t.customerName === customer.fullName
-      )
+      .filter((t) => t.customerId === verified.sub)
       .map((t) => {
         const lastMsg = t.messages[t.messages.length - 1];
         // Look for pickup info in admin messages

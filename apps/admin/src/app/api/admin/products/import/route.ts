@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireAdminSession } from "@/lib/admin-guard";
 import { productCreateSchema, slugify } from "@/lib/catalog";
 
 interface CsvImportRow {
@@ -13,6 +14,9 @@ interface CsvImportRow {
 }
 
 export async function POST(request: Request) {
+  const guard = await requireAdminSession("products.write");
+  if (!guard.ok) return guard.response;
+
   try {
     const body = (await request.json()) as { rows?: CsvImportRow[] };
     if (!Array.isArray(body.rows) || body.rows.length === 0) {

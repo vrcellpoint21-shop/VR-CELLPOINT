@@ -81,7 +81,7 @@ export function SettingsView() {
               Roles &amp; Permissions
             </Link>
             <Link
-              href="/reports"
+              href="/audit-logs"
               className="rounded-lg border border-outline-variant bg-surface px-3.5 py-2 text-xs font-semibold text-on-surface hover:border-primary"
             >
               Audit Logs

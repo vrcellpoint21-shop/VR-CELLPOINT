@@ -113,13 +113,27 @@ export function ProductEditView() {
           });
           setCategories(catJson.categories ?? []);
           setBrands(brandJson.brands ?? []);
-          setModels(
-            (modelJson.models ?? []).map(
-              (m: { id: string; brandName: string; name: string; code?: string }) => ({
+          const flatModels = (
+            modelJson.mobileBrands ?? []
+          ).flatMap(
+            (b: {
+              name: string;
+              models?: Array<{ id: string; name: string; modelCode?: string }>;
+            }) =>
+              (b.models ?? []).map((m) => ({
                 id: m.id,
-                label: `${m.brandName} ${m.name}${m.code ? ` (${m.code})` : ""}`,
-              })
-            )
+                label: `${b.name} ${m.name}${m.modelCode ? ` (${m.modelCode})` : ""}`,
+              }))
+          );
+          setModels(
+            flatModels.length > 0
+              ? flatModels
+              : (modelJson.models ?? []).map(
+                  (m: { id: string; brandName: string; name: string; code?: string }) => ({
+                    id: m.id,
+                    label: `${m.brandName} ${m.name}${m.code ? ` (${m.code})` : ""}`,
+                  })
+                )
           );
         }
       )

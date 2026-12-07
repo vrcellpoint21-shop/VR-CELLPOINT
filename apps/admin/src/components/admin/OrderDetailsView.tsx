@@ -275,8 +275,16 @@ export function OrderDetailsView({ orderId }: { orderId: string }) {
                 <p className="font-semibold text-on-surface">{order.customer.fullName}</p>
                 <p className="text-xs text-on-surface-variant">{order.customer.email}</p>
                 <p className="mt-2 text-xs text-on-surface-variant">
-                  {order.shippingAddress.line1}, {order.shippingAddress.city},{" "}
-                  {order.shippingAddress.state} - {order.shippingAddress.postalCode}
+                  {[
+                    order.shippingAddress?.line1,
+                    order.shippingAddress?.city,
+                    order.shippingAddress?.state,
+                  ]
+                    .filter(Boolean)
+                    .join(", ")}
+                  {order.shippingAddress?.postalCode
+                    ? ` - ${order.shippingAddress.postalCode}`
+                    : ""}
                 </p>
               </div>
 

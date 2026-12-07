@@ -92,21 +92,33 @@ export function ProductDetailView() {
   const handleArchive = async (e: FormEvent) => {
     e.preventDefault();
     if (!id) return;
-    await fetch(`/api/admin/products/${id}`, { method: "DELETE" });
-    setShowArchiveConfirm(false);
-    setLoading(true);
-    await load();
+    try {
+      const res = await fetch(`/api/admin/products/${id}`, { method: "DELETE" });
+      if (res.ok) {
+        setShowArchiveConfirm(false);
+        setLoading(true);
+        await load();
+      }
+    } catch {
+      // ignore network failure
+    }
   };
 
   const handleVisibility = async () => {
     if (!product || !id) return;
-    await fetch(`/api/admin/products/${id}`, {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ isActive: !product.isActive }),
-    });
-    setLoading(true);
-    await load();
+    try {
+      const res = await fetch(`/api/admin/products/${id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isActive: !product.isActive }),
+      });
+      if (res.ok) {
+        setLoading(true);
+        await load();
+      }
+    } catch {
+      // ignore network failure
+    }
   };
 
   const exportCsv = () => {
@@ -218,7 +230,13 @@ export function ProductDetailView() {
               {product.isActive ? "Hide from Store" : "Make Visible"}
             </button>
             <button
-              onClick={() => setShowArchiveConfirm((p) => !p)}
+              onClick={() => {
+                if (product.isActive) {
+                  setShowArchiveConfirm((p) => !p);
+                } else {
+                  void handleVisibility();
+                }
+              }}
               className="rounded-lg border border-error px-3.5 py-2 text-xs font-semibold text-error hover:bg-error-container"
             >
               {product.isActive ? "Archive Product" : "Restore Product"}

@@ -78,17 +78,35 @@ export async function POST(request: Request) {
         reservedQty: number;
       }> = [];
 
+      const mergedItemsMap = new Map<string, number>();
       for (const reqItem of input.items) {
-        const product = productMap.get(reqItem.productId);
+        mergedItemsMap.set(
+          reqItem.productId,
+          (mergedItemsMap.get(reqItem.productId) ?? 0) + reqItem.quantity
+        );
+      }
+
+      for (const [productId, quantity] of mergedItemsMap.entries()) {
+        const product = productMap.get(productId);
         if (!product || !product.inventory) {
           return {
-            error: `Product ${reqItem.productId} is unavailable.`,
+            error: `Product ${productId} is unavailable.`,
             status: 404 as const,
           };
         }
 
+        if (
+          customer.customerType === "APPROVED_B2B" &&
+          quantity < product.minOrderQtyB2B
+        ) {
+          return {
+            error: `Minimum B2B order quantity for ${product.name} is ${product.minOrderQtyB2B}.`,
+            status: 400 as const,
+          };
+        }
+
         const available = product.inventory.quantity - product.inventory.reservedQty;
-        if (reqItem.quantity > available) {
+        if (quantity > available) {
           return {
             error: `Insufficient stock for ${product.name} (${available} available).`,
             status: 409 as const,
@@ -104,7 +122,7 @@ export async function POST(request: Request) {
             : null,
         });
 
-        const totalPrice = Math.round(unitPrice * reqItem.quantity * 100) / 100;
+        const totalPrice = Math.round(unitPrice * quantity * 100) / 100;
         subtotal += totalPrice;
 
         resolvedItems.push({
@@ -112,7 +130,7 @@ export async function POST(request: Request) {
           inventoryId: product.inventory.id,
           productName: product.name,
           sku: product.sku,
-          quantity: reqItem.quantity,
+          quantity,
           unitPrice,
           totalPrice,
           currentQty: product.inventory.quantity,
@@ -127,7 +145,21 @@ export async function POST(request: Request) {
         const coupon = await tx.coupon.findUnique({
           where: { code: input.couponCode.toUpperCase() },
         });
-        if (coupon && coupon.isActive) {
+        const now = new Date();
+        const withinWindow =
+          (!coupon?.startsAt || coupon.startsAt <= now) &&
+          (!coupon?.expiresAt || coupon.expiresAt >= now);
+        const withinUsage =
+          !coupon?.usageLimit || (coupon.usedCount ?? 0) < coupon.usageLimit;
+        const audienceOk =
+          !coupon?.applicableTo ||
+          coupon.applicableTo === "ALL" ||
+          (coupon.applicableTo === "B2B" &&
+            customer.customerType === "APPROVED_B2B") ||
+          (coupon.applicableTo === "B2C" &&
+            customer.customerType !== "APPROVED_B2B");
+
+        if (coupon && coupon.isActive && withinWindow && withinUsage && audienceOk) {
           const minOrder = coupon.minOrderAmount ? Number(coupon.minOrderAmount) : 0;
           if (subtotal >= minOrder) {
             const rawDiscount =
@@ -139,6 +171,10 @@ export async function POST(request: Request) {
               : rawDiscount;
             discountAmount = Math.min(rawDiscount, maxCap);
             appliedCouponCode = coupon.code;
+            await tx.coupon.update({
+              where: { id: coupon.id },
+              data: { usedCount: { increment: 1 } },
+            });
           }
         }
       }

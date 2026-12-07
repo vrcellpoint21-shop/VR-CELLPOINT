@@ -53,43 +53,53 @@ export async function POST(request: Request) {
 
     const input = parsed.data;
 
+    if (!customerId) {
+      const existingCustomer = await prisma.customer.findFirst({
+        where: {
+          OR: [
+            { mobileNumber: input.contactNumber },
+            { email: input.email },
+          ],
+        },
+        select: { id: true },
+      });
+      if (existingCustomer) {
+        return NextResponse.json(
+          {
+            error:
+              "An account with this mobile number or email already exists. Please sign in first to submit a B2B application.",
+          },
+          { status: 409 }
+        );
+      }
+    }
+
     const application = await prisma.$transaction(async (tx) => {
       if (!customerId) {
-        const existingCustomer = await tx.customer.findFirst({
-          where: {
-            OR: [
-              { mobileNumber: input.contactNumber },
-              { email: input.email },
-            ],
+        const passwordHash = await hashPassword(crypto.randomUUID());
+        const createdCustomer = await tx.customer.create({
+          data: {
+            fullName: input.ownerName,
+            email: input.email,
+            mobileNumber: input.contactNumber,
+            passwordHash,
+            customerType: "B2B_APPLICANT",
+            isMobileVerified: false,
           },
           select: { id: true },
         });
-        if (existingCustomer) {
-          customerId = existingCustomer.id;
+        customerId = createdCustomer.id;
+      } else {
+        const current = await tx.customer.findUnique({
+          where: { id: customerId },
+          select: { customerType: true },
+        });
+        if (current && current.customerType === "B2C") {
           await tx.customer.update({
             where: { id: customerId },
-            data: { customerType: "B2B_APPLICANT", isMobileVerified: true },
+            data: { customerType: "B2B_APPLICANT" },
           });
-        } else {
-          const passwordHash = await hashPassword(crypto.randomUUID());
-          const createdCustomer = await tx.customer.create({
-            data: {
-              fullName: input.ownerName,
-              email: input.email,
-              mobileNumber: input.contactNumber,
-              passwordHash,
-              customerType: "B2B_APPLICANT",
-              isMobileVerified: true,
-            },
-            select: { id: true },
-          });
-          customerId = createdCustomer.id;
         }
-      } else {
-        await tx.customer.update({
-          where: { id: customerId },
-          data: { customerType: "B2B_APPLICANT" },
-        });
       }
 
       const app = await tx.b2BApplication.upsert({

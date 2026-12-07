@@ -239,8 +239,12 @@ export default function App() {
       if (json.notifications) setNotifications(json.notifications);
     }
     if (profRes.status === "fulfilled" && profRes.value.ok) {
-      const json = (await profRes.value.json()) as { addresses?: SavedAddress[] };
-      if (json.addresses) setAddresses(json.addresses);
+      const json = (await profRes.value.json()) as {
+        profile?: { addresses?: SavedAddress[] };
+        addresses?: SavedAddress[];
+      };
+      const loadedAddresses = json.profile?.addresses ?? json.addresses;
+      if (loadedAddresses) setAddresses(loadedAddresses);
     }
     if (b2bRes.status === "fulfilled" && b2bRes.value.ok) {
       const json = (await b2bRes.value.json()) as {
@@ -253,33 +257,39 @@ export default function App() {
         orders?: Array<{
           orderNumber: string;
           paymentStatus: string;
-          totalAmount: number;
+          paymentMethod?: string;
+          shippingAddress?: OrderConfirmationSummary["shippingAddress"];
           itemCount: number;
+          totalAmount?: number;
+          totals?: OrderConfirmationSummary["totals"];
         }>;
       };
       if (json.orders) {
         setOrders(
-          json.orders.map((o) => ({
-            orderNumber: o.orderNumber,
-            paymentStatus: o.paymentStatus,
-            paymentMethod: "CASHFREE",
-            shippingAddress: {
-              recipientName: "",
-              phone: "",
-              line1: "",
-              city: "",
-              state: "",
-              postalCode: "",
-            },
-            itemCount: o.itemCount,
-            totals: {
-              subtotal: o.totalAmount,
-              discountAmount: 0,
-              taxAmount: 0,
-              shippingCharge: 0,
-              totalAmount: o.totalAmount,
-            },
-          }))
+          json.orders.map((o) => {
+            const totalAmount = o.totals?.totalAmount ?? o.totalAmount ?? 0;
+            return {
+              orderNumber: o.orderNumber,
+              paymentStatus: o.paymentStatus,
+              paymentMethod: o.paymentMethod ?? "CASHFREE",
+              shippingAddress: o.shippingAddress ?? {
+                recipientName: "",
+                phone: "",
+                line1: "",
+                city: "",
+                state: "",
+                postalCode: "",
+              },
+              itemCount: o.itemCount,
+              totals: o.totals ?? {
+                subtotal: totalAmount,
+                discountAmount: 0,
+                taxAmount: 0,
+                shippingCharge: 0,
+                totalAmount,
+              },
+            };
+          })
         );
       }
     }
@@ -354,14 +364,14 @@ export default function App() {
   };
 
   const handleAddToCart = (product: HomeProductCard, quantity = 1) => {
-    let nextQty = quantity;
+    const existing = cartItems.find((i) => i.product.id === product.id);
+    const nextQty = existing ? existing.quantity + quantity : quantity;
     setCartItems((prev) => {
-      const existing = prev.find((i) => i.product.id === product.id);
-      if (existing) {
-        nextQty = existing.quantity + quantity;
+      const found = prev.find((i) => i.product.id === product.id);
+      if (found) {
         return prev.map((i) =>
           i.product.id === product.id
-            ? { ...i, quantity: nextQty }
+            ? { ...i, quantity: found.quantity + quantity }
             : i
         );
       }
@@ -517,6 +527,7 @@ export default function App() {
       {screen === "catalog" && currentUser && (
         <CatalogScreen
           customerType={currentUser.customerType}
+          accessToken={accessToken}
           onBack={() => setScreen("home")}
           onSelectProduct={(p) => {
             setSelectedProduct(p);
@@ -530,7 +541,15 @@ export default function App() {
           product={selectedProduct}
           customerType={currentUser.customerType}
           isWishlisted={wishlistItems.some((i) => i.id === selectedProduct.id)}
-          onBack={() => setScreen("catalog")}
+          onBack={() => {
+            const prev = screenHistory[screenHistory.length - 1];
+            if (prev) {
+              setScreenHistory((h) => h.slice(0, -1));
+              setScreenState(prev);
+            } else {
+              setScreenState("catalog");
+            }
+          }}
           onToggleWishlist={handleToggleWishlist}
           onAddToCart={(p, qty) => {
             handleAddToCart(p, qty);
@@ -543,12 +562,24 @@ export default function App() {
           items={wishlistItems}
           customerType={currentUser.customerType}
           onBack={() => setScreen("home")}
-          onRemove={(id) =>
-            setWishlistItems((prev) => prev.filter((i) => i.id !== id))
-          }
+          onRemove={(id) => {
+            setWishlistItems((prev) => prev.filter((i) => i.id !== id));
+            if (apiBase && accessToken) {
+              void fetch(
+                `${apiBase}/api/mobile/wishlist?productId=${encodeURIComponent(id)}`,
+                { method: "DELETE", headers: { Authorization: `Bearer ${accessToken}` } }
+              );
+            }
+          }}
           onMoveToCart={(p) => {
             handleAddToCart(p, 1);
             setWishlistItems((prev) => prev.filter((i) => i.id !== p.id));
+            if (apiBase && accessToken) {
+              void fetch(
+                `${apiBase}/api/mobile/wishlist?productId=${encodeURIComponent(p.id)}`,
+                { method: "DELETE", headers: { Authorization: `Bearer ${accessToken}` } }
+              );
+            }
             setScreen("cart");
           }}
         />
@@ -658,11 +689,37 @@ export default function App() {
           onBack={() => setScreen("profile")}
         />
       )}
-      {screen === "return_request" && lastOrder && (
+      {screen === "return_request" && (selectedOrder || lastOrder) && (
         <ReturnRequestScreen
-          orderNumber={lastOrder.orderNumber}
+          orderNumber={(selectedOrder ?? lastOrder)!.orderNumber}
           onBack={() => setScreen("orders")}
-          onSubmitReturn={() => setScreen("orders")}
+          onSubmitReturn={async (reason, notes) => {
+            const targetOrder = (selectedOrder ?? lastOrder)!;
+            if (apiBase && accessToken) {
+              try {
+                const res = await fetch(
+                  `${apiBase}/api/orders/${encodeURIComponent(targetOrder.orderNumber)}/return`,
+                  {
+                    method: "POST",
+                    headers: {
+                      "Content-Type": "application/json",
+                      Authorization: `Bearer ${accessToken}`,
+                    },
+                    body: JSON.stringify({ reason, notes }),
+                  }
+                );
+                if (!res.ok) {
+                  const err = (await res.json().catch(() => ({}))) as { error?: string };
+                  Alert.alert("Return Request", err.error ?? "Unable to submit return request.");
+                  return;
+                }
+              } catch {
+                Alert.alert("Return Request", "Network error submitting return request.");
+                return;
+              }
+            }
+            setScreen("orders");
+          }}
         />
       )}
       {screen === "cart" && currentUser && (
@@ -680,11 +737,13 @@ export default function App() {
           items={cartItems}
           customerType={currentUser.customerType}
           accessToken={accessToken}
+          initialCouponCode={appliedCoupon}
           onBack={() => setScreen("cart")}
           onOrderPlaced={(summary) => {
             setLastOrder(summary);
             setOrders((prev) => [summary, ...prev]);
             setCartItems([]);
+            setAppliedCoupon(undefined);
             setScreen("order_confirmation");
           }}
         />
@@ -807,7 +866,7 @@ export default function App() {
           suggestions={[]}
           onQueryChange={setSearchQuery}
           onSuggestionSelect={(s) => {
-            setSearchQuery(s.text);
+            void runProductSearch(s.text);
             setScreen("search_results");
           }}
           onBack={() => setScreen("search")}
@@ -825,7 +884,7 @@ export default function App() {
         <SearchByBrandScreen
           onBack={() => setScreen("search")}
           onSelectBrand={(brand) => {
-            setSearchQuery(brand);
+            void runProductSearch(brand);
             setScreen("search_results");
           }}
         />
@@ -834,7 +893,7 @@ export default function App() {
         <SearchByModelScreen
           onBack={() => setScreen("search")}
           onSelectModel={(brand, model) => {
-            setSearchQuery(`${brand} ${model}`);
+            void runProductSearch(`${brand} ${model}`);
             setScreen("search_results");
           }}
         />
@@ -843,7 +902,7 @@ export default function App() {
         <SearchBySKUScreen
           onBack={() => setScreen("search")}
           onSearch={(sku) => {
-            setSearchQuery(sku);
+            void runProductSearch(sku);
             setScreen("search_results");
           }}
         />
@@ -856,7 +915,7 @@ export default function App() {
             timestamp: new Date(),
           }))}
           onSearchSelect={(q) => {
-            setSearchQuery(q);
+            void runProductSearch(q);
             setScreen("search_results");
           }}
           onSearchRemove={(id) =>

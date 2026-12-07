@@ -149,6 +149,9 @@ async function loadTickets(): Promise<SupportTicket[]> {
 }
 
 export async function GET() {
+  const guard = await requireAdminSession("orders.read");
+  if (!guard.ok) return guard.response;
+
   try {
     const tickets = await loadTickets();
     return NextResponse.json({ tickets });

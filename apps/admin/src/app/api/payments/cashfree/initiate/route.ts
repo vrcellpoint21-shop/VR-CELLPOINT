@@ -39,6 +39,12 @@ export async function POST(request: Request) {
     if (!order) {
       return NextResponse.json({ error: "Order not found" }, { status: 404 });
     }
+    if (order.paymentStatus === "SUCCESS" || order.status === "CANCELLED") {
+      return NextResponse.json(
+        { error: "Payment cannot be initiated for a paid or cancelled order." },
+        { status: 409 }
+      );
+    }
 
     const appId = process.env.CASHFREE_APP_ID;
     const secretKey = process.env.CASHFREE_SECRET_KEY;

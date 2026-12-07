@@ -92,7 +92,7 @@ export async function POST(request: Request) {
 
       const otp = generateSixDigitOtp();
       // Use the customer's registered mobile number as the OTP channel
-      const resetToken = await signOtpChallenge(customer.mobileNumber, otp);
+      const resetToken = await signOtpChallenge(customer.mobileNumber, otp, "reset_otp");
 
       return NextResponse.json({
         ok: true,
@@ -114,15 +114,16 @@ export async function POST(request: Request) {
 
       if (!customer || !customer.isActive || customer.customerType === "SUSPENDED") {
         return NextResponse.json(
-          { error: "Account not found or inactive." },
-          { status: 404 }
+          { error: "Invalid or expired OTP. Please request a new one." },
+          { status: 401 }
         );
       }
 
       const valid = await verifyOtpChallenge(
         data.resetToken,
         customer.mobileNumber,
-        data.otp
+        data.otp,
+        "reset_otp"
       );
 
       if (!valid) {
@@ -132,9 +133,12 @@ export async function POST(request: Request) {
         );
       }
 
-      // Issue a short-lived "confirmed" token — reuse the OTP infra with a
-      // special otp value that cannot be guessed ("CONFIRMED").
-      const confirmedToken = await signOtpChallenge(customer.mobileNumber, "CONFIRMED");
+      // Issue a short-lived "confirmed" token
+      const confirmedToken = await signOtpChallenge(
+        customer.mobileNumber,
+        "CONFIRMED",
+        "reset_confirmed"
+      );
 
       return NextResponse.json({
         ok: true,
@@ -153,16 +157,20 @@ export async function POST(request: Request) {
 
       if (!customer || !customer.isActive || customer.customerType === "SUSPENDED") {
         return NextResponse.json(
-          { error: "Account not found or inactive." },
-          { status: 404 }
+          {
+            error:
+              "Password reset session expired. Please start the process again.",
+          },
+          { status: 401 }
         );
       }
 
-      // Confirm the token is a valid "CONFIRMED" OTP token for this mobile
+      // Confirm the token is a valid "CONFIRMED" reset token for this mobile
       const valid = await verifyOtpChallenge(
         data.confirmedToken,
         customer.mobileNumber,
-        "CONFIRMED"
+        "CONFIRMED",
+        "reset_confirmed"
       );
 
       if (!valid) {

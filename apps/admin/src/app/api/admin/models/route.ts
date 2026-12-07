@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireAdminSession } from "@/lib/admin-guard";
 import {
   mobileBrandCreateSchema,
   mobileModelCreateSchema,
@@ -28,6 +29,9 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const guard = await requireAdminSession("products.write");
+  if (!guard.ok) return guard.response;
+
   try {
     const raw = (await request.json()) as { kind?: "brand" | "model" };
 

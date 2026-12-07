@@ -21,7 +21,7 @@ export async function POST(request: Request) {
     const payload = JSON.parse(rawBody) as {
       type?: string;
       data?: {
-        order?: { order_id?: string };
+        order?: { order_id?: string; order_amount?: number };
         payment?: {
           cf_payment_id?: string;
           payment_status?: string;
@@ -76,8 +76,21 @@ export async function POST(request: Request) {
         return;
       }
 
-      await tx.payment.update({
-        where: { id: payment.id },
+      if (
+        nextPaymentStatus === "SUCCESS" &&
+        typeof payload.data?.order?.order_amount === "number" &&
+        Math.abs(payload.data.order.order_amount - Number(payment.amount)) > 0.01
+      ) {
+        throw new Error(
+          `Webhook amount mismatch for ${gatewayOrderId}: got ${payload.data.order.order_amount}, expected ${payment.amount}`
+        );
+      }
+
+      const claimed = await tx.payment.updateMany({
+        where: {
+          id: payment.id,
+          status: { not: "SUCCESS" },
+        },
         data: {
           status: nextPaymentStatus,
           gatewayPaymentId: payload.data?.payment?.cf_payment_id ?? null,
@@ -85,6 +98,9 @@ export async function POST(request: Request) {
           rawResponse: payload as object,
         },
       });
+      if (claimed.count === 0) {
+        return;
+      }
 
       if (nextPaymentStatus === "SUCCESS") {
         await tx.order.update({
@@ -130,11 +146,34 @@ export async function POST(request: Request) {
             });
           }
         }
-      } else if (nextPaymentStatus === "FAILED") {
+      } else if (nextPaymentStatus === "FAILED" && payment.status !== "FAILED") {
         await tx.order.update({
           where: { id: payment.orderId },
           data: { paymentStatus: "FAILED" },
         });
+        for (const item of payment.order.items) {
+          const inv = await tx.inventory.findUnique({
+            where: { productId: item.productId },
+          });
+          if (inv && inv.reservedQty > 0) {
+            const releaseQty = Math.min(inv.reservedQty, item.quantity);
+            await tx.inventory.update({
+              where: { id: inv.id },
+              data: { reservedQty: inv.reservedQty - releaseQty },
+            });
+            await tx.stockMovement.create({
+              data: {
+                productId: item.productId,
+                type: "RELEASE",
+                quantityDelta: releaseQty,
+                balanceAfter: Math.max(0, inv.quantity - (inv.reservedQty - releaseQty)),
+                referenceType: "ORDER",
+                referenceId: payment.orderId,
+                notes: `Released on failed payment for ${payment.order.orderNumber}`,
+              },
+            });
+          }
+        }
       }
     });
 

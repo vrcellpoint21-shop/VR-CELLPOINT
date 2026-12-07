@@ -201,7 +201,10 @@ export function WarehouseView() {
                         >
                           Print AWB
                         </button>
-                        {o.status !== "SHIPPED" && o.status !== "DELIVERED" ? (
+                        {o.status !== "SHIPPED" &&
+                        o.status !== "DELIVERED" &&
+                        o.status !== "CANCELLED" &&
+                        o.status !== "RETURNED" ? (
                           <button
                             type="button"
                             onClick={() => void handleMarkShipped(o)}

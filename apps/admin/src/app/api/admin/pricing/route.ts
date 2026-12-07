@@ -71,6 +71,9 @@ export async function GET() {
 }
 
 export async function PATCH(request: Request) {
+  const guard = await requireAdminSession("pricing.write");
+  if (!guard.ok) return guard.response;
+
   try {
     const body = (await request.json()) as {
       productId?: string;

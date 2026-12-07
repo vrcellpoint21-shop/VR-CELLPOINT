@@ -1,8 +1,12 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { requireAdminSession } from "@/lib/admin-guard";
 import type { B2BApplicationsPayload } from "@/lib/b2b";
 
 export async function GET() {
+  const guard = await requireAdminSession("b2b.read");
+  if (!guard.ok) return guard.response;
+
   try {
     const applications = await prisma.b2BApplication.findMany({
       include: {

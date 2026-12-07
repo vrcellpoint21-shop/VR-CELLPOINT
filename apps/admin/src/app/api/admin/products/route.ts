@@ -58,6 +58,9 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const guard = await requireAdminSession("products.write");
+  if (!guard.ok) return guard.response;
+
   try {
     const raw = await request.json();
     const parsed = productCreateSchema.safeParse(raw);

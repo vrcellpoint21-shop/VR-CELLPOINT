@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { verifyCustomerToken } from "@/lib/auth-security";
+import { canTransitionOrderStatus } from "@/lib/orders";
 
 const returnSchema = z.object({
   reason: z.string().trim().min(3),
@@ -39,6 +40,13 @@ export async function POST(
 
   if (!order) {
     return NextResponse.json({ error: "Order not found." }, { status: 404 });
+  }
+
+  if (!canTransitionOrderStatus(order.status, "RETURNED")) {
+    return NextResponse.json(
+      { error: `Order in status ${order.status} cannot be returned.` },
+      { status: 400 }
+    );
   }
 
   const updated = await prisma.$transaction(async (tx) => {

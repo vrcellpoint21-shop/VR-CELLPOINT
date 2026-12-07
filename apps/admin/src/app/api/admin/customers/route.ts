@@ -5,6 +5,9 @@ import { requireAdminSession } from "@/lib/admin-guard";
 import { hashPassword } from "@/lib/auth-security";
 
 export async function GET() {
+  const guard = await requireAdminSession("customers.read");
+  if (!guard.ok) return guard.response;
+
   try {
     const customers = await prisma.customer.findMany({
       include: {
@@ -155,6 +158,15 @@ export async function PATCH(request: Request) {
         data: {
           isActive: body.action === "ACTIVATE",
           customerType: nextType,
+        },
+        select: {
+          id: true,
+          fullName: true,
+          email: true,
+          mobileNumber: true,
+          customerType: true,
+          isActive: true,
+          createdAt: true,
         },
       });
       await tx.auditLog.create({

@@ -163,7 +163,7 @@ export function DashboardView({ initialData }: DashboardViewProps) {
             <span>Export Report</span>
           </Link>
           <Link
-            href="/products"
+            href="/products/new"
             className="inline-flex items-center gap-1.5 bg-primary text-on-primary px-4 py-2 rounded-lg text-xs font-semibold hover:bg-secondary transition-colors"
           >
             <Plus className="w-4 h-4" />
