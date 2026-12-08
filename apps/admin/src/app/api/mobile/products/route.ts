@@ -50,6 +50,11 @@ export async function GET(request: Request) {
         brand: { select: { name: true } },
         category: { select: { name: true } },
         inventory: { select: { quantity: true, reservedQty: true } },
+        images: {
+          where: { isPrimary: true },
+          take: 1,
+          select: { url: true },
+        },
         compatibility: {
           include: {
             mobileModel: {
@@ -91,6 +96,7 @@ export async function GET(request: Request) {
           ...(typeof wholesale === "number" ? { wholesalePrice: wholesale } : {}),
           mrp: p.mrp ? Number(p.mrp) : undefined,
           stockQty: available,
+          imageUrl: p.images[0]?.url ?? undefined,
         };
       }),
     });

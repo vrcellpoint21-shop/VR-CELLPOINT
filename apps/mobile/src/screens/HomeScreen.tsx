@@ -161,6 +161,16 @@ export function HomeScreen({
                 style={styles.productCard}
               >
                 <View style={styles.productImageBox}>
+                  {product.imageUrl &&
+                  (product.imageUrl.startsWith("http") ||
+                    product.imageUrl.startsWith("data:image/")) ? (
+                    <Image
+                      source={{ uri: product.imageUrl }}
+                      style={styles.productImage}
+                      resizeMode="cover"
+                      accessibilityLabel={product.name}
+                    />
+                  ) : null}
                   <Text style={styles.skuChip}>{product.sku}</Text>
                 </View>
                 <Text style={styles.productBrand}>{product.brand}</Text>
@@ -348,6 +358,16 @@ export function HomeScreen({
         {/* Promotional Banner */}
         {activeBanner ? (
           <View style={styles.promoBanner}>
+            {activeBanner.imageUrl &&
+            (activeBanner.imageUrl.startsWith("http") ||
+              activeBanner.imageUrl.startsWith("data:image/")) ? (
+              <Image
+                source={{ uri: activeBanner.imageUrl }}
+                style={styles.promoBannerImage}
+                resizeMode="cover"
+                accessibilityLabel={activeBanner.title}
+              />
+            ) : null}
             <View style={styles.promoBadge}>
               <Text style={styles.promoBadgeText}>{activeBanner.badge}</Text>
             </View>
@@ -718,6 +738,13 @@ const styles = StyleSheet.create({
     borderRadius: 20,
     padding: 18,
     backgroundColor: COLORS.primary,
+    overflow: "hidden",
+  },
+  promoBannerImage: {
+    width: "100%",
+    height: 112,
+    borderRadius: 12,
+    marginBottom: 12,
   },
   promoBadge: {
     alignSelf: "flex-start",
@@ -884,6 +911,17 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
     padding: 8,
     marginBottom: 8,
+    overflow: "hidden",
+    position: "relative",
+  },
+  productImage: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    width: "100%",
+    height: "100%",
   },
   skuChip: {
     fontSize: 10,

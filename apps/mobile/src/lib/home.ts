@@ -19,6 +19,7 @@ export interface HomeBanner {
   badge: string;
   title: string;
   subtitle: string;
+  imageUrl?: string | null;
   ctaLabel: string;
 }
 

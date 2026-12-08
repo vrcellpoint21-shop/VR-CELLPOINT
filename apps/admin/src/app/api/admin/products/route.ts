@@ -136,6 +136,18 @@ export async function POST(request: Request) {
         });
       }
 
+      if (input.imageUrl) {
+        await tx.productImage.create({
+          data: {
+            productId: product.id,
+            url: input.imageUrl,
+            altText: input.name,
+            sortOrder: 0,
+            isPrimary: true,
+          },
+        });
+      }
+
       return product;
     });
 

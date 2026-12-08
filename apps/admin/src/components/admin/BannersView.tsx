@@ -204,13 +204,62 @@ export function BannersView() {
               placeholder="Subtitle / promo text"
               className="rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-xs sm:col-span-2"
             />
-            <input
-              required
-              value={imageUrl}
-              onChange={(e) => setImageUrl(e.target.value)}
-              placeholder="Image URL"
-              className="rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-xs"
-            />
+            <div className="sm:col-span-3 space-y-2 rounded-lg border border-dashed border-outline-variant bg-surface-container-low/60 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-xs font-semibold text-on-surface">
+                    Banner Image (URL or Local Upload)
+                  </p>
+                  <p className="text-[11px] text-on-surface-variant">
+                    Recommended Size: <span className="font-semibold text-on-surface">1200 × 450 px</span> (16:6 landscape, PNG/JPG/WebP, max 800 KB)
+                  </p>
+                </div>
+                <label className="cursor-pointer rounded-lg border border-outline-variant bg-surface px-3 py-1.5 text-xs font-semibold text-on-surface hover:border-primary">
+                  Upload Local Image
+                  <input
+                    type="file"
+                    accept="image/*"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (!file) return;
+                      if (file.size > 800 * 1024) {
+                        setFeedback({
+                          type: "err",
+                          text: "Banner image must be under 800 KB. Please compress or resize to 1200 × 450 px.",
+                        });
+                        return;
+                      }
+                      const reader = new FileReader();
+                      reader.onload = () => {
+                        if (typeof reader.result === "string") {
+                          setImageUrl(reader.result);
+                          setFeedback(null);
+                        }
+                      };
+                      reader.readAsDataURL(file);
+                    }}
+                  />
+                </label>
+              </div>
+              <input
+                required
+                value={imageUrl}
+                onChange={(e) => setImageUrl(e.target.value)}
+                placeholder="Image URL (https://... or upload local image above)"
+                className="w-full rounded-lg border border-outline-variant bg-surface px-3 py-2 text-xs"
+              />
+              {imageUrl ? (
+                <div className="overflow-hidden rounded-lg border border-outline-variant bg-surface">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={imageUrl}
+                    alt="Banner preview"
+                    className="aspect-[8/3] w-full max-h-36 object-cover"
+                  />
+                </div>
+              ) : null}
+            </div>
             <select
               value={targetType}
               onChange={(e) => setTargetType(e.target.value)}
@@ -297,6 +346,16 @@ export function BannersView() {
                       </div>
                     ) : (
                       <>
+                        {banner.imageUrl ? (
+                          <div className="overflow-hidden rounded-lg border border-outline-variant bg-surface-container-low">
+                            {/* eslint-disable-next-line @next/next/no-img-element */}
+                            <img
+                              src={banner.imageUrl}
+                              alt={banner.title}
+                              className="aspect-[8/3] w-full max-h-32 object-cover"
+                            />
+                          </div>
+                        ) : null}
                         <h2 className="text-sm font-bold text-on-surface">
                           {banner.title}
                         </h2>

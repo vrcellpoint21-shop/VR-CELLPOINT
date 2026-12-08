@@ -77,6 +77,7 @@ export const productCreateSchema = z
     isBestSeller: z.boolean().default(false),
     isNewArrival: z.boolean().default(true),
     isFeatured: z.boolean().default(false),
+    imageUrl: z.string().trim().optional().nullable(),
     compatibleModelIds: z.array(z.string()).default([]),
   })
   .refine((data) => data.wholesalePrice <= data.retailPrice, {

@@ -176,48 +176,53 @@ export function CategoriesBrandsView() {
                   ))}
                 </select>
               </div>
-              <div className="flex flex-wrap items-center gap-2">
-                <input
-                  type="text"
-                  value={catImageUrl}
-                  onChange={(e) => setCatImageUrl(e.target.value)}
-                  placeholder="Featured category image URL (https://... or upload)"
-                  className="flex-1 rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-sm text-on-surface"
-                />
-                <label className="cursor-pointer rounded-lg border border-outline-variant bg-surface px-3 py-2 text-xs font-semibold text-on-surface hover:border-primary">
-                  Upload Image
+              <div className="space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
                   <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (!file) return;
-                      if (file.size > 512 * 1024) {
-                        setFeedback({
-                          type: "err",
-                          text: "Image must be under 512 KB. Use a compressed image or CDN URL.",
-                        });
-                        return;
-                      }
-                      const reader = new FileReader();
-                      reader.onload = () => {
-                        if (typeof reader.result === "string") {
-                          setCatImageUrl(reader.result);
+                    type="text"
+                    value={catImageUrl}
+                    onChange={(e) => setCatImageUrl(e.target.value)}
+                    placeholder="Featured category image URL (https://... or upload)"
+                    className="flex-1 rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-sm text-on-surface"
+                  />
+                  <label className="cursor-pointer rounded-lg border border-outline-variant bg-surface px-3 py-2 text-xs font-semibold text-on-surface hover:border-primary">
+                    Upload Image
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        if (file.size > 512 * 1024) {
+                          setFeedback({
+                            type: "err",
+                            text: "Image must be under 512 KB. Use a compressed image or CDN URL.",
+                          });
+                          return;
                         }
-                      };
-                      reader.readAsDataURL(file);
-                    }}
-                  />
-                </label>
-                {catImageUrl ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={catImageUrl}
-                    alt="Category preview"
-                    className="h-9 w-9 rounded-lg border border-outline-variant object-cover"
-                  />
-                ) : null}
+                        const reader = new FileReader();
+                        reader.onload = () => {
+                          if (typeof reader.result === "string") {
+                            setCatImageUrl(reader.result);
+                          }
+                        };
+                        reader.readAsDataURL(file);
+                      }}
+                    />
+                  </label>
+                  {catImageUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={catImageUrl}
+                      alt="Category preview"
+                      className="h-9 w-9 rounded-lg border border-outline-variant object-cover"
+                    />
+                  ) : null}
+                </div>
+                <p className="text-[11px] text-on-surface-variant">
+                  Recommended Size: <span className="font-semibold text-on-surface">400 × 400 px</span> (1:1 square, PNG/JPG/WebP, max 512 KB)
+                </p>
               </div>
               <button
                 type="submit"

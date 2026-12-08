@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
+  Image,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -201,6 +202,16 @@ export function CatalogScreen({
                 onPress={() => onSelectProduct(item)}
                 style={styles.card}
               >
+                {item.imageUrl &&
+                (item.imageUrl.startsWith("http") ||
+                  item.imageUrl.startsWith("data:image/")) ? (
+                  <Image
+                    source={{ uri: item.imageUrl }}
+                    style={{ width: 64, height: 64, borderRadius: 10, backgroundColor: COLORS.surfaceContainerLow }}
+                    resizeMode="cover"
+                    accessibilityLabel={item.name}
+                  />
+                ) : null}
                 <View style={styles.cardBody}>
                   <Text style={styles.sku}>{item.sku}</Text>
                   <Text style={styles.name}>{item.name}</Text>

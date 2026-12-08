@@ -25,6 +25,7 @@ export function AddProductView() {
   const [retailPrice, setRetailPrice] = useState("");
   const [wholesalePrice, setWholesalePrice] = useState("");
   const [initialStock, setInitialStock] = useState("10");
+  const [imageUrl, setImageUrl] = useState("");
 
   const [compatibleModels, setCompatibleModels] = useState<string[]>([
     "iPhone 15 Pro Max",
@@ -112,6 +113,7 @@ export function AddProductView() {
           retailPrice: Number(retailPrice),
           wholesalePrice: Number(wholesalePrice),
           initialStock: Number(initialStock),
+          imageUrl: imageUrl.trim() || null,
         }),
       });
       const json = (await res.json()) as { error?: string };
@@ -334,6 +336,64 @@ export function AddProductView() {
                       ))
                     )}
                   </select>
+                </div>
+                <div className="sm:col-span-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                    <label
+                      htmlFor="product-image"
+                      className="block text-xs font-semibold text-on-surface"
+                    >
+                      Product Image (URL or Local Upload)
+                    </label>
+                    <span className="text-[11px] text-on-surface-variant">
+                      Recommended: <strong className="text-on-surface">800 × 800 px</strong> (1:1 square, max 512 KB)
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <input
+                      id="product-image"
+                      type="text"
+                      value={imageUrl}
+                      onChange={(e) => setImageUrl(e.target.value)}
+                      placeholder="https://... or click Upload Image"
+                      className="flex-1 rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-xs text-on-surface outline-none focus:border-primary"
+                    />
+                    <label className="cursor-pointer rounded-lg border border-outline-variant bg-surface px-3 py-2 text-xs font-semibold text-on-surface hover:border-primary">
+                      Upload Image
+                      <input
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0];
+                          if (!file) return;
+                          if (file.size > 512 * 1024) {
+                            setFeedback({
+                              type: "err",
+                              text: "Product image must be under 512 KB. Please compress or resize to 800 × 800 px.",
+                            });
+                            return;
+                          }
+                          const reader = new FileReader();
+                          reader.onload = () => {
+                            if (typeof reader.result === "string") {
+                              setImageUrl(reader.result);
+                              setFeedback(null);
+                            }
+                          };
+                          reader.readAsDataURL(file);
+                        }}
+                      />
+                    </label>
+                    {imageUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={imageUrl}
+                        alt="Product preview"
+                        className="h-10 w-10 rounded-lg border border-outline-variant object-cover"
+                      />
+                    ) : null}
+                  </div>
                 </div>
               </div>
             </section>

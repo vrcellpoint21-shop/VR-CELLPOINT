@@ -57,6 +57,11 @@ export async function GET(request: Request) {
           brand: { select: { name: true } },
           category: { select: { name: true } },
           inventory: { select: { quantity: true } },
+          images: {
+            where: { isPrimary: true },
+            take: 1,
+            select: { url: true },
+          },
           compatibility: {
             include: {
               mobileModel: {
@@ -94,6 +99,7 @@ export async function GET(request: Request) {
         ...(typeof wholesale === "number" ? { wholesalePrice: wholesale } : {}),
         mrp: p.mrp ? Number(p.mrp) : undefined,
         stockQty: p.inventory?.quantity ?? 0,
+        imageUrl: p.images[0]?.url ?? undefined,
       };
     };
 
@@ -105,9 +111,10 @@ export async function GET(request: Request) {
         banners.length > 0
           ? banners.map((b) => ({
               id: b.id,
-              badge: b.badgeText ?? "VRCELL POINT",
+              badge: b.badgeText ?? "VRShop1",
               title: b.title,
               subtitle: b.subtitle ?? "",
+              imageUrl: b.imageUrl,
               ctaLabel: "Browse Catalog",
             }))
           : [
