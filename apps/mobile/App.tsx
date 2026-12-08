@@ -1767,7 +1767,7 @@ export default function App() {
       )}
       {screen === "b2b_gst_invoices" && currentUser && (
         <B2BGSTInvoicesScreen
-          gstNumber={b2bSummary?.gstNumber || "GSTIN Pending"}
+          gstNumber={b2bSummary?.referenceCode ? `Ref: ${b2bSummary.referenceCode}` : "B2B GST Account"}
           businessName={b2bSummary?.businessName || currentUser.businessName || currentUser.fullName}
           invoices={orders
             .filter((o) => o.status !== "CANCELLED" && o.paymentStatus !== "CANCELLED")
