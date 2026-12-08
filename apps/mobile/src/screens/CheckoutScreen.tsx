@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import {
   ActivityIndicator,
   Pressable,
@@ -46,6 +46,13 @@ export function CheckoutScreen({
   onOrderPlaced,
 }: CheckoutScreenProps) {
   const insets = useSafeAreaInsets();
+  const phoneRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
+  const line1Ref = useRef<React.ComponentRef<typeof TextInput> | null>(null);
+  const cityRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
+  const stateRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
+  const pinRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
+  const couponRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
+
   const [recipientName, setRecipientName] = useState("");
   const [phone, setPhone] = useState("");
   const [line1, setLine1] = useState("");
@@ -155,6 +162,7 @@ export function CheckoutScreen({
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         showsVerticalScrollIndicator={false}
       >
         {errorMessage ? (
@@ -170,47 +178,68 @@ export function CheckoutScreen({
             onChangeText={setRecipientName}
             placeholder="Recipient / Shop Name"
             placeholderTextColor={COLORS.onSurfaceVariant}
+            autoCapitalize="words"
+            returnKeyType="next"
+            onSubmitEditing={() => phoneRef.current?.focus()}
             style={styles.input}
           />
           <TextInput
+            ref={phoneRef}
             value={phone}
             onChangeText={setPhone}
             placeholder="10-digit Mobile Number"
             placeholderTextColor={COLORS.onSurfaceVariant}
             keyboardType="phone-pad"
             maxLength={10}
+            returnKeyType="next"
+            onSubmitEditing={() => line1Ref.current?.focus()}
             style={styles.input}
           />
           <TextInput
+            ref={line1Ref}
             value={line1}
             onChangeText={setLine1}
             placeholder="Shop No, Building, Street"
             placeholderTextColor={COLORS.onSurfaceVariant}
+            autoCapitalize="words"
+            returnKeyType="next"
+            onSubmitEditing={() => cityRef.current?.focus()}
             style={styles.input}
           />
           <View style={styles.row2}>
             <TextInput
+              ref={cityRef}
               value={city}
               onChangeText={setCity}
               placeholder="City"
               placeholderTextColor={COLORS.onSurfaceVariant}
+              autoCapitalize="words"
+              returnKeyType="next"
+              onSubmitEditing={() => stateRef.current?.focus()}
               style={[styles.input, styles.half]}
             />
             <TextInput
+              ref={stateRef}
               value={stateName}
               onChangeText={setStateName}
               placeholder="State"
               placeholderTextColor={COLORS.onSurfaceVariant}
+              autoCapitalize="words"
+              returnKeyType="next"
+              onSubmitEditing={() => pinRef.current?.focus()}
               style={[styles.input, styles.half]}
             />
           </View>
           <TextInput
+            ref={pinRef}
             value={postalCode}
             onChangeText={setPostalCode}
             placeholder="6-digit PIN Code"
             placeholderTextColor={COLORS.onSurfaceVariant}
             keyboardType="number-pad"
             maxLength={6}
+            returnKeyType="next"
+            onSubmitEditing={() => couponRef.current?.focus()}
             style={styles.input}
           />
         </View>
@@ -218,11 +247,13 @@ export function CheckoutScreen({
         <View style={styles.card}>
           <Text style={styles.cardTitle}>Coupon Code (Optional)</Text>
           <TextInput
+            ref={couponRef}
             value={couponCode}
             onChangeText={(t) => setCouponCode(t.toUpperCase())}
             placeholder="Enter promo code"
             placeholderTextColor={COLORS.onSurfaceVariant}
             autoCapitalize="characters"
+            returnKeyType="done"
             style={styles.input}
           />
         </View>

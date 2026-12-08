@@ -82,6 +82,7 @@ export function SearchScreen({
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
       >
         {/* Quick Search Options */}
         <View style={styles.section}>

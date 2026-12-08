@@ -145,6 +145,7 @@ export function BusinessAddressScreen({
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
       >
         <View style={styles.infoCard}>
           <Text style={styles.infoIcon}>📍</Text>
@@ -251,6 +252,8 @@ export function BusinessAddressScreen({
             {showStatePicker && (
               <View style={styles.pickerDropdown}>
                 <ScrollView
+                  keyboardShouldPersistTaps="handled"
+                  keyboardDismissMode="on-drag"
                   style={styles.pickerScroll}
                   nestedScrollEnabled
                   showsVerticalScrollIndicator={false}

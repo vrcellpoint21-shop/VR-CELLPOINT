@@ -184,6 +184,7 @@ export function CompatibilityCheckScreen({
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
       >
         {/* Search card */}
         <View style={styles.searchCard}>

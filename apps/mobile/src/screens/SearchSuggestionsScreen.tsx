@@ -118,12 +118,13 @@ export function SearchSuggestionsScreen({
               </Text>
             </View>
             <FlatList
+              keyboardShouldPersistTaps="handled"
+              keyboardDismissMode="on-drag"
               data={suggestions}
               renderItem={renderSuggestion}
               keyExtractor={(item) => item.id}
               contentContainerStyle={styles.listContent}
               showsVerticalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
             />
           </>
         ) : query.length > 0 ? (

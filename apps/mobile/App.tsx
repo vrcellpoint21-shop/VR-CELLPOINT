@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { StatusBar } from "expo-status-bar";
-import { Alert, BackHandler } from "react-native";
-import { SafeAreaProvider } from "react-native-safe-area-context";
+import { Alert, BackHandler, Pressable, Text, View } from "react-native";
+import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { MobileUser } from "./src/lib/auth";
 import { getApiBaseUrl } from "./src/lib/api";
 import { B2BApplicationSummary } from "./src/lib/b2b";
@@ -152,42 +152,76 @@ type ScreenState =
   | "empty_states"
   | "offline_maintenance";
 
+const ROOT_EXIT_SCREENS = new Set<ScreenState>([
+  "home",
+  "login",
+  "onboarding",
+  "splash",
+  "app_init",
+  "app_permissions",
+]);
+
+const SKIP_HISTORY_FROM = new Set<ScreenState>([
+  "splash",
+  "onboarding",
+  "app_init",
+]);
+
 export default function App() {
-  const [screen, setScreenState] = useState<ScreenState>("splash");
-  const [screenHistory, setScreenHistory] = useState<ScreenState[]>([]);
+  const [nav, setNav] = useState<{
+    current: ScreenState;
+    history: ScreenState[];
+  }>({ current: "splash", history: [] });
+
+  const screen = nav.current;
+
   const setScreen = (next: ScreenState) => {
-    setScreenHistory((prev) =>
-      screen !== "splash" && screen !== next ? [...prev.slice(-15), screen] : prev
-    );
-    setScreenState(next);
+    setNav((prev) => {
+      if (prev.current === next) return prev;
+      const shouldPush =
+        !SKIP_HISTORY_FROM.has(prev.current) &&
+        prev.history[prev.history.length - 1] !== prev.current;
+      return {
+        current: next,
+        history: shouldPush
+          ? [...prev.history.slice(-19), prev.current]
+          : prev.history,
+      };
+    });
+  };
+
+  const resetScreen = (next: ScreenState) => {
+    setNav({ current: next, history: [] });
   };
 
   const [currentUser, setCurrentUser] = useState<MobileUser | null>(null);
+  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
+
+  const goBack = () => {
+    setNav((prev) => {
+      if (prev.history.length > 0) {
+        const nextHistory = prev.history.slice(0, -1);
+        const target = prev.history[prev.history.length - 1];
+        return { current: target, history: nextHistory };
+      }
+      return { current: currentUser ? "home" : "login", history: [] };
+    });
+  };
 
   useEffect(() => {
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-      if (
-        screen === "home" ||
-        screen === "login" ||
-        screen === "onboarding" ||
-        screen === "splash"
-      ) {
+      if (showLogoutConfirm) {
+        setShowLogoutConfirm(false);
+        return true;
+      }
+      if (ROOT_EXIT_SCREENS.has(screen)) {
         return false;
       }
-      setScreenHistory((prev) => {
-        if (prev.length === 0) {
-          setScreenState(currentUser ? "home" : "login");
-          return prev;
-        }
-        const copy = [...prev];
-        const last = copy.pop()!;
-        setScreenState(last);
-        return copy;
-      });
+      goBack();
       return true;
     });
     return () => sub.remove();
-  }, [screen, currentUser]);
+  }, [screen, currentUser, showLogoutConfirm]);
   const [accessToken, setAccessToken] = useState<string>("");
   const [b2bSummary, setB2bSummary] = useState<B2BApplicationSummary | null>(null);
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
@@ -207,7 +241,6 @@ export default function App() {
   ]);
   const [appliedCoupon, setAppliedCoupon] = useState<string | undefined>(undefined);
   const [walletBalance, setWalletBalance] = useState<number>(2500);
-  const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
   const apiBase = getApiBaseUrl();
 
@@ -326,9 +359,9 @@ export default function App() {
         const token = saved.accessToken ?? "";
         setAccessToken(token);
         void hydrateAuthenticatedState(token);
-        setScreen("home");
+        resetScreen("home");
       } else {
-        setScreen("onboarding");
+        resetScreen("onboarding");
       }
     }, 1500);
     return () => {
@@ -351,7 +384,7 @@ export default function App() {
       user,
     });
     void hydrateAuthenticatedState(nextAccess);
-    setScreen("home");
+    resetScreen("home");
   };
 
   const handleLogout = () => {
@@ -360,7 +393,7 @@ export default function App() {
     setCartItems([]);
     setWishlistItems([]);
     void clearMobileSession();
-    setScreen("login");
+    resetScreen("login");
   };
 
   const handleAddToCart = (product: HomeProductCard, quantity = 1) => {
@@ -456,7 +489,7 @@ export default function App() {
       <StatusBar style="dark" />
       {screen === "splash" && <SplashScreen />}
       {screen === "onboarding" && (
-        <OnboardingScreen onFinish={() => setScreen("login")} />
+        <OnboardingScreen onFinish={() => resetScreen("login")} />
       )}
       {screen === "login" && (
         <LoginScreen
@@ -472,11 +505,11 @@ export default function App() {
         />
       )}
       {screen === "forgot_password" && (
-        <ForgotPasswordScreen onBack={() => setScreen("login")} />
+        <ForgotPasswordScreen onBack={goBack} />
       )}
       {screen === "register" && (
         <RegisterScreen
-          onBack={() => setScreen("login")}
+          onBack={goBack}
           onRegistered={handleLoginSuccess}
           onSwitchToB2B={() => setScreen("b2b_register")}
         />
@@ -484,7 +517,7 @@ export default function App() {
       {screen === "b2b_register" && (
         <B2BRegistrationScreen
           accessToken={accessToken}
-          onBack={() => setScreen("login")}
+          onBack={goBack}
           onSubmitted={(summary) => {
             setB2bSummary(summary);
             setCurrentUser({
@@ -495,14 +528,14 @@ export default function App() {
               customerType: "B2B_APPLICANT",
               businessName: summary.businessName,
             });
-            setScreen("b2b_status");
+            resetScreen("b2b_status");
           }}
         />
       )}
       {screen === "b2b_status" && b2bSummary && (
         <B2BApplicationStatusScreen
           application={b2bSummary}
-          onBrowseRetail={() => setScreen("home")}
+          onBrowseRetail={() => resetScreen("home")}
           onUpdateDocuments={() => setScreen("b2b_register")}
         />
       )}
@@ -528,7 +561,7 @@ export default function App() {
         <CatalogScreen
           customerType={currentUser.customerType}
           accessToken={accessToken}
-          onBack={() => setScreen("home")}
+          onBack={goBack}
           onSelectProduct={(p) => {
             setSelectedProduct(p);
             setScreen("product_details");
@@ -541,15 +574,7 @@ export default function App() {
           product={selectedProduct}
           customerType={currentUser.customerType}
           isWishlisted={wishlistItems.some((i) => i.id === selectedProduct.id)}
-          onBack={() => {
-            const prev = screenHistory[screenHistory.length - 1];
-            if (prev) {
-              setScreenHistory((h) => h.slice(0, -1));
-              setScreenState(prev);
-            } else {
-              setScreenState("catalog");
-            }
-          }}
+          onBack={goBack}
           onToggleWishlist={handleToggleWishlist}
           onAddToCart={(p, qty) => {
             handleAddToCart(p, qty);
@@ -561,7 +586,7 @@ export default function App() {
         <WishlistScreen
           items={wishlistItems}
           customerType={currentUser.customerType}
-          onBack={() => setScreen("home")}
+          onBack={goBack}
           onRemove={(id) => {
             setWishlistItems((prev) => prev.filter((i) => i.id !== id));
             if (apiBase && accessToken) {
@@ -588,7 +613,7 @@ export default function App() {
         <ProfileScreen
           user={currentUser}
           addresses={addresses}
-          onBack={() => setScreen("home")}
+          onBack={goBack}
           onAddAddress={(addr) => setAddresses((prev) => [...prev, addr])}
           onOpenB2BStatus={() => {
             if (b2bSummary) {
@@ -621,7 +646,7 @@ export default function App() {
         <EditProfileScreen
           user={currentUser}
           accessToken={accessToken}
-          onBack={() => setScreen("profile")}
+          onBack={goBack}
           onSaved={(updated) => {
             setCurrentUser((prev) => (prev ? { ...prev, ...updated } : prev));
             setScreen("profile");
@@ -631,20 +656,20 @@ export default function App() {
       {screen === "help_support" && (
         <HelpSupportScreen
           accessToken={accessToken}
-          onBack={() => setScreen("profile")}
+          onBack={goBack}
           onOpenReturnRequest={() => setScreen("return_request")}
         />
       )}
       {screen === "preferences" && (
         <PreferencesScreen
-          onBack={() => setScreen("profile")}
+          onBack={goBack}
           onLogout={handleLogout}
         />
       )}
       {screen === "saved_addresses" && currentUser && (
         <SavedAddressesScreen
           addresses={addresses}
-          onBack={() => setScreen("profile")}
+          onBack={goBack}
           onAddAddress={(addr) => {
             setAddresses((prev) => [...prev, addr]);
             if (apiBase && accessToken) {
@@ -663,7 +688,7 @@ export default function App() {
       {screen === "notifications" && (
         <NotificationsScreen
           notifications={notifications}
-          onBack={() => setScreen("profile")}
+          onBack={goBack}
           onMarkAllRead={() => {
             setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })));
             if (apiBase && accessToken) {
@@ -678,7 +703,7 @@ export default function App() {
       {screen === "b2b_quick_order" && currentUser && (
         <B2BQuickOrderScreen
           customerType={currentUser.customerType}
-          onBack={() => setScreen("profile")}
+          onBack={goBack}
           onSubmitLines={() => setScreen("cart")}
         />
       )}
@@ -686,13 +711,13 @@ export default function App() {
         <B2BCreditLedgerScreen
           businessName={currentUser.fullName}
           b2bSummary={b2bSummary}
-          onBack={() => setScreen("profile")}
+          onBack={goBack}
         />
       )}
       {screen === "return_request" && (selectedOrder || lastOrder) && (
         <ReturnRequestScreen
           orderNumber={(selectedOrder ?? lastOrder)!.orderNumber}
-          onBack={() => setScreen("orders")}
+          onBack={goBack}
           onSubmitReturn={async (reason, notes) => {
             const targetOrder = (selectedOrder ?? lastOrder)!;
             if (apiBase && accessToken) {
@@ -726,7 +751,7 @@ export default function App() {
         <CartScreen
           items={cartItems}
           customerType={currentUser.customerType}
-          onBack={() => setScreen("home")}
+          onBack={goBack}
           onUpdateQuantity={handleUpdateCartQty}
           onRemoveItem={handleRemoveCartItem}
           onProceedToCheckout={() => setScreen("checkout")}
@@ -738,26 +763,26 @@ export default function App() {
           customerType={currentUser.customerType}
           accessToken={accessToken}
           initialCouponCode={appliedCoupon}
-          onBack={() => setScreen("cart")}
+          onBack={goBack}
           onOrderPlaced={(summary) => {
             setLastOrder(summary);
             setOrders((prev) => [summary, ...prev]);
             setCartItems([]);
             setAppliedCoupon(undefined);
-            setScreen("order_confirmation");
+            resetScreen("order_confirmation");
           }}
         />
       )}
       {screen === "order_confirmation" && lastOrder && (
         <OrderConfirmationScreen
           order={lastOrder}
-          onContinueShopping={() => setScreen("home")}
+          onContinueShopping={() => resetScreen("home")}
         />
       )}
       {screen === "orders" && (
         <OrdersScreen
           orders={orders}
-          onBack={() => setScreen("home")}
+          onBack={goBack}
           onRefresh={() => hydrateAuthenticatedState(accessToken)}
           onTrackOrder={(order) => {
             setSelectedOrder(order);
@@ -778,7 +803,7 @@ export default function App() {
           orderNumber={(selectedOrder ?? lastOrder)!.orderNumber}
           itemCount={(selectedOrder ?? lastOrder)!.itemCount}
           totalAmount={(selectedOrder ?? lastOrder)!.totals.totalAmount}
-          onBack={() => setScreen("orders")}
+          onBack={goBack}
           onConfirmCancel={() => {
             const targetNum = (selectedOrder ?? lastOrder)!.orderNumber;
             setOrders((prev) =>
@@ -795,7 +820,7 @@ export default function App() {
           orderNumber={lastOrder.orderNumber}
           amount={lastOrder.totals.totalAmount}
           status={lastOrder.paymentStatus === "FAILED" ? "FAILED" : "PENDING"}
-          onBack={() => setScreen("orders")}
+          onBack={goBack}
           onRetryPayment={() => setScreen("checkout")}
           onCheckOrders={() => setScreen("orders")}
         />
@@ -814,13 +839,13 @@ export default function App() {
           onSelect={(type) =>
             setScreen(type === "business" ? "b2b_register" : "register")
           }
-          onBack={() => setScreen("login")}
+          onBack={goBack}
         />
       )}
       {screen === "search" && (
         <SearchScreen
           recentSearches={recentSearches}
-          onBack={() => setScreen("home")}
+          onBack={goBack}
           onSearch={(q) => {
             void runProductSearch(q);
             setRecentSearches((prev) => [q, ...prev.filter((x) => x !== q)].slice(0, 8));
@@ -841,7 +866,7 @@ export default function App() {
           }))}
           loading={searchLoading}
           customerType={currentUser.customerType}
-          onBack={() => setScreen("search")}
+          onBack={goBack}
           onProductPress={(p) => {
             setSelectedProduct({
               id: p.id,
@@ -869,20 +894,20 @@ export default function App() {
             void runProductSearch(s.text);
             setScreen("search_results");
           }}
-          onBack={() => setScreen("search")}
+          onBack={goBack}
           onClear={() => setSearchQuery("")}
         />
       )}
       {screen === "search_filters" && (
         <SearchFiltersScreen
-          onBack={() => setScreen("search_results")}
+          onBack={goBack}
           onApplyFilters={() => setScreen("search_results")}
           onResetFilters={() => setSearchQuery("")}
         />
       )}
       {screen === "search_by_brand" && (
         <SearchByBrandScreen
-          onBack={() => setScreen("search")}
+          onBack={goBack}
           onSelectBrand={(brand) => {
             void runProductSearch(brand);
             setScreen("search_results");
@@ -891,7 +916,7 @@ export default function App() {
       )}
       {screen === "search_by_model" && (
         <SearchByModelScreen
-          onBack={() => setScreen("search")}
+          onBack={goBack}
           onSelectModel={(brand, model) => {
             void runProductSearch(`${brand} ${model}`);
             setScreen("search_results");
@@ -900,7 +925,7 @@ export default function App() {
       )}
       {screen === "search_by_sku" && (
         <SearchBySKUScreen
-          onBack={() => setScreen("search")}
+          onBack={goBack}
           onSearch={(sku) => {
             void runProductSearch(sku);
             setScreen("search_results");
@@ -922,15 +947,20 @@ export default function App() {
             setRecentSearches((prev) => prev.filter((_, idx) => String(idx) !== id))
           }
           onClearAll={() => setRecentSearches([])}
-          onBack={() => setScreen("search")}
+          onBack={goBack}
         />
       )}
       {screen === "product_listing" && currentUser && (
         <ProductListingScreen
           products={[]}
           customerType={currentUser.customerType}
-          onBack={() => setScreen("catalog")}
-          onProductPress={() => setScreen("product_details")}
+          onBack={goBack}
+          onProductPress={(p) => {
+            if (p) {
+              setSelectedProduct(p);
+              setScreen("product_details");
+            }
+          }}
           onOpenFilters={() => setScreen("search_filters")}
         />
       )}
@@ -938,7 +968,7 @@ export default function App() {
         <CompatibilityCheckScreen
           customerType={currentUser.customerType}
           accessToken={accessToken}
-          onBack={() => setScreen("profile")}
+          onBack={goBack}
           onViewProduct={(id, sku, name) => {
             setSelectedProduct({
               id,
@@ -959,7 +989,7 @@ export default function App() {
         <ProductImageGalleryScreen
           images={[]}
           productName={selectedProduct?.name ?? "Product"}
-          onBack={() => setScreen("product_details")}
+          onBack={goBack}
         />
       )}
       {screen === "product_reviews" && (
@@ -968,12 +998,12 @@ export default function App() {
           averageRating={4.5}
           totalReviews={24}
           reviews={[]}
-          onBack={() => setScreen("product_details")}
+          onBack={goBack}
         />
       )}
       {screen === "account_settings" && (
         <AccountSettingsScreen
-          onBack={() => setScreen("profile")}
+          onBack={goBack}
           onSave={() => {
             Alert.alert("Saved", "Account settings updated.");
             setScreen("profile");
@@ -983,7 +1013,7 @@ export default function App() {
       {screen === "add_edit_address" && (
         <AddEditAddressScreen
           mode="add"
-          onBack={() => setScreen("saved_addresses")}
+          onBack={goBack}
           onSave={(addr) => {
             const nextAddr = {
               id: `addr-${Date.now()}`,
@@ -1018,14 +1048,14 @@ export default function App() {
           onLocationSelect={() => setScreen("home")}
           onSearchLocations={async () => []}
           onUseCurrentLocation={() => setScreen("home")}
-          onBack={() => setScreen("home")}
+          onBack={goBack}
         />
       )}
       {screen === "wallet_credits" && currentUser && (
         <WalletStoreCreditsScreen
           balance={walletBalance}
           userName={currentUser.fullName}
-          onBack={() => setScreen("profile")}
+          onBack={goBack}
           onAddMoney={(amt) => setWalletBalance((b) => b + amt)}
         />
       )}
@@ -1036,7 +1066,7 @@ export default function App() {
             0
           )}
           appliedCouponCode={appliedCoupon}
-          onBack={() => setScreen("profile")}
+          onBack={goBack}
           onApplyCoupon={(code) => {
             setAppliedCoupon(code);
             Alert.alert("Coupon Applied", `${code} applied to cart.`);
@@ -1047,12 +1077,12 @@ export default function App() {
       )}
       {screen === "faq" && (
         <FAQScreen
-          onBack={() => setScreen("profile")}
+          onBack={goBack}
           onContactSupport={() => setScreen("help_support")}
         />
       )}
       {screen === "terms_warranty" && (
-        <TermsPrivacyWarrantyScreen onBack={() => setScreen("profile")} />
+        <TermsPrivacyWarrantyScreen onBack={goBack} />
       )}
       {screen === "order_tracking" && (selectedOrder || lastOrder) && (() => {
         const ord = (selectedOrder ?? lastOrder)!;
@@ -1080,7 +1110,7 @@ export default function App() {
                   ]
                 : []),
             ]}
-            onBack={() => setScreen("orders")}
+            onBack={goBack}
             onContactSupport={() => setScreen("help_support")}
           />
         );
@@ -1108,7 +1138,7 @@ export default function App() {
             refundAmount: (selectedOrder ?? lastOrder)!.totals.totalAmount,
             timeline: [],
           }}
-          onBack={() => setScreen("orders")}
+          onBack={goBack}
           onContactSupport={() => setScreen("help_support")}
           onViewOrder={() => setScreen("orders")}
         />
@@ -1126,7 +1156,7 @@ export default function App() {
             reason: "Order cancellation / return",
             timeline: [],
           }}
-          onBack={() => setScreen("orders")}
+          onBack={goBack}
           onViewOrder={() => setScreen("orders")}
           onContactSupport={() => setScreen("help_support")}
         />
@@ -1135,7 +1165,7 @@ export default function App() {
         <B2BGSTInvoicesScreen
           gstNumber="27AABCU9603R1ZM"
           businessName={b2bSummary?.businessName || currentUser.fullName}
-          onBack={() => setScreen("profile")}
+          onBack={goBack}
           onDownloadInvoice={(id) =>
             Alert.alert("Invoice", `Downloading GST invoice ${id}.`)
           }
@@ -1147,7 +1177,7 @@ export default function App() {
       {screen === "b2b_bulk_quote" && currentUser && (
         <B2BBulkQuoteRequestScreen
           businessName={b2bSummary?.businessName || currentUser.fullName}
-          onBack={() => setScreen("profile")}
+          onBack={goBack}
           onSubmitQuote={(items) => {
             Alert.alert("Quote Requested", `Submitted ${items.length} SKU lines.`);
             setScreen("profile");
@@ -1159,7 +1189,7 @@ export default function App() {
           currentLimit={500000}
           utilizedAmount={181130}
           businessName={b2bSummary?.businessName || currentUser.fullName}
-          onBack={() => setScreen("profile")}
+          onBack={goBack}
           onSubmitRequest={(limit) => {
             Alert.alert(
               "Request Submitted",
@@ -1173,7 +1203,7 @@ export default function App() {
         <B2BApprovedRejectedScreen
           status={b2bSummary?.status === "REJECTED" ? "rejected" : "approved"}
           businessName={b2bSummary?.businessName}
-          onBack={() => setScreen("profile")}
+          onBack={goBack}
           onReapply={() => setScreen("b2b_register")}
           onViewDashboard={() => setScreen("b2b_quick_order")}
         />
@@ -1182,7 +1212,7 @@ export default function App() {
         <AdditionalInformationRequestScreen
           applicationId={b2bSummary?.referenceCode ?? "B2B-APP"}
           requests={[]}
-          onBack={() => setScreen("b2b_status")}
+          onBack={goBack}
           onSubmit={() => setScreen("b2b_status")}
           onUploadDocument={async () => {}}
         />
@@ -1209,7 +1239,7 @@ export default function App() {
             accountStatus: "active",
             verificationStatus: "verified",
           }}
-          onBack={() => setScreen("profile")}
+          onBack={goBack}
           onEdit={() => setScreen("b2b_register")}
           onViewDocuments={() => setScreen("b2b_upload_docs")}
           onViewCreditDetails={() => setScreen("b2b_credit_ledger")}
@@ -1217,26 +1247,26 @@ export default function App() {
       )}
       {screen === "b2b_business_address" && (
         <BusinessAddressScreen
-          onBack={() => setScreen("b2b_register")}
+          onBack={goBack}
           onContinue={() => setScreen("b2b_gstin_details")}
         />
       )}
       {screen === "b2b_gstin_details" && (
         <GSTINDetailsScreen
-          onBack={() => setScreen("b2b_business_address")}
+          onBack={goBack}
           onContinue={() => setScreen("b2b_pan_details")}
         />
       )}
       {screen === "b2b_pan_details" && (
         <PANDetailsScreen
-          onBack={() => setScreen("b2b_gstin_details")}
+          onBack={goBack}
           onContinue={() => setScreen("b2b_upload_docs")}
         />
       )}
       {screen === "b2b_upload_docs" && (
         <UploadBusinessDocumentsScreen
           documents={[]}
-          onBack={() => setScreen("b2b_pan_details")}
+          onBack={goBack}
           onUploadDocument={async () => {}}
           onRemoveDocument={() => {}}
           onContinue={() => setScreen("b2b_preview")}
@@ -1261,7 +1291,7 @@ export default function App() {
             },
             documents: [],
           }}
-          onBack={() => setScreen("b2b_upload_docs")}
+          onBack={goBack}
           onEdit={() => setScreen("b2b_register")}
           onSubmit={() => setScreen("b2b_submit_success")}
         />
@@ -1277,7 +1307,7 @@ export default function App() {
         />
       )}
       {screen === "empty_states" && (
-        <EmptyStatesScreen onBack={() => setScreen("home")} />
+        <EmptyStatesScreen onBack={goBack} />
       )}
       {screen === "offline_maintenance" && (
         <OfflineMaintenanceScreen
@@ -1294,6 +1324,32 @@ export default function App() {
           handleLogout();
         }}
       />
+      {(
+        (["home", "catalog", "wishlist", "profile", "edit_profile", "saved_addresses", "b2b_quick_order", "b2b_credit_ledger", "cart", "checkout", "search_results", "product_listing", "compatibility_check", "wallet_credits", "b2b_gst_invoices", "b2b_bulk_quote", "b2b_credit_limit", "b2b_business_profile"].includes(screen) && !currentUser) ||
+        (screen === "product_details" && (!currentUser || !selectedProduct)) ||
+        (screen === "b2b_status" && !b2bSummary) ||
+        (["order_confirmation", "payment_status", "payment_processing"].includes(screen) && !lastOrder) ||
+        (["return_request", "cancel_order", "order_tracking", "return_status", "refund_status"].includes(screen) && !(selectedOrder || lastOrder))
+      ) && (
+        <SafeAreaView style={{ flex: 1, backgroundColor: "#F2F6FE", justifyContent: "center", alignItems: "center", padding: 24 }}>
+          <View style={{ backgroundColor: "#FFFFFF", borderRadius: 20, padding: 22, alignItems: "center", gap: 12, width: "100%", maxWidth: 340 }}>
+            <Text style={{ fontSize: 17, fontWeight: "700", color: "#0F172A", textAlign: "center" }}>
+              Unable to open this screen
+            </Text>
+            <Text style={{ fontSize: 13, color: "#64748B", textAlign: "center" }}>
+              Required session or item data is not available.
+            </Text>
+            <Pressable
+              onPress={() => (nav.history.length > 0 ? goBack() : resetScreen(currentUser ? "home" : "login"))}
+              style={{ backgroundColor: "#0B4EDB", paddingHorizontal: 20, paddingVertical: 12, borderRadius: 12 }}
+            >
+              <Text style={{ color: "#FFFFFF", fontWeight: "700", fontSize: 14 }}>
+                {nav.history.length > 0 ? "Go Back" : currentUser ? "Go to Home" : "Go to Sign In"}
+              </Text>
+            </Pressable>
+          </View>
+        </SafeAreaView>
+      )}
     </SafeAreaProvider>
   );
 }

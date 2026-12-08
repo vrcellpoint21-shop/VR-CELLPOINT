@@ -94,6 +94,8 @@ export function RecentSearchesScreen({
       <View style={styles.container}>
         {recentSearches.length > 0 ? (
           <FlatList
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
             data={recentSearches}
             renderItem={renderSearch}
             keyExtractor={(item) => item.id}

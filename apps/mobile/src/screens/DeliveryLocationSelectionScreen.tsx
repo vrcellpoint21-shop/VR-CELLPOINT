@@ -145,6 +145,8 @@ export function DeliveryLocationSelectionScreen({
                 </Text>
               </View>
               <FlatList
+                keyboardShouldPersistTaps="handled"
+                keyboardDismissMode="on-drag"
                 data={displayResults}
                 renderItem={renderLocation}
                 keyExtractor={(item) => item.id}
@@ -164,6 +166,8 @@ export function DeliveryLocationSelectionScreen({
         </View>
       ) : (
         <ScrollView
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           style={styles.scroll}
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}

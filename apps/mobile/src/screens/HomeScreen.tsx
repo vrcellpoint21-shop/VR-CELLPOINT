@@ -14,6 +14,7 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { getBottomBarPadding } from "../lib/safe-area";
 import { getApiBaseUrl } from "../lib/api";
 import { MobileUser, getTierLabel } from "../lib/auth";
+import { useKeyboardVisible } from "../lib/useKeyboardVisible";
 import {
   HomePayload,
   HomeProductCard,
@@ -62,6 +63,7 @@ export function HomeScreen({
   wishlistCountOverride,
 }: HomeScreenProps) {
   const insets = useSafeAreaInsets();
+  const keyboardVisible = useKeyboardVisible();
   const [payload, setPayload] = useState<HomePayload>(createEmptyHomePayload);
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -292,6 +294,8 @@ export function HomeScreen({
             onChangeText={setSearchQuery}
             placeholder="Search display, battery, SKU or phone model..."
             placeholderTextColor={COLORS.onSurfaceVariant}
+            returnKeyType="search"
+            autoCapitalize="none"
             style={styles.searchInput}
             accessibilityLabel="Search mobile spare parts"
           />
@@ -313,9 +317,10 @@ export function HomeScreen({
       {/* Main Scrollable Content */}
       <ScrollView
         style={styles.scroll}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl
             refreshing={refreshing}
@@ -488,58 +493,60 @@ export function HomeScreen({
         )}
       </ScrollView>
 
-      {/* Fixed 5-Tab Bottom Navigation */}
-      <View
-        style={[
-          styles.bottomNav,
-          { paddingBottom: getBottomBarPadding(insets.bottom, 8) },
-        ]}
-      >
-        {BOTTOM_TABS.map((tab) => {
-          const isActive = activeTab === tab.key;
-          return (
-            <Pressable
-              key={tab.key}
-              onPress={() => {
-                setActiveTab(tab.key);
-                if (tab.key === "categories" && onOpenCatalog) {
-                  onOpenCatalog();
-                } else if (tab.key === "wishlist" && onOpenWishlist) {
-                  onOpenWishlist();
-                } else if (tab.key === "orders" && onOpenOrders) {
-                  onOpenOrders();
-                } else if (tab.key === "profile") {
-                  if (onOpenProfile) {
-                    onOpenProfile();
-                  } else {
-                    onLogout();
+      {/* Fixed 5-Tab Bottom Navigation (hidden while keyboard is open) */}
+      {!keyboardVisible ? (
+        <View
+          style={[
+            styles.bottomNav,
+            { paddingBottom: getBottomBarPadding(insets.bottom, 8) },
+          ]}
+        >
+          {BOTTOM_TABS.map((tab) => {
+            const isActive = activeTab === tab.key;
+            return (
+              <Pressable
+                key={tab.key}
+                onPress={() => {
+                  setActiveTab(tab.key);
+                  if (tab.key === "categories" && onOpenCatalog) {
+                    onOpenCatalog();
+                  } else if (tab.key === "wishlist" && onOpenWishlist) {
+                    onOpenWishlist();
+                  } else if (tab.key === "orders" && onOpenOrders) {
+                    onOpenOrders();
+                  } else if (tab.key === "profile") {
+                    if (onOpenProfile) {
+                      onOpenProfile();
+                    } else {
+                      onLogout();
+                    }
                   }
-                }
-              }}
-              style={styles.bottomTab}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: isActive }}
-            >
-              <Text
-                style={[
-                  styles.bottomTabGlyph,
-                  isActive && styles.bottomTabGlyphActive,
-                ]}
+                }}
+                style={styles.bottomTab}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: isActive }}
               >
-                {tab.glyph}
-              </Text>
-              <Text
-                style={[
-                  styles.bottomTabLabel,
-                  isActive && styles.bottomTabLabelActive,
-                ]}
-              >
-                {tab.label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </View>
+                <Text
+                  style={[
+                    styles.bottomTabGlyph,
+                    isActive && styles.bottomTabGlyphActive,
+                  ]}
+                >
+                  {tab.glyph}
+                </Text>
+                <Text
+                  style={[
+                    styles.bottomTabLabel,
+                    isActive && styles.bottomTabLabelActive,
+                  ]}
+                >
+                  {tab.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
     </SafeAreaView>
   );
 }

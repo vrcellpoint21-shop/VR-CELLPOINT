@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -136,93 +138,106 @@ function NewTicketSheet({
   };
 
   return (
-    <View style={sheetStyles.overlay}>
+    <KeyboardAvoidingView
+      style={sheetStyles.overlay}
+      behavior={Platform.OS === "ios" ? "padding" : "height"}
+    >
       <View style={sheetStyles.sheet}>
-        <View style={sheetStyles.sheetHeader}>
-          <Text style={sheetStyles.sheetTitle}>New Support Request</Text>
-          <Pressable onPress={onClose} style={sheetStyles.closeBtn} accessibilityLabel="Close">
-            <Text style={sheetStyles.closeGlyph}>✕</Text>
-          </Pressable>
-        </View>
-
-        {error ? (
-          <View style={sheetStyles.errorBanner}>
-            <Text style={sheetStyles.errorText}>{error}</Text>
-          </View>
-        ) : null}
-
-        <Text style={sheetStyles.label}>Category</Text>
-        <View style={sheetStyles.catRow}>
-          {(["RMA Claim", "GST Invoice", "General"] as const).map((c) => (
-            <Pressable
-              key={c}
-              onPress={() => setCategory(c)}
-              style={[sheetStyles.catChip, category === c && sheetStyles.catChipActive]}
-            >
-              <Text
-                style={[sheetStyles.catChipText, category === c && sheetStyles.catChipTextActive]}
-              >
-                {c}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-
-        <Text style={sheetStyles.label}>Title</Text>
-        <TextInput
-          value={title}
-          onChangeText={setTitle}
-          placeholder="e.g. DOA display – S23 Ultra order"
-          style={sheetStyles.input}
-        />
-
-        <View style={sheetStyles.row2}>
-          <View style={sheetStyles.flex1}>
-            <Text style={sheetStyles.label}>Order No.</Text>
-            <TextInput
-              value={orderNumber}
-              onChangeText={setOrderNumber}
-              placeholder="#VP-XXXXX"
-              style={sheetStyles.input}
-            />
-          </View>
-          <View style={sheetStyles.flex1}>
-            <Text style={sheetStyles.label}>SKU</Text>
-            <TextInput
-              value={sku}
-              onChangeText={setSku}
-              placeholder="VP-S23U-DSP"
-              autoCapitalize="characters"
-              style={sheetStyles.input}
-            />
-          </View>
-        </View>
-
-        <Text style={sheetStyles.label}>Describe the issue</Text>
-        <TextInput
-          value={message}
-          onChangeText={setMessage}
-          placeholder="Include photos/videos description, defect details, and when the issue was noticed."
-          style={[sheetStyles.input, sheetStyles.textArea]}
-          multiline
-          numberOfLines={4}
-          textAlignVertical="top"
-        />
-
-        <Pressable
-          onPress={handleSubmit}
-          disabled={submitting}
-          style={sheetStyles.submitBtn}
-          accessibilityRole="button"
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          showsVerticalScrollIndicator={false}
         >
-          {submitting ? (
-            <ActivityIndicator color={COLORS.onPrimary} />
-          ) : (
-            <Text style={sheetStyles.submitBtnText}>Submit Request</Text>
-          )}
-        </Pressable>
+          <View style={sheetStyles.sheetHeader}>
+            <Text style={sheetStyles.sheetTitle}>New Support Request</Text>
+            <Pressable onPress={onClose} style={sheetStyles.closeBtn} accessibilityLabel="Close">
+              <Text style={sheetStyles.closeGlyph}>✕</Text>
+            </Pressable>
+          </View>
+
+          {error ? (
+            <View style={sheetStyles.errorBanner}>
+              <Text style={sheetStyles.errorText}>{error}</Text>
+            </View>
+          ) : null}
+
+          <Text style={sheetStyles.label}>Category</Text>
+          <View style={sheetStyles.catRow}>
+            {(["RMA Claim", "GST Invoice", "General"] as const).map((c) => (
+              <Pressable
+                key={c}
+                onPress={() => setCategory(c)}
+                style={[sheetStyles.catChip, category === c && sheetStyles.catChipActive]}
+              >
+                <Text
+                  style={[sheetStyles.catChipText, category === c && sheetStyles.catChipTextActive]}
+                >
+                  {c}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+
+          <Text style={sheetStyles.label}>Title</Text>
+          <TextInput
+            value={title}
+            onChangeText={setTitle}
+            placeholder="e.g. DOA display – S23 Ultra order"
+            returnKeyType="next"
+            style={sheetStyles.input}
+          />
+
+          <View style={sheetStyles.row2}>
+            <View style={sheetStyles.flex1}>
+              <Text style={sheetStyles.label}>Order No.</Text>
+              <TextInput
+                value={orderNumber}
+                onChangeText={setOrderNumber}
+                placeholder="#VP-XXXXX"
+                autoCapitalize="characters"
+                returnKeyType="next"
+                style={sheetStyles.input}
+              />
+            </View>
+            <View style={sheetStyles.flex1}>
+              <Text style={sheetStyles.label}>SKU</Text>
+              <TextInput
+                value={sku}
+                onChangeText={setSku}
+                placeholder="VP-S23U-DSP"
+                autoCapitalize="characters"
+                returnKeyType="next"
+                style={sheetStyles.input}
+              />
+            </View>
+          </View>
+
+          <Text style={sheetStyles.label}>Describe the issue</Text>
+          <TextInput
+            value={message}
+            onChangeText={setMessage}
+            placeholder="Include photos/videos description, defect details, and when the issue was noticed."
+            style={[sheetStyles.input, sheetStyles.textArea]}
+            multiline
+            numberOfLines={4}
+            textAlignVertical="top"
+          />
+
+          <Pressable
+            onPress={handleSubmit}
+            disabled={submitting}
+            style={sheetStyles.submitBtn}
+            accessibilityRole="button"
+          >
+            {submitting ? (
+              <ActivityIndicator color={COLORS.onPrimary} />
+            ) : (
+              <Text style={sheetStyles.submitBtnText}>Submit Request</Text>
+            )}
+          </Pressable>
+        </ScrollView>
       </View>
-    </View>
+    </KeyboardAvoidingView>
   );
 }
 

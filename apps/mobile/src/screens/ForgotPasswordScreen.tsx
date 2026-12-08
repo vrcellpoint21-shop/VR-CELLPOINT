@@ -302,6 +302,7 @@ export function ForgotPasswordScreen({ onBack, onDone }: ForgotPasswordScreenPro
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
       >
         {/* Progress steps */}
         {step !== "done" ? (

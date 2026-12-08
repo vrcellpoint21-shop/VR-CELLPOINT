@@ -100,6 +100,8 @@ export function CatalogScreen({
           onChangeText={setQuery}
           placeholder="Search SKU, model, display, battery..."
           placeholderTextColor={COLORS.onSurfaceVariant}
+          returnKeyType="search"
+          autoCapitalize="none"
           style={styles.searchInput}
         />
       </View>
@@ -162,6 +164,7 @@ export function CatalogScreen({
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         refreshControl={
           <RefreshControl
             refreshing={refreshing}

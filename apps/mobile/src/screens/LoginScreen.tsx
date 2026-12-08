@@ -206,6 +206,7 @@ export function LoginScreen({
               isCompact && styles.scrollContentCompact,
             ]}
             keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
             showsVerticalScrollIndicator={false}
           >
             {/* Branding Section */}
@@ -319,6 +320,8 @@ export function LoginScreen({
                     keyboardType="phone-pad"
                     maxLength={10}
                     editable={!otpSent}
+                    returnKeyType="done"
+                    onSubmitEditing={handleSendOtp}
                     style={styles.phoneTextInput}
                     accessibilityLabel="Mobile Number"
                   />
@@ -351,6 +354,8 @@ export function LoginScreen({
                     placeholderTextColor="#64748B"
                     keyboardType="number-pad"
                     maxLength={6}
+                    returnKeyType="done"
+                    onSubmitEditing={handleVerifyOtp}
                     style={styles.otpInput}
                     accessibilityLabel="OTP Verification Code"
                   />

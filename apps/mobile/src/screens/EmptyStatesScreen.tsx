@@ -100,6 +100,8 @@ export function EmptyStatesScreen({ onBack }: EmptyStatesScreenProps) {
       </View>
 
       <ScrollView
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}

@@ -89,6 +89,8 @@ export function ProductImageGalleryScreen({
 
       <View style={styles.galleryContainer}>
         <FlatList
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           data={images}
           renderItem={renderImage}
           keyExtractor={(item) => item.id}
@@ -112,6 +114,8 @@ export function ProductImageGalleryScreen({
 
       <View style={styles.thumbnailsContainer}>
         <FlatList
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           data={images}
           renderItem={renderThumbnail}
           keyExtractor={(item) => item.id}

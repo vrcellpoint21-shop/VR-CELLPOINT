@@ -17,6 +17,7 @@ import { MobileUser } from "../lib/auth";
 import { getBottomBarPadding } from "../lib/safe-area";
 import { getApiBaseUrl } from "../lib/api";
 import { saveRegisteredMobile } from "../lib/session";
+import { useKeyboardVisible } from "../lib/useKeyboardVisible";
 import { COLORS } from "../theme/colors";
 
 interface RegisterScreenProps {
@@ -139,6 +140,12 @@ export function RegisterScreen({
 }: RegisterScreenProps) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
+  const keyboardVisible = useKeyboardVisible();
+
+  const mobileRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
+  const emailRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
+  const pinRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
+  const addressRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
 
   // Step 1 — Customer registration fields
   const [fullName, setFullName] = useState("");
@@ -415,6 +422,7 @@ export function RegisterScreen({
             style={styles.scroll}
             contentContainerStyle={styles.scrollContent}
             keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
             showsVerticalScrollIndicator={false}
           >
             {/* Top Bar + Branding */}
@@ -472,8 +480,10 @@ export function RegisterScreen({
                       onChangeText={setFullName}
                       placeholder="Enter your full name"
                       placeholderTextColor="#64748B"
+                      autoCapitalize="words"
                       style={styles.input}
                       returnKeyType="next"
+                      onSubmitEditing={() => mobileRef.current?.focus()}
                     />
                   </View>
                 </View>
@@ -502,6 +512,7 @@ export function RegisterScreen({
                       </View>
                       <View style={styles.inputDivider} />
                       <TextInput
+                        ref={mobileRef}
                         value={mobileNumber}
                         onChangeText={(v) =>
                           setMobileNumber(v.replace(/\D/g, "").slice(0, 10))
@@ -512,6 +523,7 @@ export function RegisterScreen({
                         maxLength={10}
                         style={styles.phoneTextInput}
                         returnKeyType="next"
+                        onSubmitEditing={() => emailRef.current?.focus()}
                       />
                     </View>
                   </View>
@@ -529,6 +541,7 @@ export function RegisterScreen({
                   <View style={styles.fieldCol}>
                     <Text style={styles.label}>Email Address (Optional)</Text>
                     <TextInput
+                      ref={emailRef}
                       value={email}
                       onChangeText={setEmail}
                       placeholder="Enter your email address"
@@ -537,6 +550,7 @@ export function RegisterScreen({
                       autoCapitalize="none"
                       style={styles.input}
                       returnKeyType="next"
+                      onSubmitEditing={() => pinRef.current?.focus()}
                     />
                   </View>
                 </View>
@@ -560,6 +574,7 @@ export function RegisterScreen({
                       ) : null}
                     </View>
                     <TextInput
+                      ref={pinRef}
                       value={pincode}
                       onChangeText={(v) => {
                         const clean = v.replace(/\D/g, "").slice(0, 6);
@@ -576,6 +591,7 @@ export function RegisterScreen({
                       maxLength={6}
                       style={styles.input}
                       returnKeyType="next"
+                      onSubmitEditing={() => addressRef.current?.focus()}
                     />
                   </View>
                 </View>
@@ -670,10 +686,12 @@ export function RegisterScreen({
                     </Text>
                     <View style={styles.addressBox}>
                       <TextInput
+                        ref={addressRef}
                         value={addressLine}
                         onChangeText={(t) => setAddressLine(t.slice(0, 250))}
                         placeholder="Enter your complete address"
                         placeholderTextColor="#64748B"
+                        autoCapitalize="sentences"
                         multiline
                         maxLength={250}
                         textAlignVertical="top"
@@ -728,59 +746,61 @@ export function RegisterScreen({
             </Pressable>
           </ScrollView>
 
-          {/* Bottom Fixed CTA */}
-          <View
-            style={[
-              styles.bottomBar,
-              { paddingBottom: getBottomBarPadding(insets.bottom, 10) },
-            ]}
-          >
-            {step === "form" ? (
-              <Pressable
-                onPress={handleSendOtp}
-                disabled={sending}
-                style={({ pressed }) => [
-                  styles.primaryBtn,
-                  pressed && styles.primaryBtnPressed,
-                  sending && styles.primaryBtnDisabled,
-                ]}
-                accessibilityRole="button"
-              >
-                {sending ? (
-                  <ActivityIndicator color="#FFFFFF" />
-                ) : (
-                  <View style={styles.btnContent}>
-                    <Image
-                      source={require("../../assets/icon-send.png")}
-                      style={styles.sendIcon}
-                      resizeMode="contain"
-                    />
-                    <Text style={styles.primaryBtnText}>Send OTP to Mobile</Text>
-                  </View>
-                )}
-              </Pressable>
-            ) : (
-              <Pressable
-                onPress={handleVerifyAndRegister}
-                disabled={submitting}
-                style={({ pressed }) => [
-                  styles.primaryBtn,
-                  pressed && styles.primaryBtnPressed,
-                  (submitting || otpDigitsCount < OTP_LENGTH) &&
-                    styles.primaryBtnDisabled,
-                ]}
-                accessibilityRole="button"
-              >
-                {submitting ? (
-                  <ActivityIndicator color="#FFFFFF" />
-                ) : (
-                  <Text style={styles.primaryBtnText}>
-                    Verify &amp; Create Account
-                  </Text>
-                )}
-              </Pressable>
-            )}
-          </View>
+          {/* Bottom Fixed CTA (hidden while keyboard is open so inputs remain unobstructed) */}
+          {!keyboardVisible ? (
+            <View
+              style={[
+                styles.bottomBar,
+                { paddingBottom: getBottomBarPadding(insets.bottom, 10) },
+              ]}
+            >
+              {step === "form" ? (
+                <Pressable
+                  onPress={handleSendOtp}
+                  disabled={sending}
+                  style={({ pressed }) => [
+                    styles.primaryBtn,
+                    pressed && styles.primaryBtnPressed,
+                    sending && styles.primaryBtnDisabled,
+                  ]}
+                  accessibilityRole="button"
+                >
+                  {sending ? (
+                    <ActivityIndicator color="#FFFFFF" />
+                  ) : (
+                    <View style={styles.btnContent}>
+                      <Image
+                        source={require("../../assets/icon-send.png")}
+                        style={styles.sendIcon}
+                        resizeMode="contain"
+                      />
+                      <Text style={styles.primaryBtnText}>Send OTP to Mobile</Text>
+                    </View>
+                  )}
+                </Pressable>
+              ) : (
+                <Pressable
+                  onPress={handleVerifyAndRegister}
+                  disabled={submitting}
+                  style={({ pressed }) => [
+                    styles.primaryBtn,
+                    pressed && styles.primaryBtnPressed,
+                    (submitting || otpDigitsCount < OTP_LENGTH) &&
+                      styles.primaryBtnDisabled,
+                  ]}
+                  accessibilityRole="button"
+                >
+                  {submitting ? (
+                    <ActivityIndicator color="#FFFFFF" />
+                  ) : (
+                    <Text style={styles.primaryBtnText}>
+                      Verify &amp; Create Account
+                    </Text>
+                  )}
+                </Pressable>
+              )}
+            </View>
+          ) : null}
         </KeyboardAvoidingView>
       </SafeAreaView>
     </View>

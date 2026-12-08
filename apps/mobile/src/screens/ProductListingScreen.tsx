@@ -162,6 +162,8 @@ export function ProductListingScreen({
         </View>
       ) : (
         <FlatList
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
           data={products}
           renderItem={viewMode === "grid" ? renderGridItem : renderListItem}
           keyExtractor={(item) => item.id}

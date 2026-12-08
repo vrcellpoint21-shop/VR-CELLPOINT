@@ -93,6 +93,7 @@ export function AdditionalInformationRequestScreen({
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
       >
         <View style={styles.infoCard}>
           <Text style={styles.infoIcon}>ℹ️</Text>
