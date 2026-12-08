@@ -67,7 +67,7 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
       { label: "Returns & Refunds", href: "/returns", icon: "returns" },
       { label: "Payments & Shipping", href: "/payments", icon: "payments" },
       { label: "Coupons & Offers", href: "/promotions", icon: "promotions" },
-      { label: "Mobile Banners", href: "/banners", icon: "banners" },
+      { label: "Banner Management", href: "/banners", icon: "banners" },
       { label: "Shipping & Couriers", href: "/shipping", icon: "shipping" },
       { label: "Support & RMA", href: "/support", icon: "support" },
       { label: "Reports", href: "/reports", icon: "reports" },

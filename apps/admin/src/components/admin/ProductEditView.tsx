@@ -165,6 +165,17 @@ export function ProductEditView() {
       specifications: f.specifications.filter((s) => s.key !== key),
     }));
 
+  const getSpecVal = (key: string) =>
+    form.specifications.find((s) => s.key === key)?.value ?? "";
+
+  const setSpecVal = (key: string, value: string) =>
+    setForm((f) => ({
+      ...f,
+      specifications: value.trim()
+        ? [...f.specifications.filter((s) => s.key !== key), { key, value }]
+        : f.specifications.filter((s) => s.key !== key),
+    }));
+
   const toggleModel = (modelId: string) =>
     setForm((f) => ({
       ...f,
@@ -424,6 +435,97 @@ export function ProductEditView() {
                     onChange={(e) => setForm({ ...form, minOrderQtyB2B: e.target.value })}
                     className={inputCls}
                   />
+                </div>
+              </div>
+            </section>
+
+            {/* Mobile Spare Part Highlights & Offers */}
+            <section className="rounded-xl border border-outline-variant bg-surface p-5">
+              <h2 className="text-sm font-bold text-on-surface">
+                Mobile Spare Part Highlights &amp; Offers
+              </h2>
+              <p className="mt-0.5 text-xs text-on-surface-variant">
+                Displayed on Flipkart-style search cards in the mobile app.
+              </p>
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-on-surface">
+                    Quality / Grade Badge
+                  </label>
+                  <input
+                    value={getSpecVal("qualityGrade")}
+                    onChange={(e) => setSpecVal("qualityGrade", e.target.value)}
+                    placeholder="e.g. Original OEM, Service Pack, OLED AAA+"
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-on-surface">
+                    Card Highlight Tag
+                  </label>
+                  <input
+                    value={getSpecVal("badgeText")}
+                    onChange={(e) => setSpecVal("badgeText", e.target.value)}
+                    placeholder="e.g. Bestseller, Top Discount"
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-on-surface">
+                    Warranty Info
+                  </label>
+                  <input
+                    value={getSpecVal("warrantyText")}
+                    onChange={(e) => setSpecVal("warrantyText", e.target.value)}
+                    placeholder="e.g. 6 Months Replacement Warranty"
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-on-surface">
+                    Delivery Estimate
+                  </label>
+                  <input
+                    value={getSpecVal("deliveryText")}
+                    onChange={(e) => setSpecVal("deliveryText", e.target.value)}
+                    placeholder="e.g. Get it by Tomorrow, Same Day Dispatch"
+                    className={inputCls}
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-on-surface">
+                    Special Offer Text
+                  </label>
+                  <input
+                    value={getSpecVal("offerText")}
+                    onChange={(e) => setSpecVal("offerText", e.target.value)}
+                    placeholder="e.g. Bulk Offer Available, Extra 5% Off"
+                    className={inputCls}
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold text-on-surface">
+                      Rating
+                    </label>
+                    <input
+                      value={getSpecVal("rating")}
+                      onChange={(e) => setSpecVal("rating", e.target.value)}
+                      placeholder="4.6"
+                      className={inputCls}
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold text-on-surface">
+                      Reviews Count
+                    </label>
+                    <input
+                      value={getSpecVal("reviewCount")}
+                      onChange={(e) => setSpecVal("reviewCount", e.target.value)}
+                      placeholder="120+"
+                      className={inputCls}
+                    />
+                  </div>
                 </div>
               </div>
             </section>

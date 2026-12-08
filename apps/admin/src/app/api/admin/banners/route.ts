@@ -3,6 +3,17 @@ import { z } from "zod";
 import { prisma } from "@/lib/prisma";
 import { requireAdminSession } from "@/lib/admin-guard";
 
+const PLACEMENT_VALUES = [
+  "HERO_CAROUSEL",
+  "DEAL_STRIP",
+  "MID_SHOWCASE",
+  "SPOTLIGHT",
+  "BOTTOM_PROMO",
+] as const;
+
+type BannerPlacement = (typeof PLACEMENT_VALUES)[number];
+const PLACEMENT_KEY = "banner_placements";
+
 const createBannerSchema = z.object({
   title: z.string().trim().min(2, "Banner title is required."),
   subtitle: z.string().trim().optional().nullable(),
@@ -10,6 +21,7 @@ const createBannerSchema = z.object({
   imageUrl: z.string().trim().min(1, "Image URL is required."),
   targetType: z.string().trim().optional().nullable(),
   targetValue: z.string().trim().optional().nullable(),
+  placement: z.enum(PLACEMENT_VALUES).optional().default("HERO_CAROUSEL"),
   sortOrder: z.number().int().min(0).default(0),
   isActive: z.boolean().default(true),
 });
@@ -22,20 +34,50 @@ const patchBannerSchema = z.object({
   imageUrl: z.string().trim().min(1).optional(),
   targetType: z.string().trim().optional().nullable(),
   targetValue: z.string().trim().optional().nullable(),
+  placement: z.enum(PLACEMENT_VALUES).optional(),
   sortOrder: z.number().int().min(0).optional(),
   isActive: z.boolean().optional(),
 });
+
+async function getPlacementMap(): Promise<Record<string, BannerPlacement>> {
+  const setting = await prisma.appSetting.findUnique({
+    where: { key: PLACEMENT_KEY },
+    select: { value: true },
+  });
+  if (!setting || typeof setting.value !== "object" || setting.value === null) {
+    return {};
+  }
+  return setting.value as Record<string, BannerPlacement>;
+}
+
+async function savePlacement(id: string, placement: BannerPlacement) {
+  const map = await getPlacementMap();
+  map[id] = placement;
+  await prisma.appSetting.upsert({
+    where: { key: PLACEMENT_KEY },
+    create: { key: PLACEMENT_KEY, value: map },
+    update: { value: map },
+  });
+}
 
 export async function GET() {
   try {
     const guard = await requireAdminSession();
     if (!guard.ok) return guard.response;
 
-    const banners = await prisma.banner.findMany({
-      orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
-    });
+    const [banners, placements] = await Promise.all([
+      prisma.banner.findMany({
+        orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
+      }),
+      getPlacementMap(),
+    ]);
 
-    return NextResponse.json({ banners });
+    return NextResponse.json({
+      banners: banners.map((b) => ({
+        ...b,
+        placement: placements[b.id] ?? "HERO_CAROUSEL",
+      })),
+    });
   } catch (error) {
     console.error("Failed to fetch banners:", error);
     return NextResponse.json(
@@ -84,7 +126,12 @@ export async function POST(request: Request) {
       return created;
     });
 
-    return NextResponse.json({ banner }, { status: 201 });
+    await savePlacement(banner.id, parsed.data.placement);
+
+    return NextResponse.json(
+      { banner: { ...banner, placement: parsed.data.placement } },
+      { status: 201 }
+    );
   } catch (error) {
     console.error("Failed to create banner:", error);
     return NextResponse.json(
@@ -108,7 +155,7 @@ export async function PATCH(request: Request) {
       );
     }
 
-    const { id, ...fields } = parsed.data;
+    const { id, placement, ...fields } = parsed.data;
     const banner = await prisma.$transaction(async (tx) => {
       const updated = await tx.banner.update({
         where: { id },
@@ -126,7 +173,15 @@ export async function PATCH(request: Request) {
       return updated;
     });
 
-    return NextResponse.json({ banner });
+    if (placement) {
+      await savePlacement(id, placement);
+    }
+
+    const placements = await getPlacementMap();
+
+    return NextResponse.json({
+      banner: { ...banner, placement: placements[id] ?? "HERO_CAROUSEL" },
+    });
   } catch (error) {
     console.error("Failed to update banner:", error);
     return NextResponse.json(

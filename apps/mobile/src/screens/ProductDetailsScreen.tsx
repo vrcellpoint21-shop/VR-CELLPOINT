@@ -1,5 +1,6 @@
+import FontAwesome5 from "@expo/vector-icons/FontAwesome5";
 import React, { useState } from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { CustomerType } from "../lib/auth";
 import { HomeProductCard, formatINR, getApplicablePrice } from "../lib/home";
@@ -27,12 +28,16 @@ export function ProductDetailsScreen({
   const [quantity, setQuantity] = useState(1);
   const price = getApplicablePrice(product, customerType);
   const inStock = product.stockQty > 0;
+  const hasMrpDiscount = Boolean(product.mrp && product.mrp > price);
+  const discountPct = hasMrpDiscount && product.mrp
+    ? Math.round(((product.mrp - price) / product.mrp) * 100)
+    : 0;
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
       <View style={styles.header}>
         <Pressable onPress={onBack} style={styles.backBtn} accessibilityLabel="Back">
-          <Text style={styles.backGlyph}>←</Text>
+          <FontAwesome5 name="arrow-left" size={16} color={COLORS.onSurface} />
         </Pressable>
         <Text style={styles.headerTitle} numberOfLines={1}>
           {product.name}
@@ -42,7 +47,12 @@ export function ProductDetailsScreen({
           style={styles.wishBtn}
           accessibilityLabel="Toggle Wishlist"
         >
-          <Text style={styles.wishGlyph}>{isWishlisted ? "♥" : "♡"}</Text>
+          <FontAwesome5
+            name="heart"
+            solid={isWishlisted}
+            size={16}
+            color={isWishlisted ? COLORS.error : COLORS.onSurfaceVariant}
+          />
         </Pressable>
       </View>
 
@@ -53,7 +63,23 @@ export function ProductDetailsScreen({
         contentContainerStyle={styles.scrollContent}
       >
         <View style={styles.imagePlaceholder}>
-          <Text style={styles.skuBadge}>{product.sku}</Text>
+          {product.imageUrl ? (
+            <Image
+              source={{ uri: product.imageUrl }}
+              style={styles.productImage}
+              resizeMode="contain"
+            />
+          ) : (
+            <View style={styles.imageFallback}>
+              <FontAwesome5 name="microchip" size={42} color={COLORS.outline} />
+            </View>
+          )}
+          <View style={styles.imageBadgeRow}>
+            <Text style={styles.skuBadge}>{product.sku}</Text>
+            {product.qualityGrade ? (
+              <Text style={styles.gradeBadge}>{product.qualityGrade}</Text>
+            ) : null}
+          </View>
         </View>
 
         <View style={styles.card}>
@@ -62,23 +88,46 @@ export function ProductDetailsScreen({
           </Text>
           <Text style={styles.title}>{product.name}</Text>
           <View style={styles.priceRow}>
-            <Text style={styles.price}>{formatINR(price)}</Text>
-            <View
-              style={[
-                styles.stockPill,
-                inStock ? styles.stockIn : styles.stockOut,
-              ]}
-            >
+            <View style={styles.priceGroup}>
+              <Text style={styles.price}>{formatINR(price)}</Text>
+              {hasMrpDiscount && product.mrp ? (
+                <>
+                  <Text style={styles.mrpText}>{formatINR(product.mrp)}</Text>
+                  {discountPct > 0 ? (
+                    <Text style={styles.discountText}>{`${discountPct}% OFF`}</Text>
+                  ) : null}
+                </>
+              ) : null}
+            </View>
+            <View style={[styles.stockPill, inStock ? styles.stockIn : styles.stockOut]}>
               <Text
                 style={[
                   styles.stockText,
                   inStock ? styles.stockTextIn : styles.stockTextOut,
                 ]}
               >
-                {inStock ? `${product.stockQty} in stock` : "Out of Stock"}
+                {inStock ? `In Stock (${product.stockQty})` : "Out of Stock"}
               </Text>
             </View>
           </View>
+          {product.offerText ? (
+            <View style={styles.metaRow}>
+              <FontAwesome5 name="tag" size={12} color={COLORS.primary} />
+              <Text style={styles.offerText}>{product.offerText}</Text>
+            </View>
+          ) : null}
+          {product.warrantyText ? (
+            <View style={styles.metaRow}>
+              <FontAwesome5 name="shield-alt" size={12} color={COLORS.success} />
+              <Text style={styles.metaText}>{product.warrantyText}</Text>
+            </View>
+          ) : null}
+          {product.deliveryText ? (
+            <View style={styles.metaRow}>
+              <FontAwesome5 name="shipping-fast" size={12} color={COLORS.onSurfaceVariant} />
+              <Text style={styles.metaText}>{product.deliveryText}</Text>
+            </View>
+          ) : null}
         </View>
 
         <View style={styles.card}>
@@ -117,14 +166,12 @@ export function ProductDetailsScreen({
         ]}
       >
         <Pressable
-          disabled={!inStock}
           onPress={() => onAddToCart(product, quantity)}
+          disabled={!inStock}
           style={[styles.addBtn, !inStock && styles.addBtnDisabled]}
         >
           <Text style={styles.addBtnText}>
-            {inStock
-              ? `Add to Cart · ${formatINR(price * quantity)}`
-              : "Currently Out of Stock"}
+            {inStock ? `Add to Cart · ${formatINR(price * quantity)}` : "Out of Stock"}
           </Text>
         </Pressable>
       </View>
@@ -166,18 +213,45 @@ const styles = StyleSheet.create({
   scroll: { flex: 1 },
   scrollContent: { padding: 16, gap: 14 },
   imagePlaceholder: {
-    height: 190,
+    height: 220,
     borderRadius: 16,
     backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.outlineVariant,
-    justifyContent: "flex-end",
-    alignItems: "flex-start",
+    overflow: "hidden",
+    justifyContent: "center",
+    alignItems: "center",
     padding: 14,
+  },
+  productImage: {
+    width: "100%",
+    height: "100%",
+  },
+  imageFallback: {
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  imageBadgeRow: {
+    position: "absolute",
+    bottom: 12,
+    left: 12,
+    right: 12,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
   },
   skuBadge: {
     backgroundColor: COLORS.primaryContainer,
     color: COLORS.onPrimaryContainer,
+    fontSize: 11,
+    fontWeight: "700",
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  gradeBadge: {
+    backgroundColor: COLORS.surfaceContainerHigh,
+    color: COLORS.onSurface,
     fontSize: 11,
     fontWeight: "700",
     paddingHorizontal: 8,
@@ -198,8 +272,42 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  priceGroup: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    gap: 8,
   },
   price: { fontSize: 22, fontWeight: "800", color: COLORS.onSurface },
+  mrpText: {
+    fontSize: 14,
+    color: COLORS.onSurfaceVariant,
+    textDecorationLine: "line-through",
+  },
+  discountText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: COLORS.success,
+  },
+  metaRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    paddingTop: 2,
+  },
+  offerText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: COLORS.primary,
+    flex: 1,
+  },
+  metaText: {
+    fontSize: 12,
+    color: COLORS.onSurfaceVariant,
+    flex: 1,
+  },
   stockPill: { paddingHorizontal: 10, paddingVertical: 4, borderRadius: 999 },
   stockIn: { backgroundColor: COLORS.successContainer },
   stockOut: { backgroundColor: COLORS.errorContainer },

@@ -48,6 +48,15 @@ export const categoryUpdateSchema = z.object({
 export const brandCreateSchema = z.object({
   name: z.string().trim().min(2, "Brand name is required"),
   isFeatured: z.boolean().default(false),
+  logoUrl: z.string().trim().max(750000).optional().nullable(),
+});
+
+export const brandUpdateSchema = z.object({
+  id: z.string().trim().min(1, "Brand id is required"),
+  name: z.string().trim().min(2).optional(),
+  logoUrl: z.string().trim().max(750000).optional().nullable(),
+  isFeatured: z.boolean().optional(),
+  isActive: z.boolean().optional(),
 });
 
 export const mobileBrandCreateSchema = z.object({
@@ -79,6 +88,7 @@ export const productCreateSchema = z
     isFeatured: z.boolean().default(false),
     imageUrl: z.string().trim().optional().nullable(),
     compatibleModelIds: z.array(z.string()).default([]),
+    specifications: z.record(z.string(), z.string()).optional().nullable(),
   })
   .refine((data) => data.wholesalePrice <= data.retailPrice, {
     message: "Wholesale price cannot exceed retail price",

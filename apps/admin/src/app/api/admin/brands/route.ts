@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { requireAdminSession } from "@/lib/admin-guard";
-import { brandCreateSchema, slugify } from "@/lib/catalog";
+import { brandCreateSchema, brandUpdateSchema, slugify } from "@/lib/catalog";
 
 export async function GET() {
   try {
@@ -15,6 +15,7 @@ export async function GET() {
         id: b.id,
         name: b.name,
         slug: b.slug,
+        logoUrl: b.logoUrl,
         isFeatured: b.isFeatured,
         isActive: b.isActive,
         productCount: b._count.products,
@@ -56,6 +57,7 @@ export async function POST(request: Request) {
       data: {
         name: parsed.data.name,
         slug,
+        logoUrl: parsed.data.logoUrl ?? null,
         isFeatured: parsed.data.isFeatured,
       },
     });
@@ -65,6 +67,55 @@ export async function POST(request: Request) {
     console.error("Failed to create brand:", error);
     return NextResponse.json(
       { error: "Unable to create brand." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function PATCH(request: Request) {
+  const guard = await requireAdminSession("brands.write");
+  if (!guard.ok) return guard.response;
+
+  try {
+    const raw = await request.json();
+    const parsed = brandUpdateSchema.safeParse(raw);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message ?? "Invalid brand update." },
+        { status: 400 }
+      );
+    }
+
+    const updated = await prisma.brand.update({
+      where: { id: parsed.data.id },
+      data: {
+        ...(parsed.data.name !== undefined
+          ? { name: parsed.data.name, slug: slugify(parsed.data.name) }
+          : {}),
+        ...(parsed.data.logoUrl !== undefined
+          ? { logoUrl: parsed.data.logoUrl ?? null }
+          : {}),
+        ...(parsed.data.isFeatured !== undefined
+          ? { isFeatured: parsed.data.isFeatured }
+          : {}),
+        ...(parsed.data.isActive !== undefined
+          ? { isActive: parsed.data.isActive }
+          : {}),
+      },
+    });
+
+    if (parsed.data.logoUrl !== undefined) {
+      await prisma.mobileBrand.updateMany({
+        where: { slug: updated.slug },
+        data: { logoUrl: parsed.data.logoUrl ?? null },
+      });
+    }
+
+    return NextResponse.json({ brand: updated });
+  } catch (error) {
+    console.error("Failed to update brand:", error);
+    return NextResponse.json(
+      { error: "Unable to update brand." },
       { status: 500 }
     );
   }
@@ -80,10 +131,16 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: "Brand id is required." }, { status: 400 });
   }
 
+  const productCount = await prisma.product.count({ where: { brandId: id } });
+  if (productCount === 0) {
+    await prisma.brand.delete({ where: { id } });
+    return NextResponse.json({ ok: true, deleted: true });
+  }
+
   await prisma.brand.update({
     where: { id },
     data: { isActive: false },
   });
 
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, softDeleted: true });
 }

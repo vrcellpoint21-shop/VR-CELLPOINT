@@ -1,3 +1,4 @@
+import FontAwesome5 from "@expo/vector-icons/FontAwesome5";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -26,6 +27,7 @@ interface CatalogScreenProps {
   customerType: CustomerType;
   accessToken?: string;
   initialCategory?: string;
+  initialCategoryId?: string;
   onBack: () => void;
   onSelectProduct: (product: HomeProductCard) => void;
   onAddToCart: (product: HomeProductCard) => void;
@@ -35,65 +37,111 @@ export function CatalogScreen({
   customerType,
   accessToken,
   initialCategory = "All Parts",
+  initialCategoryId,
   onBack,
   onSelectProduct,
   onAddToCart,
 }: CatalogScreenProps) {
   const [products, setProducts] = useState<HomeProductCard[]>([]);
+  const [subcategories, setSubcategories] = useState<Array<{ id: string; name: string }>>([]);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [refreshing, setRefreshing] = useState(false);
+  const [rootCategoryId, setRootCategoryId] = useState<string | undefined>(initialCategoryId);
+  const [categoryId, setCategoryId] = useState<string | undefined>(initialCategoryId);
   const [category, setCategory] = useState(initialCategory);
   const [sortBy, setSortBy] = useState<CatalogSortOption>("newest");
 
-  const loadCatalog = async (isRefresh = false) => {
+  useEffect(() => {
+    setRootCategoryId(initialCategoryId);
+    setCategoryId(initialCategoryId);
+    setCategory(initialCategory);
+    if (!initialCategoryId) {
+      setSubcategories([]);
+    }
+  }, [initialCategoryId, initialCategory]);
+
+  const loadCatalog = async (
+    isRefresh = false,
+    activeCatId = categoryId,
+    signal?: AbortSignal
+  ) => {
     const apiBase = getApiBaseUrl();
-    if (!apiBase) return;
+    if (!apiBase) {
+      setLoading(false);
+      setRefreshing(false);
+      return;
+    }
     if (isRefresh) setRefreshing(true);
     else setLoading(true);
     setErrorMessage(null);
+    const timeoutController = new AbortController();
+    const timeoutId = setTimeout(() => timeoutController.abort(), 12000);
+    const abortListener = () => timeoutController.abort();
+    signal?.addEventListener("abort", abortListener);
     try {
-      const res = await fetch(`${apiBase}/api/mobile/products`, {
-        headers: accessToken
-          ? { Authorization: `Bearer ${accessToken}` }
-          : undefined,
-      });
+      const params = new URLSearchParams();
+      if (activeCatId) params.set("categoryId", activeCatId);
+      const qs = params.toString();
+      const res = await fetch(
+        `${apiBase}/api/mobile/products${qs ? `?${qs}` : ""}`,
+        {
+          headers: accessToken
+            ? { Authorization: `Bearer ${accessToken}` }
+            : undefined,
+          signal: timeoutController.signal,
+        }
+      );
       const json = (await res.json()) as {
         products?: HomeProductCard[];
+        subcategories?: Array<{ id: string; name: string }>;
         error?: string;
       };
+      if (timeoutController.signal.aborted) return;
       if (!res.ok) {
         setErrorMessage(json.error ?? "Unable to load catalog.");
         return;
       }
-      setProducts(json.products ?? []);
+      setProducts(Array.isArray(json.products) ? json.products : []);
+      if (Array.isArray(json.subcategories) && json.subcategories.length > 0) {
+        setSubcategories(json.subcategories);
+      } else if (!activeCatId) {
+        setSubcategories([]);
+      }
     } catch {
-      setErrorMessage("Network error while loading catalog.");
+      if (!timeoutController.signal.aborted) {
+        setErrorMessage("Network error while loading catalog.");
+      }
     } finally {
+      clearTimeout(timeoutId);
+      signal?.removeEventListener("abort", abortListener);
       setLoading(false);
       setRefreshing(false);
     }
   };
 
   useEffect(() => {
-    void loadCatalog(false);
-  }, []);
+    const controller = new AbortController();
+    void loadCatalog(false, categoryId, controller.signal);
+    return () => controller.abort();
+  }, [categoryId, accessToken]);
 
   const visibleProducts = useMemo(() => {
     const filtered = filterHomeProducts(products, query).filter(
       (p) =>
+        categoryId ||
         category === "All Parts" ||
         p.category.toLowerCase() === category.toLowerCase()
     );
     return sortCatalogProducts(filtered, sortBy, customerType);
-  }, [products, query, category, sortBy, customerType]);
+  }, [products, query, category, categoryId, sortBy, customerType]);
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top", "left", "right", "bottom"]}>
       <View style={styles.header}>
         <Pressable onPress={onBack} style={styles.backBtn} accessibilityLabel="Back">
-          <Text style={styles.backGlyph}>←</Text>
+          <FontAwesome5 name="arrow-left" size={16} color={COLORS.onSurface} />
         </Pressable>
         <TextInput
           value={query}
@@ -112,18 +160,84 @@ export function CatalogScreen({
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.pills}
         >
-          {[
-            "All Parts",
-            ...Array.from(new Set(products.map((p) => p.category).filter(Boolean))),
-          ].map((cat) => {
-            const active = category === cat;
-            return (
-              <Pressable
-                key={cat}
-                onPress={() => setCategory(cat)}
-                style={[styles.pill, active && styles.pillActive]}
+          <Pressable
+            onPress={() => {
+              setRootCategoryId(undefined);
+              setCategoryId(undefined);
+              setCategory("All Parts");
+              setSubcategories([]);
+            }}
+            style={[
+              styles.pill,
+              !categoryId && category === "All Parts" && styles.pillActive,
+            ]}
+          >
+            <Text
+              style={[
+                styles.pillText,
+                !categoryId && category === "All Parts" && styles.pillTextActive,
+              ]}
+            >
+              All Parts
+            </Text>
+          </Pressable>
+          {subcategories.length > 0 && rootCategoryId ? (
+            <Pressable
+              onPress={() => {
+                setCategoryId(rootCategoryId);
+                setCategory(initialCategory);
+              }}
+              style={[
+                styles.pill,
+                categoryId === rootCategoryId && styles.pillActive,
+              ]}
+            >
+              <Text
+                style={[
+                  styles.pillText,
+                  categoryId === rootCategoryId && styles.pillTextActive,
+                ]}
               >
-                <Text style={[styles.pillText, active && styles.pillTextActive]}>
+                All {initialCategory}
+              </Text>
+            </Pressable>
+          ) : null}
+          {subcategories.length > 0
+            ? subcategories.map((sub) => {
+                const active = categoryId === sub.id;
+                return (
+                  <Pressable
+                    key={sub.id}
+                    onPress={() => {
+                      setCategoryId(sub.id);
+                      setCategory(sub.name);
+                    }}
+                    style={[styles.pill, active && styles.pillActive]}
+                  >
+                    <Text
+                      style={[
+                        styles.pillText,
+                        active && styles.pillTextActive,
+                      ]}
+                    >
+                      {sub.name}
+                    </Text>
+                  </Pressable>
+                );
+              })
+            : Array.from(
+                new Set(products.map((p) => p.category).filter(Boolean))
+              ).map((cat) => {
+                const active = category === cat;
+                return (
+                  <Pressable
+                    key={cat}
+                    onPress={() => setCategory(cat)}
+                    style={[styles.pill, active && styles.pillActive]}
+                  >
+                    <Text
+                      style={[styles.pillText, active && styles.pillTextActive]}
+                    >
                   {cat}
                 </Text>
               </Pressable>

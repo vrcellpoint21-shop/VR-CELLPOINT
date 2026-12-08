@@ -1,5 +1,8 @@
-import React, { useState } from "react";
+import FontAwesome5 from "@expo/vector-icons/FontAwesome5";
+import React, { useEffect, useState } from "react";
 import {
+  ActivityIndicator,
+  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -8,13 +11,15 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { getApiBaseUrl } from "../lib/api";
 import { COLORS } from "../theme/colors";
 
 interface PhoneModel {
   id: string;
   brand: string;
+  brandLogoUrl?: string | null;
   model: string;
-  variants: string[];
+  modelCode: string | null;
   partsAvailable: number;
 }
 
@@ -23,65 +28,59 @@ interface SearchByModelScreenProps {
   onBack: () => void;
 }
 
-const PHONE_MODELS: PhoneModel[] = [
-  {
-    id: "1",
-    brand: "Apple",
-    model: "iPhone 14 Pro",
-    variants: ["128GB", "256GB", "512GB", "1TB"],
-    partsAvailable: 45,
-  },
-  {
-    id: "2",
-    brand: "Apple",
-    model: "iPhone 14",
-    variants: ["128GB", "256GB", "512GB"],
-    partsAvailable: 42,
-  },
-  {
-    id: "3",
-    brand: "Samsung",
-    model: "Galaxy S23 Ultra",
-    variants: ["256GB", "512GB", "1TB"],
-    partsAvailable: 38,
-  },
-  {
-    id: "4",
-    brand: "Samsung",
-    model: "Galaxy A54",
-    variants: ["128GB", "256GB"],
-    partsAvailable: 36,
-  },
-  {
-    id: "5",
-    brand: "Xiaomi",
-    model: "Redmi Note 12 Pro",
-    variants: ["128GB", "256GB"],
-    partsAvailable: 32,
-  },
-  {
-    id: "6",
-    brand: "OnePlus",
-    model: "OnePlus 11",
-    variants: ["128GB", "256GB"],
-    partsAvailable: 28,
-  },
-];
-
 export function SearchByModelScreen({
   onSelectModel,
   onBack,
 }: SearchByModelScreenProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedBrand, setSelectedBrand] = useState<string | null>(null);
+  const [models, setModels] = useState<PhoneModel[]>([]);
+  const [loading, setLoading] = useState(true);
 
-  const brands = Array.from(new Set(PHONE_MODELS.map((m) => m.brand)));
+  useEffect(() => {
+    const apiBase = getApiBaseUrl();
+    if (!apiBase) {
+      setLoading(false);
+      return;
+    }
 
-  const filteredModels = PHONE_MODELS.filter((model) => {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 15000);
+    setLoading(true);
+
+    void fetch(`${apiBase}/api/mobile/models`, { signal: controller.signal })
+      .then(async (res) => {
+        if (!res.ok) return;
+        const json = (await res.json()) as { models?: PhoneModel[] };
+        if (Array.isArray(json.models)) {
+          setModels(json.models);
+        }
+      })
+      .catch(() => {
+        // Keep empty list on error
+      })
+      .finally(() => {
+        clearTimeout(timeoutId);
+        if (!controller.signal.aborted) {
+          setLoading(false);
+        }
+      });
+
+    return () => {
+      clearTimeout(timeoutId);
+      controller.abort();
+    };
+  }, []);
+
+  const brands = Array.from(new Set(models.map((m) => m.brand)));
+
+  const filteredModels = models.filter((model) => {
+    const q = searchQuery.trim().toLowerCase();
     const matchesSearch =
-      !searchQuery ||
-      model.model.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      model.brand.toLowerCase().includes(searchQuery.toLowerCase());
+      !q ||
+      model.model.toLowerCase().includes(q) ||
+      model.brand.toLowerCase().includes(q) ||
+      (model.modelCode ?? "").toLowerCase().includes(q);
 
     const matchesBrand = !selectedBrand || model.brand === selectedBrand;
 
@@ -91,8 +90,8 @@ export function SearchByModelScreen({
   return (
     <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
       <View style={styles.header}>
-        <Pressable onPress={onBack} style={styles.backBtn}>
-          <Text style={styles.backGlyph}>←</Text>
+        <Pressable onPress={onBack} style={styles.backBtn} accessibilityLabel="Go back">
+          <FontAwesome5 name="arrow-left" size={16} color={COLORS.onSurface} />
         </Pressable>
         <Text style={styles.headerTitle}>Search by Model</Text>
       </View>
@@ -100,57 +99,58 @@ export function SearchByModelScreen({
       {/* Search Bar */}
       <View style={styles.searchSection}>
         <View style={styles.searchBar}>
-          <Text style={styles.searchIcon}>⌕</Text>
           <TextInput
             value={searchQuery}
             onChangeText={setSearchQuery}
-            placeholder="Search phone model..."
+            placeholder="Search phone model or code..."
             placeholderTextColor={COLORS.onSurfaceVariant}
             style={styles.searchInput}
           />
           {searchQuery ? (
             <Pressable onPress={() => setSearchQuery("")} hitSlop={8}>
-              <Text style={styles.clearText}>✕</Text>
+              <Text style={styles.clearText}>Clear</Text>
             </Pressable>
           ) : null}
         </View>
 
         {/* Brand Filter Pills */}
-        <ScrollView
-          horizontal
-          showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.brandsRow}
-        >
-          <Pressable
-            onPress={() => setSelectedBrand(null)}
-            style={[styles.brandPill, !selectedBrand && styles.brandPillActive]}
+        {brands.length > 0 && (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.brandsRow}
           >
-            <Text
-              style={[styles.brandPillText, !selectedBrand && styles.brandPillTextActive]}
-            >
-              All
-            </Text>
-          </Pressable>
-          {brands.map((brand) => (
             <Pressable
-              key={brand}
-              onPress={() => setSelectedBrand(brand)}
-              style={[
-                styles.brandPill,
-                selectedBrand === brand && styles.brandPillActive,
-              ]}
+              onPress={() => setSelectedBrand(null)}
+              style={[styles.brandPill, !selectedBrand && styles.brandPillActive]}
             >
               <Text
-                style={[
-                  styles.brandPillText,
-                  selectedBrand === brand && styles.brandPillTextActive,
-                ]}
+                style={[styles.brandPillText, !selectedBrand && styles.brandPillTextActive]}
               >
-                {brand}
+                All
               </Text>
             </Pressable>
-          ))}
-        </ScrollView>
+            {brands.map((brand) => (
+              <Pressable
+                key={brand}
+                onPress={() => setSelectedBrand(brand)}
+                style={[
+                  styles.brandPill,
+                  selectedBrand === brand && styles.brandPillActive,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.brandPillText,
+                    selectedBrand === brand && styles.brandPillTextActive,
+                  ]}
+                >
+                  {brand}
+                </Text>
+              </Pressable>
+            ))}
+          </ScrollView>
+        )}
       </View>
 
       <ScrollView
@@ -160,11 +160,19 @@ export function SearchByModelScreen({
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {filteredModels.length === 0 ? (
+        {loading ? (
           <View style={styles.emptyCard}>
-            <Text style={styles.emptyIcon}>📱</Text>
+            <ActivityIndicator color={COLORS.primary} />
+            <Text style={styles.emptySub}>Loading models...</Text>
+          </View>
+        ) : filteredModels.length === 0 ? (
+          <View style={styles.emptyCard}>
             <Text style={styles.emptyTitle}>No models found</Text>
-            <Text style={styles.emptySub}>Try a different search term or brand</Text>
+            <Text style={styles.emptySub}>
+              {models.length === 0
+                ? "Add active mobile models in the Admin Panel."
+                : "Try a different search term or brand"}
+            </Text>
           </View>
         ) : (
           <View style={styles.modelsList}>
@@ -174,55 +182,34 @@ export function SearchByModelScreen({
                 onPress={() => onSelectModel(model.brand, model.model)}
                 style={styles.modelCard}
               >
-                <View style={styles.modelIconBox}>
-                  <Text style={styles.modelIcon}>📱</Text>
+                <View style={styles.brandLogoBox}>
+                  {model.brandLogoUrl ? (
+                    <Image
+                      source={{ uri: model.brandLogoUrl }}
+                      style={styles.brandLogo}
+                      resizeMode="contain"
+                      accessibilityLabel={`${model.brand} logo`}
+                    />
+                  ) : (
+                    <Text style={styles.brandInitial}>
+                      {model.brand.slice(0, 1).toUpperCase()}
+                    </Text>
+                  )}
                 </View>
 
                 <View style={styles.modelContent}>
                   <Text style={styles.modelBrand}>{model.brand}</Text>
                   <Text style={styles.modelName}>{model.model}</Text>
-                  <View style={styles.modelMeta}>
-                    <Text style={styles.modelVariants}>
-                      {model.variants.length} variants
-                    </Text>
-                    <Text style={styles.modelDot}>•</Text>
-                    <Text style={styles.modelParts}>
-                      {model.partsAvailable} parts
-                    </Text>
-                  </View>
-
-                  {/* Variants Pills */}
-                  <View style={styles.variantsRow}>
-                    {model.variants.slice(0, 3).map((variant, idx) => (
-                      <View key={idx} style={styles.variantPill}>
-                        <Text style={styles.variantText}>{variant}</Text>
-                      </View>
-                    ))}
-                    {model.variants.length > 3 && (
-                      <View style={styles.variantPill}>
-                        <Text style={styles.variantText}>
-                          +{model.variants.length - 3}
-                        </Text>
-                      </View>
-                    )}
-                  </View>
+                  {model.modelCode ? (
+                    <Text style={styles.modelCode}>{model.modelCode}</Text>
+                  ) : null}
                 </View>
 
-                <Text style={styles.arrowIcon}>→</Text>
+                <Text style={styles.arrowIcon}>›</Text>
               </Pressable>
             ))}
           </View>
         )}
-
-        {/* Info Card */}
-        <View style={styles.infoCard}>
-          <Text style={styles.infoTitle}>💡 Search Tips</Text>
-          <Text style={styles.infoText}>
-            • Search by model name like "iPhone 14" or "Galaxy S23"{"\n"}
-            • Use brand filters for quick navigation{"\n"}
-            • All compatible parts will be shown for selected model
-          </Text>
-        </View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -251,26 +238,22 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  backGlyph: {
-    fontSize: 20,
-    color: COLORS.onSurface,
-  },
   headerTitle: {
     fontSize: 16,
     fontWeight: "700",
     color: COLORS.onSurface,
   },
   searchSection: {
+    paddingHorizontal: 16,
     paddingVertical: 12,
     backgroundColor: COLORS.surface,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.outlineVariant,
-    gap: 12,
+    gap: 10,
   },
   searchBar: {
     flexDirection: "row",
     alignItems: "center",
-    marginHorizontal: 16,
     height: 44,
     borderRadius: 12,
     backgroundColor: COLORS.surfaceContainerLow,
@@ -279,22 +262,17 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     gap: 8,
   },
-  searchIcon: {
-    fontSize: 18,
-    color: COLORS.onSurfaceVariant,
-  },
   searchInput: {
     flex: 1,
     fontSize: 14,
     color: COLORS.onSurface,
   },
   clearText: {
-    fontSize: 14,
+    fontSize: 12,
     color: COLORS.onSurfaceVariant,
     fontWeight: "700",
   },
   brandsRow: {
-    paddingHorizontal: 16,
     gap: 8,
   },
   brandPill: {
@@ -325,11 +303,11 @@ const styles = StyleSheet.create({
     gap: 16,
   },
   modelsList: {
-    gap: 12,
+    gap: 10,
   },
   modelCard: {
     flexDirection: "row",
-    alignItems: "flex-start",
+    alignItems: "center",
     gap: 12,
     backgroundColor: COLORS.surface,
     borderRadius: 14,
@@ -337,20 +315,27 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.outlineVariant,
   },
-  modelIconBox: {
-    width: 48,
-    height: 48,
-    borderRadius: 12,
-    backgroundColor: COLORS.primaryContainer,
+  brandLogoBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 10,
+    backgroundColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
+    padding: 4,
   },
-  modelIcon: {
-    fontSize: 24,
+  brandLogo: {
+    width: "100%",
+    height: "100%",
+  },
+  brandInitial: {
+    fontSize: 18,
+    fontWeight: "800",
+    color: COLORS.primary,
   },
   modelContent: {
     flex: 1,
-    gap: 4,
+    gap: 3,
   },
   modelBrand: {
     fontSize: 11,
@@ -367,11 +352,11 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-    marginTop: 2,
   },
-  modelVariants: {
+  modelCode: {
     fontSize: 12,
     color: COLORS.onSurfaceVariant,
+    fontWeight: "600",
   },
   modelDot: {
     fontSize: 12,
@@ -380,27 +365,12 @@ const styles = StyleSheet.create({
   modelParts: {
     fontSize: 12,
     color: COLORS.onSurfaceVariant,
-  },
-  variantsRow: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: 6,
-    marginTop: 6,
-  },
-  variantPill: {
-    backgroundColor: COLORS.surfaceContainerLow,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    borderRadius: 6,
-  },
-  variantText: {
-    fontSize: 10,
     fontWeight: "600",
-    color: COLORS.onSurface,
   },
   arrowIcon: {
-    fontSize: 18,
+    fontSize: 20,
     color: COLORS.onSurfaceVariant,
+    fontWeight: "600",
   },
   emptyCard: {
     backgroundColor: COLORS.surface,
@@ -411,9 +381,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.outlineVariant,
   },
-  emptyIcon: {
-    fontSize: 48,
-  },
   emptyTitle: {
     fontSize: 15,
     fontWeight: "700",
@@ -423,21 +390,5 @@ const styles = StyleSheet.create({
     fontSize: 13,
     color: COLORS.onSurfaceVariant,
     textAlign: "center",
-  },
-  infoCard: {
-    backgroundColor: COLORS.infoContainer,
-    borderRadius: 14,
-    padding: 16,
-    gap: 8,
-  },
-  infoTitle: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: COLORS.onInfoContainer,
-  },
-  infoText: {
-    fontSize: 12,
-    color: COLORS.onInfoContainer,
-    lineHeight: 18,
   },
 });

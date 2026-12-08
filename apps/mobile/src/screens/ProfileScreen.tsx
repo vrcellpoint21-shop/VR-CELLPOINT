@@ -1,22 +1,30 @@
-import React, { useState } from "react";
+import FontAwesome5 from "@expo/vector-icons/FontAwesome5";
+import React from "react";
 import {
+  Image,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { MobileUser, getTierLabel } from "../lib/auth";
 import { SavedAddress } from "../lib/catalog";
+import { HomeProductCard, formatINR, getApplicablePrice } from "../lib/home";
+import { getBottomBarPadding } from "../lib/safe-area";
 import { COLORS } from "../theme/colors";
 
 interface ProfileScreenProps {
   user: MobileUser;
   addresses: SavedAddress[];
+  gstNumber?: string;
+  recentlyViewedItems?: HomeProductCard[];
   onBack: () => void;
-  onAddAddress: (address: SavedAddress) => void;
+  onAddAddress?: (address: SavedAddress) => void;
+  onOpenOrders?: () => void;
+  onOpenWishlist?: () => void;
+  onSelectProduct?: (product: HomeProductCard) => void;
   onOpenB2BStatus: () => void;
   onOpenNotifications?: () => void;
   onOpenQuickOrder?: () => void;
@@ -38,11 +46,55 @@ interface ProfileScreenProps {
   onLogout: () => void;
 }
 
+function getInitials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+  if (parts.length === 0) return "VR";
+  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+}
+
+interface MenuRowProps {
+  icon: string;
+  title: string;
+  subtitle?: string;
+  onPress: () => void;
+  isLast?: boolean;
+}
+
+function MenuRow({ icon, title, subtitle, onPress, isLast }: MenuRowProps) {
+  return (
+    <Pressable
+      onPress={onPress}
+      style={[styles.menuRow, isLast && styles.menuRowLast]}
+    >
+      <View style={styles.menuLeft}>
+        <View style={styles.menuIconWrap}>
+          <FontAwesome5 name={icon} size={15} color={COLORS.primary} />
+        </View>
+        <View style={styles.menuTextWrap}>
+          <Text style={styles.menuTitle}>{title}</Text>
+          {subtitle ? <Text style={styles.menuSub}>{subtitle}</Text> : null}
+        </View>
+      </View>
+      <FontAwesome5
+        name="chevron-right"
+        size={13}
+        color={COLORS.onSurfaceVariant}
+        style={styles.chevron}
+      />
+    </Pressable>
+  );
+}
+
 export function ProfileScreen({
   user,
   addresses,
+  gstNumber,
+  recentlyViewedItems = [],
   onBack,
-  onAddAddress,
+  onOpenOrders,
+  onOpenWishlist,
+  onSelectProduct,
   onOpenB2BStatus,
   onOpenNotifications,
   onOpenQuickOrder,
@@ -51,8 +103,6 @@ export function ProfileScreen({
   onOpenEditProfile,
   onOpenHelpSupport,
   onOpenPreferences,
-  onOpenSearch,
-  onOpenCompatibility,
   onOpenWallet,
   onOpenCoupons,
   onOpenGSTInvoices,
@@ -63,207 +113,349 @@ export function ProfileScreen({
   onOpenAccountSettings,
   onLogout,
 }: ProfileScreenProps) {
+  const insets = useSafeAreaInsets();
   const tier = getTierLabel(user.customerType);
-  const [showAdd, setShowAdd] = useState(false);
-  const [label, setLabel] = useState("Shop");
-  const [line1, setLine1] = useState("");
-  const [city, setCity] = useState("");
-  const [postalCode, setPostalCode] = useState("");
+  const initials = getInitials(user.fullName);
+  const isB2B =
+    user.customerType === "APPROVED_B2B" ||
+    user.customerType === "B2B_APPLICANT";
 
-  const handleSaveAddress = () => {
-    if (!line1.trim() || !city.trim() || !/^\d{6}$/.test(postalCode.trim())) {
-      return;
-    }
-    onAddAddress({
-      id: `addr-${Date.now()}`,
-      label: label.trim() || "Shop",
-      recipientName: user.fullName,
-      phone: user.mobileNumber || "9876543210",
-      line1: line1.trim(),
-      city: city.trim(),
-      state: "India",
-      postalCode: postalCode.trim(),
-      isDefault: addresses.length === 0,
+  const quickGridItems: Array<{
+    key: string;
+    icon: string;
+    label: string;
+    onPress: () => void;
+  }> = [];
+  if (onOpenOrders) {
+    quickGridItems.push({
+      key: "orders",
+      icon: "box-open",
+      label: "My Orders",
+      onPress: onOpenOrders,
     });
-    setLine1("");
-    setCity("");
-    setPostalCode("");
-    setShowAdd(false);
-  };
+  }
+  if (onOpenWishlist) {
+    quickGridItems.push({
+      key: "wishlist",
+      icon: "heart",
+      label: "Wishlist",
+      onPress: onOpenWishlist,
+    });
+  }
+  if (onOpenCoupons) {
+    quickGridItems.push({
+      key: "coupons",
+      icon: "tags",
+      label: "Coupons",
+      onPress: onOpenCoupons,
+    });
+  }
+  if (onOpenHelpSupport) {
+    quickGridItems.push({
+      key: "help",
+      icon: "headset",
+      label: "Help Center",
+      onPress: onOpenHelpSupport,
+    });
+  }
+
+  const accountSettingsRows: Array<MenuRowProps & { key: string }> = [];
+  if (onOpenEditProfile) {
+    accountSettingsRows.push({
+      key: "edit_profile",
+      icon: "user-edit",
+      title: "Edit Profile",
+      subtitle: "Name, email, mobile & business info",
+      onPress: onOpenEditProfile,
+    });
+  }
+  if (onOpenSavedAddresses) {
+    accountSettingsRows.push({
+      key: "saved_addresses",
+      icon: "map-marker-alt",
+      title: "Saved Addresses",
+      subtitle: `${addresses.length} saved delivery location${
+        addresses.length === 1 ? "" : "s"
+      }`,
+      onPress: onOpenSavedAddresses,
+    });
+  }
+  if (onOpenAccountSettings) {
+    accountSettingsRows.push({
+      key: "account_settings",
+      icon: "shield-alt",
+      title: "Account Settings",
+      subtitle: "Privacy, preferences & terms",
+      onPress: onOpenAccountSettings,
+    });
+  }
+
+  const b2bRows: Array<MenuRowProps & { key: string }> = [
+    {
+      key: "b2b_status",
+      icon: "store",
+      title: isB2B ? "B2B Business Profile & Status" : "Want to B2B? Apply Now",
+      subtitle: isB2B
+        ? "GSTIN, PAN & wholesale tier status"
+        : "Unlock wholesale prices & GST invoicing",
+      onPress: onOpenB2BStatus,
+    },
+  ];
+  if (isB2B) {
+    if (onOpenQuickOrder) {
+      b2bRows.push({
+        key: "quick_order",
+        icon: "bolt",
+        title: "B2B Quick-Order Pad",
+        subtitle: "Fast SKU entry & wholesale cart",
+        onPress: onOpenQuickOrder,
+      });
+    }
+    if (onOpenCreditLedger) {
+      b2bRows.push({
+        key: "credit_ledger",
+        icon: "book",
+        title: "B2B Credit & Ledger",
+        subtitle: "Net-15 credit line & GST input",
+        onPress: onOpenCreditLedger,
+      });
+    }
+    if (onOpenBulkQuote) {
+      b2bRows.push({
+        key: "bulk_quote",
+        icon: "clipboard-list",
+        title: "Request Bulk Quote",
+        subtitle: "Custom tier pricing for 50+ units",
+        onPress: onOpenBulkQuote,
+      });
+    }
+    if (onOpenGSTInvoices) {
+      b2bRows.push({
+        key: "gst_invoices",
+        icon: "file-invoice-dollar",
+        title: "B2B GST Tax Invoices",
+        subtitle: "Download tax-compliant invoices",
+        onPress: onOpenGSTInvoices,
+      });
+    }
+    if (onOpenCreditLimitRequest) {
+      b2bRows.push({
+        key: "credit_limit",
+        icon: "wallet",
+        title: "Credit Limit Increase",
+        subtitle: "Request higher wholesale limit",
+        onPress: onOpenCreditLimitRequest,
+      });
+    }
+  }
+
+  const infoRows: Array<MenuRowProps & { key: string }> = [];
+  if (onOpenFAQ) {
+    infoRows.push({
+      key: "faq",
+      icon: "question-circle",
+      title: "FAQs & Help Guides",
+      subtitle: "Shipping, MOQ & warranty answers",
+      onPress: onOpenFAQ,
+    });
+  }
+  if (onOpenTerms) {
+    infoRows.push({
+      key: "terms",
+      icon: "file-contract",
+      title: "Terms, Privacy & Warranty",
+      subtitle: "RMA & service policies",
+      onPress: onOpenTerms,
+    });
+  }
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={["top", "left", "right", "bottom"]}>
+    <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
       <View style={styles.header}>
-        <Pressable onPress={onBack} style={styles.backBtn} accessibilityLabel="Back">
-          <Text style={styles.backGlyph}>←</Text>
-        </Pressable>
-        <Text style={styles.headerTitle}>My Profile</Text>
+        <View style={styles.headerLeft}>
+          <Pressable
+            onPress={onBack}
+            style={styles.backBtn}
+            accessibilityLabel="Back"
+          >
+            <FontAwesome5 name="arrow-left" size={16} color={COLORS.onSurface} />
+          </Pressable>
+          <Text style={styles.headerTitle}>My Account</Text>
+        </View>
+        {onOpenEditProfile ? (
+          <Pressable onPress={onOpenEditProfile} hitSlop={8}>
+            <Text style={styles.editProfileLink}>Edit Profile</Text>
+          </Pressable>
+        ) : null}
       </View>
 
       <ScrollView
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
         style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: getBottomBarPadding(insets.bottom, 24) },
+        ]}
+        showsVerticalScrollIndicator={false}
       >
-        <View style={styles.card}>
-          <Text style={styles.name}>{user.fullName}</Text>
-          <Text style={styles.sub}>
-            {user.email || user.mobileNumber || "Customer Account"}
-          </Text>
-          <View style={styles.tierPill}>
-            <Text style={styles.tierText}>{tier.label}</Text>
+        {/* Identity Card */}
+        <View style={styles.identityCard}>
+          <View style={styles.avatarCircle}>
+            <Text style={styles.avatarText}>{initials}</Text>
           </View>
-          <Pressable onPress={onOpenB2BStatus} style={styles.linkBtn}>
-            <Text style={styles.linkBtnText}>View B2B Application Status →</Text>
-          </Pressable>
-          {onOpenQuickOrder ? (
-            <Pressable onPress={onOpenQuickOrder} style={styles.linkBtn}>
-              <Text style={styles.linkBtnText}>B2B Quick Order Pad (SKU) →</Text>
-            </Pressable>
-          ) : null}
-          {onOpenCreditLedger ? (
-            <Pressable onPress={onOpenCreditLedger} style={styles.linkBtn}>
-              <Text style={styles.linkBtnText}>B2B Credit &amp; Ledger →</Text>
-            </Pressable>
-          ) : null}
-          {onOpenNotifications ? (
-            <Pressable onPress={onOpenNotifications} style={styles.linkBtn}>
-              <Text style={styles.linkBtnText}>Notifications &amp; Alerts →</Text>
-            </Pressable>
-          ) : null}
-          {onOpenSavedAddresses ? (
-            <Pressable onPress={onOpenSavedAddresses} style={styles.linkBtn}>
-              <Text style={styles.linkBtnText}>Manage Saved Addresses →</Text>
-            </Pressable>
-          ) : null}
-          {onOpenEditProfile ? (
-            <Pressable onPress={onOpenEditProfile} style={styles.linkBtn}>
-              <Text style={styles.linkBtnText}>Edit Profile &amp; Password →</Text>
-            </Pressable>
-          ) : null}
-          {onOpenHelpSupport ? (
-            <Pressable onPress={onOpenHelpSupport} style={styles.linkBtn}>
-              <Text style={styles.linkBtnText}>Help &amp; RMA Support →</Text>
-            </Pressable>
-          ) : null}
-          {onOpenPreferences ? (
-            <Pressable onPress={onOpenPreferences} style={styles.linkBtn}>
-              <Text style={styles.linkBtnText}>Notification Settings &amp; About →</Text>
-            </Pressable>
-          ) : null}
-          {onOpenSearch ? (
-            <Pressable onPress={onOpenSearch} style={styles.linkBtn}>
-              <Text style={styles.linkBtnText}>Advanced Search (SKU / Brand / Model) →</Text>
-            </Pressable>
-          ) : null}
-          {onOpenCompatibility ? (
-            <Pressable onPress={onOpenCompatibility} style={styles.linkBtn}>
-              <Text style={styles.linkBtnText}>Device Compatibility Checker →</Text>
-            </Pressable>
-          ) : null}
-          {onOpenWallet ? (
-            <Pressable onPress={onOpenWallet} style={styles.linkBtn}>
-              <Text style={styles.linkBtnText}>Wallet &amp; Store Credits →</Text>
-            </Pressable>
-          ) : null}
-          {onOpenCoupons ? (
-            <Pressable onPress={onOpenCoupons} style={styles.linkBtn}>
-              <Text style={styles.linkBtnText}>Coupons &amp; Promo Offers →</Text>
-            </Pressable>
-          ) : null}
-          {onOpenGSTInvoices ? (
-            <Pressable onPress={onOpenGSTInvoices} style={styles.linkBtn}>
-              <Text style={styles.linkBtnText}>B2B GST Tax Invoices →</Text>
-            </Pressable>
-          ) : null}
-          {onOpenBulkQuote ? (
-            <Pressable onPress={onOpenBulkQuote} style={styles.linkBtn}>
-              <Text style={styles.linkBtnText}>Request B2B Bulk Quote →</Text>
-            </Pressable>
-          ) : null}
-          {onOpenCreditLimitRequest ? (
-            <Pressable onPress={onOpenCreditLimitRequest} style={styles.linkBtn}>
-              <Text style={styles.linkBtnText}>Request Credit Limit Increase →</Text>
-            </Pressable>
-          ) : null}
-          {onOpenAccountSettings ? (
-            <Pressable onPress={onOpenAccountSettings} style={styles.linkBtn}>
-              <Text style={styles.linkBtnText}>Account Settings →</Text>
-            </Pressable>
-          ) : null}
-          {onOpenFAQ ? (
-            <Pressable onPress={onOpenFAQ} style={styles.linkBtn}>
-              <Text style={styles.linkBtnText}>FAQs &amp; Help Guides →</Text>
-            </Pressable>
-          ) : null}
-          {onOpenTerms ? (
-            <Pressable onPress={onOpenTerms} style={styles.linkBtn}>
-              <Text style={styles.linkBtnText}>Terms, Privacy &amp; Warranty →</Text>
-            </Pressable>
-          ) : null}
-        </View>
-
-        <View style={styles.card}>
-          <View style={styles.rowBetween}>
-            <Text style={styles.sectionTitle}>Saved Addresses ({addresses.length})</Text>
-            <Pressable onPress={() => setShowAdd((p) => !p)}>
-              <Text style={styles.addLink}>{showAdd ? "Cancel" : "+ Add"}</Text>
-            </Pressable>
-          </View>
-
-          {showAdd ? (
-            <View style={styles.formStack}>
-              <TextInput
-                value={label}
-                onChangeText={setLabel}
-                placeholder="Label (Shop / Home)"
-                style={styles.input}
-              />
-              <TextInput
-                value={line1}
-                onChangeText={setLine1}
-                placeholder="Shop No, Street Address"
-                style={styles.input}
-              />
-              <View style={styles.row2}>
-                <TextInput
-                  value={city}
-                  onChangeText={setCity}
-                  placeholder="City"
-                  style={[styles.input, styles.half]}
-                />
-                <TextInput
-                  value={postalCode}
-                  onChangeText={setPostalCode}
-                  placeholder="6-digit PIN"
-                  keyboardType="number-pad"
-                  maxLength={6}
-                  style={[styles.input, styles.half]}
-                />
+          <View style={styles.identityBody}>
+            <View style={styles.nameRow}>
+              <Text style={styles.userName} numberOfLines={1}>
+                Hey! {user.fullName}
+              </Text>
+              <View style={styles.tierPill}>
+                <Text style={styles.tierPillText}>{tier.label}</Text>
               </View>
-              <Pressable onPress={handleSaveAddress} style={styles.saveBtn}>
-                <Text style={styles.saveBtnText}>Save Address</Text>
-              </Pressable>
             </View>
-          ) : null}
-
-          {addresses.length === 0 ? (
-            <Text style={styles.emptyAddr}>No saved delivery addresses yet.</Text>
-          ) : (
-            addresses.map((addr) => (
-              <View key={addr.id} style={styles.addrBox}>
-                <Text style={styles.addrLabel}>{addr.label}</Text>
-                <Text style={styles.addrLine}>
-                  {addr.line1}, {addr.city} - {addr.postalCode}
-                </Text>
-              </View>
-            ))
-          )}
+            <Text style={styles.identitySub} numberOfLines={1}>
+              {user.businessName ? `${user.businessName} · ` : ""}
+              {user.mobileNumber
+                ? `+91 ${user.mobileNumber}`
+                : user.email || "VRShop1 Member"}
+            </Text>
+            {isB2B && gstNumber ? (
+              <Text style={styles.gstLine}>GSTIN: {gstNumber}</Text>
+            ) : null}
+          </View>
         </View>
 
+        {/* Flipkart-style 2x2 Quick Action Grid */}
+        {quickGridItems.length > 0 && (
+          <View style={styles.quickGrid}>
+            {quickGridItems.map((item) => (
+              <Pressable
+                key={item.key}
+                onPress={item.onPress}
+                style={styles.quickGridCard}
+              >
+                <FontAwesome5
+                  name={item.icon}
+                  size={16}
+                  color={COLORS.primary}
+                />
+                <Text style={styles.quickGridLabel}>{item.label}</Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
+
+        {/* Recently Viewed */}
+        {recentlyViewedItems.length > 0 && (
+          <View style={styles.sectionBlock}>
+            <Text style={styles.sectionHeading}>Recently Viewed</Text>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.recentRow}
+            >
+              {recentlyViewedItems.map((item) => {
+                const price = getApplicablePrice(item, user.customerType);
+                return (
+                  <Pressable
+                    key={item.id}
+                    onPress={() => onSelectProduct?.(item)}
+                    style={styles.recentCard}
+                  >
+                    <View style={styles.recentImageBox}>
+                      {item.imageUrl ? (
+                        <Image
+                          source={{ uri: item.imageUrl }}
+                          style={styles.recentImage}
+                          resizeMode="contain"
+                          accessibilityLabel={item.name}
+                        />
+                      ) : (
+                        <FontAwesome5
+                          name="microchip"
+                          size={22}
+                          color={COLORS.onSurfaceVariant}
+                        />
+                      )}
+                    </View>
+                    <Text style={styles.recentName} numberOfLines={1}>
+                      {item.name}
+                    </Text>
+                    <Text style={styles.recentPrice}>{formatINR(price)}</Text>
+                  </Pressable>
+                );
+              })}
+            </ScrollView>
+          </View>
+        )}
+
+        {/* Account & Profile Settings */}
+        {accountSettingsRows.length > 0 && (
+          <View style={styles.sectionBlock}>
+            <Text style={styles.sectionHeading}>Account Settings</Text>
+            <View style={styles.menuCard}>
+              {accountSettingsRows.map((row, idx) => (
+                <MenuRow
+                  key={row.key}
+                  icon={row.icon}
+                  title={row.title}
+                  subtitle={row.subtitle}
+                  onPress={row.onPress}
+                  isLast={idx === accountSettingsRows.length - 1}
+                />
+              ))}
+            </View>
+          </View>
+        )}
+
+        {/* Want to B2B? */}
+        <View style={styles.sectionBlock}>
+          <Text style={styles.sectionHeading}>B2B &amp; Wholesale</Text>
+          <View style={styles.menuCard}>
+            {b2bRows.map((row, idx) => (
+              <MenuRow
+                key={row.key}
+                icon={row.icon}
+                title={row.title}
+                subtitle={row.subtitle}
+                onPress={row.onPress}
+                isLast={idx === b2bRows.length - 1}
+              />
+            ))}
+          </View>
+        </View>
+
+        {/* Feedback & Information (FAQs & Terms) */}
+        {infoRows.length > 0 && (
+          <View style={styles.sectionBlock}>
+            <Text style={styles.sectionHeading}>Feedback &amp; Information</Text>
+            <View style={styles.menuCard}>
+              {infoRows.map((row, idx) => (
+                <MenuRow
+                  key={row.key}
+                  icon={row.icon}
+                  title={row.title}
+                  subtitle={row.subtitle}
+                  onPress={row.onPress}
+                  isLast={idx === infoRows.length - 1}
+                />
+              ))}
+            </View>
+          </View>
+        )}
+
+        {/* About App Version */}
+        <View style={styles.aboutVersionCard}>
+          <Text style={styles.aboutAppName}>About VRShop1</Text>
+          <Text style={styles.aboutAppVersion}>App Version 1.00</Text>
+        </View>
+
+        {/* Log Out */}
         <Pressable onPress={onLogout} style={styles.logoutBtn}>
-          <Text style={styles.logoutText}>Sign Out</Text>
+          <FontAwesome5
+            name="sign-out-alt"
+            size={15}
+            color={COLORS.onErrorContainer}
+          />
+          <Text style={styles.logoutBtnText}>Log Out</Text>
         </Pressable>
       </ScrollView>
     </SafeAreaView>
@@ -275,12 +467,17 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    justifyContent: "space-between",
     backgroundColor: COLORS.surface,
     paddingHorizontal: 16,
     paddingVertical: 12,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.outlineVariant,
+  },
+  headerLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
   },
   backBtn: {
     width: 36,
@@ -290,76 +487,188 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  backGlyph: { fontSize: 18, fontWeight: "700", color: COLORS.onSurface },
   headerTitle: { fontSize: 17, fontWeight: "700", color: COLORS.onSurface },
+  editProfileLink: { fontSize: 13, fontWeight: "700", color: COLORS.primary },
   scroll: { flex: 1 },
-  scrollContent: { padding: 16, gap: 14 },
-  card: {
+  scrollContent: { padding: 16, gap: 16 },
+  identityCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 14,
     backgroundColor: COLORS.surface,
-    borderRadius: 14,
+    borderRadius: 16,
     padding: 16,
     borderWidth: 1,
     borderColor: COLORS.outlineVariant,
-    gap: 8,
   },
-  name: { fontSize: 18, fontWeight: "800", color: COLORS.onSurface },
-  sub: { fontSize: 13, color: COLORS.onSurfaceVariant },
-  tierPill: {
-    alignSelf: "flex-start",
+  avatarCircle: {
+    width: 52,
+    height: 52,
+    borderRadius: 26,
     backgroundColor: COLORS.primaryContainer,
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 999,
-  },
-  tierText: { fontSize: 11, fontWeight: "700", color: COLORS.onPrimaryContainer },
-  linkBtn: { marginTop: 4 },
-  linkBtnText: { fontSize: 13, fontWeight: "700", color: COLORS.primary },
-  rowBetween: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  sectionTitle: { fontSize: 15, fontWeight: "700", color: COLORS.onSurface },
-  addLink: { fontSize: 13, fontWeight: "700", color: COLORS.primary },
-  formStack: { gap: 8, marginTop: 4 },
-  input: {
-    height: 42,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: COLORS.outlineVariant,
-    backgroundColor: COLORS.surfaceContainerLow,
-    paddingHorizontal: 12,
-    fontSize: 13,
-  },
-  row2: { flexDirection: "row", gap: 8 },
-  half: { flex: 1 },
-  saveBtn: {
-    backgroundColor: COLORS.primary,
-    paddingVertical: 10,
-    borderRadius: 10,
-    alignItems: "center",
-  },
-  saveBtnText: { color: COLORS.onPrimary, fontSize: 13, fontWeight: "700" },
-  emptyAddr: { fontSize: 12, color: COLORS.onSurfaceVariant },
-  addrBox: {
-    backgroundColor: COLORS.surfaceContainerLow,
-    borderRadius: 10,
-    padding: 10,
-    borderWidth: 1,
-    borderColor: COLORS.outlineVariant,
-  },
-  addrLabel: { fontSize: 12, fontWeight: "700", color: COLORS.onSurface },
-  addrLine: { fontSize: 12, color: COLORS.onSurfaceVariant, marginTop: 2 },
-  logoutBtn: {
-    height: 48,
-    borderRadius: 12,
-    backgroundColor: COLORS.errorContainer,
     alignItems: "center",
     justifyContent: "center",
   },
-  logoutText: {
-    color: COLORS.onErrorContainer,
-    fontSize: 14,
+  avatarText: { fontSize: 18, fontWeight: "800", color: COLORS.primary },
+  identityBody: { flex: 1, gap: 3 },
+  nameRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 8,
+  },
+  userName: {
+    flex: 1,
+    fontSize: 16,
+    fontWeight: "800",
+    color: COLORS.onSurface,
+  },
+  tierPill: {
+    backgroundColor: COLORS.primaryContainer,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: 999,
+  },
+  tierPillText: {
+    fontSize: 10,
+    fontWeight: "800",
+    color: COLORS.onPrimaryContainer,
+  },
+  identitySub: { fontSize: 12.5, color: COLORS.onSurfaceVariant },
+  gstLine: {
+    fontSize: 11.5,
     fontWeight: "700",
+    color: COLORS.primary,
+    marginTop: 2,
+  },
+  quickGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 10,
+  },
+  quickGridCard: {
+    width: "48%",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    backgroundColor: COLORS.surface,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: COLORS.outlineVariant,
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+  },
+  quickGridLabel: {
+    fontSize: 13.5,
+    fontWeight: "700",
+    color: COLORS.onSurface,
+  },
+  sectionBlock: {
+    gap: 8,
+  },
+  sectionHeading: {
+    fontSize: 14,
+    fontWeight: "800",
+    color: COLORS.onSurface,
+    paddingHorizontal: 2,
+  },
+  recentRow: {
+    gap: 10,
+  },
+  recentCard: {
+    width: 118,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: COLORS.outlineVariant,
+    padding: 8,
+    gap: 5,
+  },
+  recentImageBox: {
+    width: "100%",
+    height: 76,
+    borderRadius: 8,
+    backgroundColor: "#FFFFFF",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  recentImage: {
+    width: "90%",
+    height: "90%",
+  },
+  recentName: {
+    fontSize: 11.5,
+    fontWeight: "600",
+    color: COLORS.onSurface,
+  },
+  recentPrice: {
+    fontSize: 12.5,
+    fontWeight: "800",
+    color: COLORS.primary,
+  },
+  menuCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: COLORS.outlineVariant,
+    overflow: "hidden",
+  },
+  menuRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 14,
+    paddingVertical: 13,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.outlineVariant,
+  },
+  menuRowLast: { borderBottomWidth: 0 },
+  menuLeft: { flexDirection: "row", alignItems: "center", gap: 12, flex: 1 },
+  menuIconWrap: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: COLORS.surfaceContainerLow,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  menuTextWrap: { flex: 1, gap: 1 },
+  menuTitle: { fontSize: 14, fontWeight: "700", color: COLORS.onSurface },
+  menuSub: { fontSize: 11.5, color: COLORS.onSurfaceVariant },
+  chevron: { marginLeft: 8 },
+  logoutBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    backgroundColor: COLORS.errorContainer,
+    borderRadius: 14,
+    paddingVertical: 14,
+  },
+  aboutVersionCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    backgroundColor: COLORS.surface,
+    borderRadius: 14,
+    paddingHorizontal: 16,
+    paddingVertical: 13,
+    borderWidth: 1,
+    borderColor: COLORS.outlineVariant,
+  },
+  aboutAppName: {
+    fontSize: 13.5,
+    fontWeight: "700",
+    color: COLORS.onSurface,
+  },
+  aboutAppVersion: {
+    fontSize: 12.5,
+    fontWeight: "700",
+    color: COLORS.primary,
+  },
+  logoutBtnText: {
+    fontSize: 14,
+    fontWeight: "800",
+    color: COLORS.onErrorContainer,
   },
 });

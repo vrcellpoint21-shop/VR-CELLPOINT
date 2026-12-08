@@ -1,5 +1,7 @@
-import React, { useState } from "react";
+import FontAwesome5 from "@expo/vector-icons/FontAwesome5";
+import React, { useEffect, useState } from "react";
 import {
+  ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -8,6 +10,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { getApiBaseUrl } from "../lib/api";
 import { COLORS } from "../theme/colors";
 
 interface Coupon {
@@ -20,83 +23,105 @@ interface Coupon {
   minOrderValue?: number;
   maxDiscount?: number;
   expiresAt: string;
-  applicable: boolean;
 }
 
 interface CouponPromosScreenProps {
   cartTotal: number;
+  accessToken?: string;
   appliedCouponCode?: string;
   onBack: () => void;
-  onApplyCoupon: (code: string) => void;
+  onApplyCoupon: (code: string, discountAmount?: number) => void;
   onRemoveCoupon?: () => void;
 }
 
-const SAMPLE_COUPONS: Coupon[] = [
-  {
-    id: "1",
-    code: "FIRST100",
-    title: "First Order Special",
-    description: "Get ₹100 off on your first order",
-    discountType: "fixed",
-    discountValue: 100,
-    minOrderValue: 500,
-    expiresAt: "2024-12-31",
-    applicable: true,
-  },
-  {
-    id: "2",
-    code: "SAVE10",
-    title: "Flat 10% Off",
-    description: "Save 10% on orders above ₹2000",
-    discountType: "percentage",
-    discountValue: 10,
-    minOrderValue: 2000,
-    maxDiscount: 500,
-    expiresAt: "2024-06-30",
-    applicable: true,
-  },
-  {
-    id: "3",
-    code: "DISPLAY20",
-    title: "Display Deals",
-    description: "20% off on all mobile displays",
-    discountType: "percentage",
-    discountValue: 20,
-    minOrderValue: 1000,
-    maxDiscount: 1000,
-    expiresAt: "2024-03-15",
-    applicable: false,
-  },
-  {
-    id: "4",
-    code: "BULK500",
-    title: "Bulk Order Discount",
-    description: "₹500 off on orders above ₹10,000",
-    discountType: "fixed",
-    discountValue: 500,
-    minOrderValue: 10000,
-    expiresAt: "2024-12-31",
-    applicable: false,
-  },
-];
-
 export function CouponPromosScreen({
   cartTotal,
+  accessToken,
   appliedCouponCode,
   onBack,
   onApplyCoupon,
   onRemoveCoupon,
 }: CouponPromosScreenProps) {
   const [couponInput, setCouponInput] = useState("");
+  const [coupons, setCoupons] = useState<Coupon[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [validating, setValidating] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
 
-  const handleApplyCoupon = (code: string) => {
-    if (!code.trim()) {
+  useEffect(() => {
+    const apiBase = getApiBaseUrl();
+    if (!apiBase) {
+      setLoading(false);
+      return;
+    }
+
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 12000);
+    setLoading(true);
+
+    void fetch(`${apiBase}/api/mobile/coupons`, {
+      headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined,
+      signal: controller.signal,
+    })
+      .then(async (res) => {
+        if (!res.ok) return;
+        const json = (await res.json()) as { coupons?: Coupon[] };
+        if (Array.isArray(json.coupons)) {
+          setCoupons(json.coupons);
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        clearTimeout(timeoutId);
+        if (!controller.signal.aborted) setLoading(false);
+      });
+
+    return () => {
+      clearTimeout(timeoutId);
+      controller.abort();
+    };
+  }, [accessToken]);
+
+  const handleApplyCoupon = async (code: string) => {
+    const trimmed = code.trim().toUpperCase();
+    if (!trimmed) {
       setErrorMessage("Please enter a coupon code");
       return;
     }
     setErrorMessage("");
-    onApplyCoupon(code.trim().toUpperCase());
+    const apiBase = getApiBaseUrl();
+    if (!apiBase) {
+      onApplyCoupon(trimmed);
+      return;
+    }
+
+    setValidating(true);
+    try {
+      const res = await fetch(
+        `${apiBase}/api/mobile/coupons?code=${encodeURIComponent(
+          trimmed
+        )}&subtotal=${encodeURIComponent(String(cartTotal))}`,
+        {
+          headers: accessToken
+            ? { Authorization: `Bearer ${accessToken}` }
+            : undefined,
+        }
+      );
+      const json = (await res.json()) as {
+        valid?: boolean;
+        discountAmount?: number;
+        error?: string;
+      };
+      if (!res.ok || !json.valid) {
+        setErrorMessage(json.error ?? "Invalid or inapplicable coupon code.");
+        return;
+      }
+      onApplyCoupon(trimmed, json.discountAmount ?? 0);
+    } catch {
+      setErrorMessage("Unable to verify coupon right now.");
+    } finally {
+      setValidating(false);
+    }
   };
 
   const formatINR = (amount: number) => `₹${amount.toLocaleString("en-IN")}`;
@@ -112,7 +137,7 @@ export function CouponPromosScreen({
     <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
       <View style={styles.header}>
         <Pressable onPress={onBack} style={styles.backBtn} accessibilityLabel="Back">
-          <Text style={styles.backGlyph}>←</Text>
+          <FontAwesome5 name="arrow-left" size={16} color={COLORS.onSurface} />
         </Pressable>
         <Text style={styles.headerTitle}>Apply Coupon</Text>
       </View>
@@ -146,10 +171,13 @@ export function CouponPromosScreen({
               autoCapitalize="characters"
             />
             <Pressable
-              onPress={() => handleApplyCoupon(couponInput)}
+              onPress={() => void handleApplyCoupon(couponInput)}
+              disabled={validating}
               style={styles.applyButton}
             >
-              <Text style={styles.applyButtonText}>Apply</Text>
+              <Text style={styles.applyButtonText}>
+                {validating ? "..." : "Apply"}
+              </Text>
             </Pressable>
           </View>
           {errorMessage ? (
@@ -176,74 +204,88 @@ export function CouponPromosScreen({
         {/* Available Coupons */}
         <View style={styles.couponsSection}>
           <Text style={styles.sectionTitle}>Available Coupons</Text>
-          {SAMPLE_COUPONS.map((coupon) => {
-            const isApplied = appliedCouponCode === coupon.code;
-            return (
-              <View
-                key={coupon.id}
-                style={[
-                  styles.couponCard,
-                  !coupon.applicable && styles.couponCardDisabled,
-                  isApplied && styles.couponCardApplied,
-                ]}
-              >
-                <View style={styles.couponHeader}>
-                  <View
-                    style={[
-                      styles.discountBadge,
-                      !coupon.applicable && styles.discountBadgeDisabled,
-                    ]}
-                  >
-                    <Text style={styles.discountBadgeText}>
-                      {getDiscountText(coupon)}
-                    </Text>
-                  </View>
-                  {isApplied && (
-                    <View style={styles.appliedBadge}>
-                      <Text style={styles.appliedBadgeText}>APPLIED</Text>
-                    </View>
-                  )}
-                </View>
-
-                <Text style={styles.couponTitle}>{coupon.title}</Text>
-                <Text style={styles.couponDescription}>{coupon.description}</Text>
-
-                <View style={styles.couponDetails}>
-                  {coupon.minOrderValue && (
-                    <Text style={styles.couponDetailText}>
-                      • Min order: {formatINR(coupon.minOrderValue)}
-                    </Text>
-                  )}
-                  {coupon.maxDiscount && (
-                    <Text style={styles.couponDetailText}>
-                      • Max discount: {formatINR(coupon.maxDiscount)}
-                    </Text>
-                  )}
-                  <Text style={styles.couponDetailText}>
-                    • Valid till {coupon.expiresAt}
-                  </Text>
-                </View>
-
-                <View style={styles.couponFooter}>
-                  <View style={styles.couponCodeBox}>
-                    <Text style={styles.couponCode}>{coupon.code}</Text>
-                  </View>
-                  {coupon.applicable && !isApplied ? (
-                    <Pressable
-                      onPress={() => handleApplyCoupon(coupon.code)}
-                      style={styles.applySmallButton}
+          {loading ? (
+            <ActivityIndicator color={COLORS.primary} />
+          ) : coupons.length === 0 ? (
+            <Text style={styles.couponDescription}>
+              No active coupons available right now.
+            </Text>
+          ) : (
+            coupons.map((coupon) => {
+              const isApplicable =
+                !coupon.minOrderValue || cartTotal >= coupon.minOrderValue;
+              const isApplied = appliedCouponCode === coupon.code;
+              return (
+                <View
+                  key={coupon.id}
+                  style={[
+                    styles.couponCard,
+                    !isApplicable && styles.couponCardDisabled,
+                    isApplied && styles.couponCardApplied,
+                  ]}
+                >
+                  <View style={styles.couponHeader}>
+                    <View
+                      style={[
+                        styles.discountBadge,
+                        !isApplicable && styles.discountBadgeDisabled,
+                      ]}
                     >
-                      <Text style={styles.applySmallButtonText}>Apply</Text>
-                    </Pressable>
-                  ) : !coupon.applicable ? (
-                    <View style={styles.notApplicableButton}>
-                      <Text style={styles.notApplicableText}>Not Applicable</Text>
+                      <Text style={styles.discountBadgeText}>
+                        {getDiscountText(coupon)}
+                      </Text>
                     </View>
-                  ) : null}
+                    {isApplied && (
+                      <View style={styles.appliedBadge}>
+                        <Text style={styles.appliedBadgeText}>APPLIED</Text>
+                      </View>
+                    )}
+                  </View>
+
+                  <Text style={styles.couponTitle}>{coupon.title}</Text>
+                  <Text style={styles.couponDescription}>{coupon.description}</Text>
+
+                  <View style={styles.couponDetails}>
+                    {coupon.minOrderValue ? (
+                      <Text style={styles.couponDetailText}>
+                        • Min order: {formatINR(coupon.minOrderValue)}
+                      </Text>
+                    ) : null}
+                    {coupon.maxDiscount ? (
+                      <Text style={styles.couponDetailText}>
+                        • Max discount: {formatINR(coupon.maxDiscount)}
+                      </Text>
+                    ) : null}
+                    <Text style={styles.couponDetailText}>
+                      • Valid till {coupon.expiresAt}
+                    </Text>
+                  </View>
+
+                  <View style={styles.couponFooter}>
+                    <View style={styles.couponCodeBox}>
+                      <Text style={styles.couponCode}>{coupon.code}</Text>
+                    </View>
+                    {isApplicable && !isApplied ? (
+                      <Pressable
+                        onPress={() => void handleApplyCoupon(coupon.code)}
+                        style={styles.applySmallButton}
+                      >
+                        <Text style={styles.applySmallButtonText}>Apply</Text>
+                      </Pressable>
+                    ) : !isApplicable ? (
+                      <View style={styles.notApplicableButton}>
+                        <Text style={styles.notApplicableText}>
+                          {coupon.minOrderValue
+                            ? `Min ${formatINR(coupon.minOrderValue)}`
+                            : "Not Applicable"}
+                        </Text>
+                      </View>
+                    ) : null}
+                  </View>
                 </View>
-              </View>
-            );
-          })}
+              );
+            })
+          )}
         </View>
       </ScrollView>
     </SafeAreaView>

@@ -53,12 +53,12 @@ export async function POST(request: Request) {
     const [accessToken, refreshToken] = await Promise.all([
       signCustomerAccessToken({
         sub: customer.id,
-        email: customer.email,
+        email: customer.email ?? "",
         customerType: customer.customerType,
       }),
       signCustomerRefreshToken({
         sub: customer.id,
-        email: customer.email,
+        email: customer.email ?? "",
         customerType: customer.customerType,
       }),
     ]);
@@ -69,7 +69,7 @@ export async function POST(request: Request) {
       user: {
         id: customer.id,
         fullName: customer.fullName,
-        email: customer.email,
+        email: customer.email ?? "",
         mobileNumber: customer.mobileNumber,
         customerType: customer.customerType,
         businessName: customer.b2bApplication?.businessName,

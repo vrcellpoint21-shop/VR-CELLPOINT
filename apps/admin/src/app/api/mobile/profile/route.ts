@@ -21,7 +21,7 @@ const addressSchema = z.object({
 const patchProfileSchema = z
   .object({
     fullName: z.string().trim().min(2).optional(),
-    email: z.string().trim().email().optional(),
+    email: z.union([z.literal(""), z.string().trim().email()]).optional(),
     currentPassword: z.string().optional(),
     newPassword: z.string().min(8).optional(),
   })
@@ -98,7 +98,7 @@ export async function PATCH(request: Request) {
   const { fullName, email, currentPassword, newPassword } = parsed.data;
 
   // Nothing to update
-  if (!fullName && !email && !newPassword) {
+  if (fullName === undefined && email === undefined && !newPassword) {
     return NextResponse.json(
       { error: "No fields to update." },
       { status: 400 }
@@ -134,7 +134,7 @@ export async function PATCH(request: Request) {
   }
 
   // Email uniqueness check
-  if (email && email.toLowerCase() !== customer.email.toLowerCase()) {
+  if (email && email.toLowerCase() !== (customer.email ?? "").toLowerCase()) {
     const conflict = await prisma.customer.findUnique({
       where: { email: email.toLowerCase() },
       select: { id: true },
@@ -149,7 +149,7 @@ export async function PATCH(request: Request) {
 
   const updateData: Record<string, unknown> = {};
   if (fullName) updateData.fullName = fullName;
-  if (email) updateData.email = email.toLowerCase();
+  if (email !== undefined) updateData.email = email ? email.toLowerCase() : null;
   if (newPassword) updateData.passwordHash = await hashPassword(newPassword);
 
   const updated = await prisma.customer.update({
@@ -206,4 +206,90 @@ export async function POST(request: Request) {
   });
 
   return NextResponse.json({ address: created }, { status: 201 });
+}
+
+const patchAddressSchema = z.object({
+  addressId: z.string().trim().min(1),
+  isDefault: z.boolean().optional(),
+  label: z.string().trim().min(1).optional(),
+  recipientName: z.string().trim().min(2).optional(),
+  phone: z.string().trim().min(10).optional(),
+  line1: z.string().trim().min(3).optional(),
+  line2: z.string().trim().optional().nullable(),
+  city: z.string().trim().min(2).optional(),
+  state: z.string().trim().min(2).optional(),
+  postalCode: z.string().trim().regex(/^\d{6}$/).optional(),
+});
+
+export async function PUT(request: Request) {
+  const bearerToken = getBearerToken(request);
+  if (!bearerToken) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const verified = await verifyCustomerToken(bearerToken, "access");
+  if (!verified) {
+    return NextResponse.json({ error: "Invalid token" }, { status: 401 });
+  }
+
+  const raw = await request.json().catch(() => null);
+  const parsed = patchAddressSchema.safeParse(raw);
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message ?? "Invalid address update" },
+      { status: 400 }
+    );
+  }
+
+  const existing = await prisma.customerAddress.findFirst({
+    where: { id: parsed.data.addressId, customerId: verified.sub },
+    select: { id: true },
+  });
+  if (!existing) {
+    return NextResponse.json({ error: "Address not found." }, { status: 404 });
+  }
+
+  const { addressId, ...fields } = parsed.data;
+  const updated = await prisma.$transaction(async (tx) => {
+    if (fields.isDefault) {
+      await tx.customerAddress.updateMany({
+        where: { customerId: verified.sub },
+        data: { isDefault: false },
+      });
+    }
+    return tx.customerAddress.update({
+      where: { id: addressId },
+      data: fields,
+    });
+  });
+
+  return NextResponse.json({ address: updated });
+}
+
+export async function DELETE(request: Request) {
+  const bearerToken = getBearerToken(request);
+  if (!bearerToken) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+  const verified = await verifyCustomerToken(bearerToken, "access");
+  if (!verified) {
+    return NextResponse.json({ error: "Invalid token" }, { status: 401 });
+  }
+
+  const { searchParams } = new URL(request.url);
+  const addressId = searchParams.get("addressId")?.trim() ?? "";
+  if (!addressId) {
+    return NextResponse.json(
+      { error: "addressId is required." },
+      { status: 400 }
+    );
+  }
+
+  const deleted = await prisma.customerAddress.deleteMany({
+    where: { id: addressId, customerId: verified.sub },
+  });
+  if (deleted.count === 0) {
+    return NextResponse.json({ error: "Address not found." }, { status: 404 });
+  }
+
+  return NextResponse.json({ deleted: true, addressId });
 }

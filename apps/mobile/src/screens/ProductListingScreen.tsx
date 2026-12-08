@@ -1,3 +1,4 @@
+import FontAwesome5 from "@expo/vector-icons/FontAwesome5";
 import React, { useState } from "react";
 import {
   ActivityIndicator,
@@ -75,14 +76,6 @@ export function ProductListingScreen({
         </Text>
         <View style={styles.gridFooter}>
           <Text style={styles.gridPrice}>{formatINR(applicablePrice)}</Text>
-          <Text
-            style={[
-              styles.stockLabel,
-              inStock ? styles.stockIn : styles.stockOut,
-            ]}
-          >
-            {inStock ? "In Stock" : "Out"}
-          </Text>
         </View>
       </Pressable>
     );
@@ -110,14 +103,6 @@ export function ProductListingScreen({
           </Text>
           <View style={styles.listFooter}>
             <Text style={styles.listPrice}>{formatINR(applicablePrice)}</Text>
-            <Text
-              style={[
-                styles.stockLabel,
-                inStock ? styles.stockIn : styles.stockOut,
-              ]}
-            >
-              {inStock ? "In Stock" : "Out of Stock"}
-            </Text>
           </View>
         </View>
       </Pressable>
@@ -128,7 +113,7 @@ export function ProductListingScreen({
     <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
       <View style={styles.header}>
         <Pressable onPress={onBack} style={styles.backBtn} accessibilityLabel="Back">
-          <Text style={styles.backGlyph}>←</Text>
+          <FontAwesome5 name="arrow-left" size={16} color={COLORS.onSurface} />
         </Pressable>
         <View style={styles.headerContent}>
           <Text style={styles.headerTitle}>{title}</Text>

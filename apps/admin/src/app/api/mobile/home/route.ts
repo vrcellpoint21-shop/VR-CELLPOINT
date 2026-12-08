@@ -35,46 +35,67 @@ export async function GET(request: Request) {
       }
     }
 
-    const [banners, categories, brands, products] = await Promise.all([
-      prisma.banner.findMany({
-        where: { isActive: true },
-        orderBy: { sortOrder: "asc" },
-        take: 5,
-      }),
-      prisma.category.findMany({
-        where: { isActive: true, parentId: null },
-        orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
-        take: 8,
-      }),
-      prisma.mobileBrand.findMany({
-        where: { isActive: true },
-        orderBy: { name: "asc" },
-        take: 12,
-      }),
-      prisma.product.findMany({
-        where: { isActive: true },
-        include: {
-          brand: { select: { name: true } },
-          category: { select: { name: true } },
-          inventory: { select: { quantity: true } },
-          images: {
-            where: { isPrimary: true },
-            take: 1,
-            select: { url: true },
+    const [banners, categories, mobileBrands, spareBrands, products, bannerPlacementSetting] =
+      await Promise.all([
+        prisma.banner.findMany({
+          where: { isActive: true },
+          orderBy: [{ sortOrder: "asc" }, { createdAt: "desc" }],
+          take: 20,
+        }),
+        prisma.category.findMany({
+          where: { isActive: true, parentId: null },
+          orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+          take: 24,
+        }),
+        prisma.mobileBrand.findMany({
+          where: { isActive: true },
+          orderBy: { name: "asc" },
+          take: 24,
+        }),
+        prisma.brand.findMany({
+          where: { isActive: true },
+          select: { id: true, name: true, slug: true, logoUrl: true },
+          orderBy: { name: "asc" },
+        }),
+        prisma.product.findMany({
+          where: {
+            isActive: true,
+            brand: { isActive: true },
+            category: { isActive: true },
           },
-          compatibility: {
-            include: {
-              mobileModel: {
-                include: { mobileBrand: { select: { name: true } } },
-              },
+          include: {
+            brand: { select: { name: true } },
+            category: { select: { name: true } },
+            inventory: { select: { quantity: true } },
+            images: {
+              where: { isPrimary: true },
+              take: 1,
+              select: { url: true },
             },
-            take: 2,
+            compatibility: {
+              include: {
+                mobileModel: {
+                  include: { mobileBrand: { select: { name: true } } },
+                },
+              },
+              take: 2,
+            },
           },
-        },
-        orderBy: { createdAt: "desc" },
-        take: 24,
-      }),
-    ]);
+          orderBy: { createdAt: "desc" },
+          take: 24,
+        }),
+        prisma.appSetting.findUnique({
+          where: { key: "banner_placements" },
+          select: { value: true },
+        }),
+      ]);
+
+    const bannerPlacements =
+      bannerPlacementSetting &&
+      typeof bannerPlacementSetting.value === "object" &&
+      bannerPlacementSetting.value !== null
+        ? (bannerPlacementSetting.value as Record<string, string>)
+        : {};
 
     const mapProduct = (p: (typeof products)[number]) => {
       const wholesale = filterWholesalePriceForCustomer(
@@ -103,8 +124,53 @@ export async function GET(request: Request) {
       };
     };
 
-    const bestSellers = products.filter((p) => p.isBestSeller).map(mapProduct);
-    const newArrivals = products.filter((p) => p.isNewArrival).map(mapProduct);
+    const flaggedBestSellers = products.filter((p) => p.isBestSeller);
+    const flaggedNewArrivals = products.filter((p) => p.isNewArrival);
+    const bestSellers = (
+      flaggedBestSellers.length > 0 ? flaggedBestSellers : products
+    )
+      .slice(0, 12)
+      .map(mapProduct);
+    const newArrivals = (
+      flaggedNewArrivals.length > 0 ? flaggedNewArrivals : products
+    )
+      .slice(0, 12)
+      .map(mapProduct);
+
+    const spareLogoBySlug = new Map(
+      spareBrands.map((b) => [b.slug.toLowerCase(), b.logoUrl])
+    );
+    const spareLogoByName = new Map(
+      spareBrands.map((b) => [b.name.trim().toLowerCase(), b.logoUrl])
+    );
+
+    const mergedBrandsMap = new Map<
+      string,
+      { id: string; name: string; logoUrl: string | null }
+    >();
+    for (const mb of mobileBrands) {
+      const resolvedLogo =
+        mb.logoUrl ??
+        spareLogoBySlug.get(mb.slug.toLowerCase()) ??
+        spareLogoByName.get(mb.name.trim().toLowerCase()) ??
+        null;
+      mergedBrandsMap.set(mb.name.trim().toLowerCase(), {
+        id: mb.id,
+        name: mb.name,
+        logoUrl: resolvedLogo,
+      });
+    }
+    for (const sb of spareBrands) {
+      const key = sb.name.trim().toLowerCase();
+      if (!mergedBrandsMap.has(key) && sb.logoUrl) {
+        mergedBrandsMap.set(key, {
+          id: sb.id,
+          name: sb.name,
+          logoUrl: sb.logoUrl,
+        });
+      }
+    }
+    const mergedBrands = Array.from(mergedBrandsMap.values());
 
     return NextResponse.json({
       banners:
@@ -115,6 +181,9 @@ export async function GET(request: Request) {
               title: b.title,
               subtitle: b.subtitle ?? "",
               imageUrl: b.imageUrl,
+              placement: bannerPlacements[b.id] ?? "HERO_CAROUSEL",
+              targetType: b.targetType,
+              targetValue: b.targetValue,
               ctaLabel: "Browse Catalog",
             }))
           : [
@@ -123,6 +192,7 @@ export async function GET(request: Request) {
                 badge: "GENUINE SPARES",
                 title: "Quality Mobile Spare Parts",
                 subtitle: "OEM-grade displays, batteries & boards with fast dispatch",
+                placement: "HERO_CAROUSEL",
                 ctaLabel: "Browse Catalog",
               },
             ],
@@ -133,10 +203,7 @@ export async function GET(request: Request) {
         iconName: "smartphone",
         accentBg: "#DBEAFE",
       })),
-      brands: brands.map((b) => ({
-        id: b.id,
-        name: b.name,
-      })),
+      brands: mergedBrands,
       bestSellers,
       newArrivals,
       recentlyViewed: [],

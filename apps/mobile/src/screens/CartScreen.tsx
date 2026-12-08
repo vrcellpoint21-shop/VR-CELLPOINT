@@ -1,5 +1,7 @@
+import FontAwesome5 from "@expo/vector-icons/FontAwesome5";
 import React from "react";
 import {
+  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -37,7 +39,7 @@ export function CartScreen({
     <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
       <View style={styles.header}>
         <Pressable onPress={onBack} style={styles.backBtn} accessibilityLabel="Back">
-          <Text style={styles.backGlyph}>←</Text>
+          <FontAwesome5 name="arrow-left" size={16} color={COLORS.onSurface} />
         </Pressable>
         <View>
           <Text style={styles.headerTitle}>Shopping Cart</Text>
@@ -54,12 +56,6 @@ export function CartScreen({
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.noticeCard}>
-          <Text style={styles.noticeText}>
-            Prices &amp; stock availability are revalidated by VRShop1 servers before order placement.
-          </Text>
-        </View>
-
         {items.length === 0 ? (
           <View style={styles.emptyCard}>
             <Text style={styles.emptyTitle}>Your shopping cart is empty</Text>
@@ -74,31 +70,31 @@ export function CartScreen({
           <>
             {items.map((item) => {
               const unitPrice = getApplicablePrice(item.product, customerType);
-              const stockUnavailable =
-                item.product.stockQty <= 0 ||
-                item.quantity > item.product.stockQty;
-              const priceChanged =
-                item.product.mrp != null &&
-                item.product.mrp > unitPrice &&
-                !stockUnavailable;
               return (
                 <View key={item.product.id} style={styles.itemCard}>
                   <View style={styles.itemHeader}>
+                    <View style={styles.itemImageBox}>
+                      {item.product.imageUrl ? (
+                        <Image
+                          source={{ uri: item.product.imageUrl }}
+                          style={styles.itemImage}
+                          resizeMode="contain"
+                          accessibilityLabel={item.product.name}
+                        />
+                      ) : (
+                        <FontAwesome5
+                          name="microchip"
+                          size={22}
+                          color={COLORS.onSurfaceVariant}
+                        />
+                      )}
+                    </View>
                     <View style={styles.itemInfo}>
                       <Text style={styles.itemSku}>{item.product.sku}</Text>
                       <Text style={styles.itemName}>{item.product.name}</Text>
                       <Text style={styles.itemCompat}>
                         {item.product.compatibility}
                       </Text>
-                      {stockUnavailable ? (
-                        <Text style={styles.stockWarnText}>
-                          Stock unavailable ({item.product.stockQty} left)
-                        </Text>
-                      ) : priceChanged ? (
-                        <Text style={styles.priceNoticeText}>
-                          Price updated for your tier
-                        </Text>
-                      ) : null}
                     </View>
                     <Pressable
                       onPress={() => onRemoveItem(item.product.id)}
@@ -278,6 +274,21 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.outlineVariant,
     gap: 12,
+  },
+  itemImageBox: {
+    width: 68,
+    height: 68,
+    borderRadius: 10,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: COLORS.outlineVariant,
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 4,
+  },
+  itemImage: {
+    width: "100%",
+    height: "100%",
   },
   itemHeader: {
     flexDirection: "row",

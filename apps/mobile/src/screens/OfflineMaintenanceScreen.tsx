@@ -1,11 +1,16 @@
+import FontAwesome5 from "@expo/vector-icons/FontAwesome5";
 import React, { useState } from "react";
 import {
+  ActivityIndicator,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { getApiBaseUrl } from "../lib/api";
+import { getBottomBarPadding } from "../lib/safe-area";
 import { COLORS } from "../theme/colors";
 
 type ScreenMode = "offline" | "maintenance" | "error";
@@ -21,312 +26,220 @@ export function OfflineMaintenanceScreen({
   onRetry,
   onContactSupport,
 }: OfflineMaintenanceScreenProps) {
-  const [currentMode, setCurrentMode] = useState<ScreenMode>(mode);
+  const insets = useSafeAreaInsets();
+  const [checking, setChecking] = useState(false);
+  const [statusNote, setStatusNote] = useState<string | null>(null);
 
-  const renderContent = () => {
-    switch (currentMode) {
-      case "offline":
-        return (
-          <View style={styles.contentContainer}>
-            <View style={styles.iconCircle}>
-              <Text style={styles.icon}>📡</Text>
-            </View>
-            <Text style={styles.title}>No Internet Connection</Text>
-            <Text style={styles.description}>
-              Looks like you're offline. Please check your internet connection and try
-              again.
-            </Text>
-            <View style={styles.tipCard}>
-              <Text style={styles.tipTitle}>💡 Quick Tips</Text>
-              <Text style={styles.tipText}>
-                • Check if WiFi or mobile data is enabled{"\n"}
-                • Try switching between WiFi and mobile data{"\n"}
-                • Move to a location with better signal
-              </Text>
-            </View>
-            <Pressable onPress={onRetry} style={styles.primaryButton}>
-              <Text style={styles.primaryButtonText}>Retry Connection</Text>
-            </Pressable>
-            <Pressable onPress={onContactSupport} style={styles.secondaryButton}>
-              <Text style={styles.secondaryButtonText}>Contact Support</Text>
-            </Pressable>
-          </View>
-        );
+  const handleRetryConnection = async () => {
+    setStatusNote(null);
+    const apiBase = getApiBaseUrl();
+    if (!apiBase) {
+      onRetry?.();
+      return;
+    }
 
-      case "maintenance":
-        return (
-          <View style={styles.contentContainer}>
-            <View style={styles.iconCircle}>
-              <Text style={styles.icon}>🔧</Text>
-            </View>
-            <Text style={styles.title}>Under Maintenance</Text>
-            <Text style={styles.description}>
-              We're currently performing scheduled maintenance to improve your
-              experience. We'll be back shortly.
-            </Text>
-            <View style={styles.infoCard}>
-              <Text style={styles.infoTitle}>⏱️ Expected Duration</Text>
-              <Text style={styles.infoText}>
-                Maintenance usually takes 30-60 minutes. We appreciate your patience.
-              </Text>
-            </View>
-            <View style={styles.statusCard}>
-              <Text style={styles.statusLabel}>Status:</Text>
-              <View style={styles.statusDot} />
-              <Text style={styles.statusText}>Maintenance in Progress</Text>
-            </View>
-            <Pressable onPress={onRetry} style={styles.primaryButton}>
-              <Text style={styles.primaryButtonText}>Check Status</Text>
-            </Pressable>
-            <Pressable onPress={onContactSupport} style={styles.secondaryButton}>
-              <Text style={styles.secondaryButtonText}>Get Updates</Text>
-            </Pressable>
-          </View>
-        );
-
-      case "error":
-        return (
-          <View style={styles.contentContainer}>
-            <View style={[styles.iconCircle, styles.iconCircleError]}>
-              <Text style={styles.icon}>⚠️</Text>
-            </View>
-            <Text style={styles.title}>Oops! Something went wrong</Text>
-            <Text style={styles.description}>
-              We're experiencing technical difficulties. Our team has been notified and
-              is working on a fix.
-            </Text>
-            <View style={styles.errorCard}>
-              <Text style={styles.errorCode}>Error Code: ERR_500</Text>
-              <Text style={styles.errorMessage}>
-                Internal Server Error - Please try again later
-              </Text>
-            </View>
-            <Pressable onPress={onRetry} style={styles.primaryButton}>
-              <Text style={styles.primaryButtonText}>Try Again</Text>
-            </Pressable>
-            <Pressable onPress={onContactSupport} style={styles.secondaryButton}>
-              <Text style={styles.secondaryButtonText}>Report Issue</Text>
-            </Pressable>
-          </View>
-        );
-
-      default:
-        return null;
+    setChecking(true);
+    try {
+      const res = await fetch(`${apiBase}/api/health`);
+      if (res.ok) {
+        onRetry?.();
+        return;
+      }
+      setStatusNote(
+        `Server returned status ${res.status}. Please try again shortly.`
+      );
+    } catch {
+      setStatusNote("Still unable to reach VRShop1 servers. Check your network.");
+    } finally {
+      setChecking(false);
     }
   };
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={["top", "left", "right", "bottom"]}>
-      {/* Demo Mode Switcher (remove in production) */}
-      <View style={styles.demoSwitcher}>
-        <Text style={styles.demoLabel}>Demo Mode:</Text>
-        {(["offline", "maintenance", "error"] as ScreenMode[]).map((m) => {
-          const active = currentMode === m;
-          return (
-            <Pressable
-              key={m}
-              onPress={() => setCurrentMode(m)}
-              style={[styles.demoChip, active && styles.demoChipActive]}
-            >
-              <Text style={[styles.demoChipText, active && styles.demoChipTextActive]}>
-                {m}
-              </Text>
-            </Pressable>
-          );
-        })}
+    <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
+      <View style={styles.header}>
+        {onRetry ? (
+          <Pressable
+            onPress={onRetry}
+            style={styles.backBtn}
+            accessibilityLabel="Back to Home"
+          >
+            <FontAwesome5 name="arrow-left" size={16} color={COLORS.onSurface} />
+          </Pressable>
+        ) : null}
+        <Text style={styles.headerTitle}>Connection &amp; Maintenance</Text>
       </View>
 
-      <View style={styles.container}>{renderContent()}</View>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: getBottomBarPadding(insets.bottom, 24) },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        {statusNote ? (
+          <View style={styles.statusBanner}>
+            <Text style={styles.statusBannerText}>{statusNote}</Text>
+          </View>
+        ) : null}
+
+        {/* No Internet Connection State */}
+        <View style={styles.card}>
+          <View style={[styles.iconCircle, styles.iconCircleError]}>
+            <FontAwesome5 name="wifi" size={26} color={COLORS.error} />
+          </View>
+          <Text style={styles.cardTitle}>
+            {mode === "error"
+              ? "Connection Interrupted"
+              : "No Internet Connection"}
+          </Text>
+          <Text style={styles.cardDesc}>
+            Check your Wi-Fi or mobile data to load live spare part stock and
+            wholesale pricing.
+          </Text>
+          <Pressable
+            onPress={handleRetryConnection}
+            disabled={checking}
+            style={styles.primaryBtn}
+          >
+            {checking ? (
+              <ActivityIndicator color={COLORS.onPrimary} />
+            ) : (
+              <Text style={styles.primaryBtnText}>↻ Retry Connection</Text>
+            )}
+          </Pressable>
+        </View>
+
+        {/* Scheduled Maintenance State */}
+        <View style={styles.card}>
+          <View style={[styles.iconCircle, styles.iconCircleWarning]}>
+            <FontAwesome5 name="tools" size={26} color={COLORS.warning} />
+          </View>
+          <Text style={styles.cardTitle}>Scheduled Maintenance</Text>
+          <Text style={styles.cardDesc}>
+            VRShop1 is updating warehouse stock. Live ordering resumes shortly.
+          </Text>
+          <View style={styles.etaBox}>
+            <Text style={styles.etaLabel}>Status</Text>
+            <Text style={styles.etaValue}>Warehouse Sync</Text>
+          </View>
+          {onContactSupport ? (
+            <Pressable onPress={onContactSupport} style={styles.secondaryBtn}>
+              <Text style={styles.secondaryBtnText}>
+                Contact Urgent B2B Desk
+              </Text>
+            </Pressable>
+          ) : null}
+        </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
-  demoSwitcher: {
+  safeArea: { flex: 1, backgroundColor: COLORS.background },
+  header: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
+    gap: 12,
     paddingHorizontal: 16,
     paddingVertical: 12,
     backgroundColor: COLORS.surface,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.outlineVariant,
   },
-  demoLabel: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: COLORS.onSurfaceVariant,
-  },
-  demoChip: {
-    paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 6,
+  backBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
     backgroundColor: COLORS.surfaceContainerLow,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  backGlyph: { fontSize: 18, fontWeight: "700", color: COLORS.onSurface },
+  headerTitle: { fontSize: 17, fontWeight: "700", color: COLORS.onSurface },
+  scroll: { flex: 1 },
+  scrollContent: { padding: 16, gap: 16 },
+  statusBanner: {
+    backgroundColor: COLORS.errorContainer,
+    borderRadius: 12,
+    padding: 12,
+  },
+  statusBannerText: {
+    color: COLORS.onErrorContainer,
+    fontSize: 13,
+    fontWeight: "600",
+    textAlign: "center",
+  },
+  card: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 20,
+    padding: 24,
     borderWidth: 1,
     borderColor: COLORS.outlineVariant,
-  },
-  demoChipActive: {
-    backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
-  },
-  demoChipText: {
-    fontSize: 11,
-    fontWeight: "600",
-    color: COLORS.onSurface,
-  },
-  demoChipTextActive: {
-    color: COLORS.onPrimary,
-  },
-  container: {
-    flex: 1,
-    justifyContent: "center",
-    paddingHorizontal: 24,
-  },
-  contentContainer: {
     alignItems: "center",
-    gap: 16,
+    gap: 12,
   },
   iconCircle: {
-    width: 100,
-    height: 100,
-    borderRadius: 50,
-    backgroundColor: COLORS.primaryContainer,
+    width: 64,
+    height: 64,
+    borderRadius: 32,
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 8,
   },
-  iconCircleError: {
-    backgroundColor: COLORS.errorContainer,
-  },
-  icon: {
-    fontSize: 56,
-  },
-  title: {
-    fontSize: 22,
-    fontWeight: "800",
+  iconCircleError: { backgroundColor: COLORS.errorContainer },
+  iconCircleWarning: { backgroundColor: COLORS.warningContainer },
+  iconGlyph: { fontSize: 28 },
+  cardTitle: {
+    fontSize: 18,
+    fontWeight: "700",
     color: COLORS.onSurface,
     textAlign: "center",
   },
-  description: {
-    fontSize: 15,
+  cardDesc: {
+    fontSize: 13,
     color: COLORS.onSurfaceVariant,
     textAlign: "center",
-    lineHeight: 22,
-    paddingHorizontal: 16,
-  },
-  tipCard: {
-    backgroundColor: COLORS.infoContainer,
-    borderRadius: 14,
-    padding: 16,
-    gap: 8,
-    width: "100%",
-    marginTop: 8,
-  },
-  tipTitle: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: COLORS.onInfoContainer,
-  },
-  tipText: {
-    fontSize: 13,
-    color: COLORS.onInfoContainer,
-    lineHeight: 20,
-  },
-  infoCard: {
-    backgroundColor: COLORS.warningContainer,
-    borderRadius: 14,
-    padding: 16,
-    gap: 6,
-    width: "100%",
-    marginTop: 8,
-  },
-  infoTitle: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: COLORS.onWarningContainer,
-  },
-  infoText: {
-    fontSize: 13,
-    color: COLORS.onWarningContainer,
     lineHeight: 19,
   },
-  statusCard: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    backgroundColor: COLORS.surface,
-    borderRadius: 10,
-    paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderWidth: 1,
-    borderColor: COLORS.outlineVariant,
-  },
-  statusLabel: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: COLORS.onSurfaceVariant,
-  },
-  statusDot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: COLORS.warning,
-  },
-  statusText: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: COLORS.onSurface,
-  },
-  errorCard: {
-    backgroundColor: COLORS.errorContainer,
-    borderRadius: 14,
-    padding: 16,
-    gap: 6,
+  primaryBtn: {
     width: "100%",
-    marginTop: 8,
-  },
-  errorCode: {
-    fontSize: 12,
-    fontWeight: "800",
-    color: COLORS.error,
-    fontFamily: "monospace",
-  },
-  errorMessage: {
-    fontSize: 13,
-    color: COLORS.onErrorContainer,
-    lineHeight: 19,
-  },
-  primaryButton: {
-    backgroundColor: COLORS.primary,
-    paddingVertical: 14,
-    paddingHorizontal: 32,
+    height: 46,
     borderRadius: 12,
+    backgroundColor: COLORS.primary,
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 4,
+  },
+  primaryBtnText: { fontSize: 14, fontWeight: "700", color: COLORS.onPrimary },
+  etaBox: {
     width: "100%",
-    marginTop: 16,
-  },
-  primaryButtonText: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: COLORS.onPrimary,
-    textAlign: "center",
-  },
-  secondaryButton: {
-    backgroundColor: COLORS.surface,
-    paddingVertical: 12,
-    paddingHorizontal: 32,
-    borderRadius: 10,
+    backgroundColor: COLORS.surfaceContainerLow,
+    borderRadius: 12,
     borderWidth: 1,
     borderColor: COLORS.outlineVariant,
-    width: "100%",
+    padding: 12,
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
   },
-  secondaryButtonText: {
-    fontSize: 14,
+  etaLabel: { fontSize: 12, color: COLORS.onSurfaceVariant },
+  etaValue: {
+    fontSize: 13,
     fontWeight: "700",
     color: COLORS.primary,
-    textAlign: "center",
+    fontVariant: ["tabular-nums"],
   },
+  secondaryBtn: {
+    width: "100%",
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.outlineVariant,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  secondaryBtnText: { fontSize: 13, fontWeight: "700", color: COLORS.onSurface },
 });

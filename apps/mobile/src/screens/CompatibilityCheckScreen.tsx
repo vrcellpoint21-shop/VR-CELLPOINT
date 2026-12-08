@@ -1,3 +1,4 @@
+import FontAwesome5 from "@expo/vector-icons/FontAwesome5";
 import React, { useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -172,7 +173,7 @@ export function CompatibilityCheckScreen({
       {/* Header */}
       <View style={styles.header}>
         <Pressable onPress={onBack} style={styles.backBtn} accessibilityLabel="Back">
-          <Text style={styles.backGlyph}>←</Text>
+          <FontAwesome5 name="arrow-left" size={16} color={COLORS.onSurface} />
         </Pressable>
         <View>
           <Text style={styles.headerTitle}>Compatibility &amp; Warranty</Text>

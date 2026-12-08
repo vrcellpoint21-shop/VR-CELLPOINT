@@ -1,3 +1,4 @@
+import FontAwesome5 from "@expo/vector-icons/FontAwesome5";
 import React from "react";
 import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -28,7 +29,7 @@ export function NotificationsScreen({
       <View style={styles.header}>
         <View style={styles.headerLeft}>
           <Pressable onPress={onBack} style={styles.backBtn} accessibilityLabel="Back">
-            <Text style={styles.backGlyph}>←</Text>
+            <FontAwesome5 name="arrow-left" size={16} color={COLORS.onSurface} />
           </Pressable>
           <Text style={styles.headerTitle}>Notifications</Text>
         </View>

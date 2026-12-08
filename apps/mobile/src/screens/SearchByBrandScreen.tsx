@@ -1,5 +1,8 @@
-import React, { useState } from "react";
+import FontAwesome5 from "@expo/vector-icons/FontAwesome5";
+import React, { useEffect, useState } from "react";
 import {
+  ActivityIndicator,
+  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -8,53 +11,63 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { HomeBrand } from "../lib/home";
 import { COLORS } from "../theme/colors";
-
-interface Brand {
-  id: string;
-  name: string;
-  productCount: number;
-  popular: boolean;
-}
+import { fetchHomePayload, getCachedHomeBrands } from "./HomeScreen";
 
 interface SearchByBrandScreenProps {
+  accessToken?: string;
   onSelectBrand: (brandName: string) => void;
   onBack: () => void;
 }
 
-const BRANDS: Brand[] = [
-  { id: "1", name: "Apple", productCount: 245, popular: true },
-  { id: "2", name: "Samsung", productCount: 312, popular: true },
-  { id: "3", name: "Xiaomi", productCount: 198, popular: true },
-  { id: "4", name: "Oppo", productCount: 156, popular: true },
-  { id: "5", name: "Vivo", productCount: 142, popular: true },
-  { id: "6", name: "Realme", productCount: 134, popular: true },
-  { id: "7", name: "OnePlus", productCount: 89, popular: false },
-  { id: "8", name: "Motorola", productCount: 76, popular: false },
-  { id: "9", name: "Nokia", productCount: 54, popular: false },
-  { id: "10", name: "Google", productCount: 45, popular: false },
-  { id: "11", name: "Poco", productCount: 67, popular: false },
-  { id: "12", name: "Infinix", productCount: 42, popular: false },
-  { id: "13", name: "Tecno", productCount: 38, popular: false },
-  { id: "14", name: "Asus", productCount: 31, popular: false },
-  { id: "15", name: "LG", productCount: 28, popular: false },
-];
-
-export function SearchByBrandScreen({ onSelectBrand, onBack }: SearchByBrandScreenProps) {
+export function SearchByBrandScreen({
+  accessToken,
+  onSelectBrand,
+  onBack,
+}: SearchByBrandScreenProps) {
   const [searchQuery, setSearchQuery] = useState("");
+  const [brands, setBrands] = useState<HomeBrand[]>(() => getCachedHomeBrands());
+  const [loading, setLoading] = useState(() => getCachedHomeBrands().length === 0);
 
-  const filteredBrands = BRANDS.filter((brand) =>
-    brand.name.toLowerCase().includes(searchQuery.toLowerCase())
+  useEffect(() => {
+    let active = true;
+    const cached = getCachedHomeBrands();
+    if (cached.length > 0) {
+      setBrands(cached);
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+    void fetchHomePayload(accessToken)
+      .then((payload) => {
+        if (!active) return;
+        if (payload?.brands) {
+          setBrands(payload.brands);
+        }
+      })
+      .catch(() => {
+        // Keep empty state on error
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [accessToken]);
+
+  const filteredBrands = brands.filter((brand) =>
+    brand.name.toLowerCase().includes(searchQuery.trim().toLowerCase())
   );
-
-  const popularBrands = filteredBrands.filter((b) => b.popular);
-  const otherBrands = filteredBrands.filter((b) => !b.popular);
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
       <View style={styles.header}>
-        <Pressable onPress={onBack} style={styles.backBtn}>
-          <Text style={styles.backGlyph}>←</Text>
+        <Pressable onPress={onBack} style={styles.backBtn} accessibilityLabel="Go back">
+          <FontAwesome5 name="arrow-left" size={16} color={COLORS.onSurface} />
         </Pressable>
         <Text style={styles.headerTitle}>Search by Brand</Text>
       </View>
@@ -62,7 +75,6 @@ export function SearchByBrandScreen({ onSelectBrand, onBack }: SearchByBrandScre
       {/* Search Bar */}
       <View style={styles.searchSection}>
         <View style={styles.searchBar}>
-          <Text style={styles.searchIcon}>⌕</Text>
           <TextInput
             value={searchQuery}
             onChangeText={setSearchQuery}
@@ -72,7 +84,7 @@ export function SearchByBrandScreen({ onSelectBrand, onBack }: SearchByBrandScre
           />
           {searchQuery ? (
             <Pressable onPress={() => setSearchQuery("")} hitSlop={8}>
-              <Text style={styles.clearText}>✕</Text>
+              <Text style={styles.clearText}>Clear</Text>
             </Pressable>
           ) : null}
         </View>
@@ -85,63 +97,50 @@ export function SearchByBrandScreen({ onSelectBrand, onBack }: SearchByBrandScre
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Popular Brands */}
-        {popularBrands.length > 0 && (
+        {loading ? (
+          <View style={styles.emptyCard}>
+            <ActivityIndicator color={COLORS.primary} />
+            <Text style={styles.emptySub}>Loading brands...</Text>
+          </View>
+        ) : filteredBrands.length === 0 ? (
+          <View style={styles.emptyCard}>
+            <Text style={styles.emptyTitle}>No brands found</Text>
+            <Text style={styles.emptySub}>
+              {brands.length === 0
+                ? "Add active mobile brands in the Admin Panel."
+                : "Try a different search term"}
+            </Text>
+          </View>
+        ) : (
           <View style={styles.section}>
-            <Text style={styles.sectionTitle}>🔥 Popular Brands</Text>
+            <Text style={styles.sectionTitle}>All Brands</Text>
             <View style={styles.brandsGrid}>
-              {popularBrands.map((brand) => (
+              {filteredBrands.map((brand) => (
                 <Pressable
                   key={brand.id}
                   onPress={() => onSelectBrand(brand.name)}
                   style={styles.brandCard}
                 >
-                  <View style={styles.brandIconBox}>
-                    <Text style={styles.brandInitial}>{brand.name[0]}</Text>
-                  </View>
-                  <Text style={styles.brandName}>{brand.name}</Text>
-                  <Text style={styles.brandCount}>{brand.productCount} products</Text>
-                </Pressable>
-              ))}
-            </View>
-          </View>
-        )}
-
-        {/* All Brands */}
-        {otherBrands.length > 0 && (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>All Brands</Text>
-            <View style={styles.brandsList}>
-              {otherBrands.map((brand) => (
-                <Pressable
-                  key={brand.id}
-                  onPress={() => onSelectBrand(brand.name)}
-                  style={styles.brandListItem}
-                >
-                  <View style={styles.brandListLeft}>
-                    <View style={styles.brandListIconBox}>
-                      <Text style={styles.brandListInitial}>{brand.name[0]}</Text>
-                    </View>
-                    <View>
-                      <Text style={styles.brandListName}>{brand.name}</Text>
-                      <Text style={styles.brandListCount}>
-                        {brand.productCount} products
+                  <View style={styles.brandLogoBox}>
+                    {brand.logoUrl ? (
+                      <Image
+                        source={{ uri: brand.logoUrl }}
+                        style={styles.brandLogo}
+                        resizeMode="contain"
+                        accessibilityLabel={`${brand.name} logo`}
+                      />
+                    ) : (
+                      <Text style={styles.brandInitial}>
+                        {brand.name.slice(0, 1).toUpperCase()}
                       </Text>
-                    </View>
+                    )}
                   </View>
-                  <Text style={styles.arrowIcon}>→</Text>
+                  <Text style={styles.brandName} numberOfLines={1}>
+                    {brand.name}
+                  </Text>
                 </Pressable>
               ))}
             </View>
-          </View>
-        )}
-
-        {/* No Results */}
-        {filteredBrands.length === 0 && (
-          <View style={styles.emptyCard}>
-            <Text style={styles.emptyIcon}>🏷️</Text>
-            <Text style={styles.emptyTitle}>No brands found</Text>
-            <Text style={styles.emptySub}>Try a different search term</Text>
           </View>
         )}
       </ScrollView>
@@ -172,10 +171,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  backGlyph: {
-    fontSize: 20,
-    color: COLORS.onSurface,
-  },
   headerTitle: {
     fontSize: 16,
     fontWeight: "700",
@@ -199,17 +194,13 @@ const styles = StyleSheet.create({
     paddingHorizontal: 12,
     gap: 8,
   },
-  searchIcon: {
-    fontSize: 18,
-    color: COLORS.onSurfaceVariant,
-  },
   searchInput: {
     flex: 1,
     fontSize: 14,
     color: COLORS.onSurface,
   },
   clearText: {
-    fontSize: 14,
+    fontSize: 12,
     color: COLORS.onSurfaceVariant,
     fontWeight: "700",
   },
@@ -231,85 +222,41 @@ const styles = StyleSheet.create({
   brandsGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: 12,
+    gap: 10,
   },
   brandCard: {
     width: "31%",
-    backgroundColor: COLORS.surface,
+    backgroundColor: "#FFFFFF",
     borderRadius: 14,
-    padding: 12,
+    padding: 10,
     borderWidth: 1,
     borderColor: COLORS.outlineVariant,
     alignItems: "center",
     gap: 8,
   },
-  brandIconBox: {
-    width: 56,
+  brandLogoBox: {
+    width: "100%",
     height: 56,
-    borderRadius: 14,
-    backgroundColor: COLORS.primaryContainer,
+    borderRadius: 10,
+    backgroundColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
+    padding: 4,
+  },
+  brandLogo: {
+    width: "100%",
+    height: "100%",
   },
   brandInitial: {
-    fontSize: 24,
+    fontSize: 22,
     fontWeight: "800",
     color: COLORS.primary,
   },
   brandName: {
-    fontSize: 13,
+    fontSize: 12.5,
     fontWeight: "700",
     color: COLORS.onSurface,
     textAlign: "center",
-  },
-  brandCount: {
-    fontSize: 11,
-    color: COLORS.onSurfaceVariant,
-    textAlign: "center",
-  },
-  brandsList: {
-    gap: 10,
-  },
-  brandListItem: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-    backgroundColor: COLORS.surface,
-    borderRadius: 12,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: COLORS.outlineVariant,
-  },
-  brandListLeft: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-  },
-  brandListIconBox: {
-    width: 44,
-    height: 44,
-    borderRadius: 10,
-    backgroundColor: COLORS.primaryContainer,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  brandListInitial: {
-    fontSize: 20,
-    fontWeight: "800",
-    color: COLORS.primary,
-  },
-  brandListName: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: COLORS.onSurface,
-  },
-  brandListCount: {
-    fontSize: 12,
-    color: COLORS.onSurfaceVariant,
-  },
-  arrowIcon: {
-    fontSize: 18,
-    color: COLORS.onSurfaceVariant,
   },
   emptyCard: {
     backgroundColor: COLORS.surface,
@@ -320,9 +267,6 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.outlineVariant,
   },
-  emptyIcon: {
-    fontSize: 48,
-  },
   emptyTitle: {
     fontSize: 15,
     fontWeight: "700",
@@ -331,5 +275,6 @@ const styles = StyleSheet.create({
   emptySub: {
     fontSize: 13,
     color: COLORS.onSurfaceVariant,
+    textAlign: "center",
   },
 });

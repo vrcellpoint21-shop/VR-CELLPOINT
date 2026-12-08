@@ -1,4 +1,5 @@
-import React, { useState } from "react";
+import FontAwesome5 from "@expo/vector-icons/FontAwesome5";
+import React, { useEffect, useState } from "react";
 import {
   Pressable,
   ScrollView,
@@ -8,84 +9,54 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import {
+  AccountSettingsState,
+  DEFAULT_ACCOUNT_SETTINGS,
+} from "../lib/session";
 import { COLORS } from "../theme/colors";
 
-interface SettingsState {
-  notifications: {
-    orderUpdates: boolean;
-    promotions: boolean;
-    priceAlerts: boolean;
-    newsletter: boolean;
-  };
-  privacy: {
-    profileVisible: boolean;
-    showPurchaseHistory: boolean;
-  };
-  preferences: {
-    darkMode: boolean;
-    language: string;
-    currency: string;
-  };
-}
-
 interface AccountSettingsScreenProps {
+  initialSettings?: AccountSettingsState;
   onBack: () => void;
-  onSave: (settings: SettingsState) => void;
+  onChange?: (settings: AccountSettingsState) => void;
+  onSave: (settings: AccountSettingsState) => void;
   onClearCache?: () => void;
-  onDeleteAccount?: () => void;
+  onOpenTerms?: () => void;
 }
 
 export function AccountSettingsScreen({
+  initialSettings,
   onBack,
+  onChange,
   onSave,
   onClearCache,
-  onDeleteAccount,
+  onOpenTerms,
 }: AccountSettingsScreenProps) {
-  const [settings, setSettings] = useState<SettingsState>({
-    notifications: {
-      orderUpdates: true,
-      promotions: true,
-      priceAlerts: false,
-      newsletter: false,
-    },
-    privacy: {
-      profileVisible: true,
-      showPurchaseHistory: false,
-    },
-    preferences: {
-      darkMode: false,
-      language: "English",
-      currency: "INR",
-    },
-  });
-
+  const [settings, setSettings] = useState<AccountSettingsState>(
+    initialSettings ?? DEFAULT_ACCOUNT_SETTINGS
+  );
   const [hasChanges, setHasChanges] = useState(false);
 
-  const updateNotification = (key: keyof SettingsState["notifications"], value: boolean) => {
-    setSettings((prev) => ({
-      ...prev,
-      notifications: { ...prev.notifications, [key]: value },
-    }));
+  useEffect(() => {
+    if (initialSettings) {
+      setSettings(initialSettings);
+    }
+  }, [initialSettings]);
+
+  const commitUpdate = (next: AccountSettingsState) => {
+    setSettings(next);
     setHasChanges(true);
+    onChange?.(next);
   };
 
-  const updatePrivacy = (key: keyof SettingsState["privacy"], value: boolean) => {
-    setSettings((prev) => ({
-      ...prev,
-      privacy: { ...prev.privacy, [key]: value },
-    }));
-    setHasChanges(true);
-  };
-
-  const updatePreference = (
-    key: keyof SettingsState["preferences"],
-    value: boolean | string
+  const updatePrivacy = (
+    key: keyof AccountSettingsState["privacy"],
+    value: boolean
   ) => {
-    setSettings((prev) => ({
-      ...prev,
-      preferences: { ...prev.preferences, [key]: value },
-    }));
-    setHasChanges(true);
+    commitUpdate({
+      ...settings,
+      privacy: { ...settings.privacy, [key]: value },
+    });
   };
 
   const handleSave = () => {
@@ -96,8 +67,8 @@ export function AccountSettingsScreen({
   return (
     <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
       <View style={styles.header}>
-        <Pressable onPress={onBack} style={styles.backBtn}>
-          <Text style={styles.backGlyph}>←</Text>
+        <Pressable onPress={onBack} style={styles.backBtn} accessibilityLabel="Back">
+          <FontAwesome5 name="arrow-left" size={16} color={COLORS.onSurface} />
         </Pressable>
         <Text style={styles.headerTitle}>Account Settings</Text>
       </View>
@@ -109,76 +80,12 @@ export function AccountSettingsScreen({
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Notifications Settings */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>🔔 Notifications</Text>
-
-          <View style={styles.settingCard}>
-            <View style={styles.settingRow}>
-              <View style={styles.settingInfo}>
-                <Text style={styles.settingLabel}>Order Updates</Text>
-                <Text style={styles.settingDesc}>
-                  Get notified about order status changes
-                </Text>
-              </View>
-              <Switch
-                value={settings.notifications.orderUpdates}
-                onValueChange={(value) => updateNotification("orderUpdates", value)}
-                trackColor={{ false: COLORS.outlineVariant, true: COLORS.primary }}
-                thumbColor={COLORS.surface}
-              />
-            </View>
-
-            <View style={styles.divider} />
-
-            <View style={styles.settingRow}>
-              <View style={styles.settingInfo}>
-                <Text style={styles.settingLabel}>Promotions & Offers</Text>
-                <Text style={styles.settingDesc}>Receive promotional notifications</Text>
-              </View>
-              <Switch
-                value={settings.notifications.promotions}
-                onValueChange={(value) => updateNotification("promotions", value)}
-                trackColor={{ false: COLORS.outlineVariant, true: COLORS.primary }}
-                thumbColor={COLORS.surface}
-              />
-            </View>
-
-            <View style={styles.divider} />
-
-            <View style={styles.settingRow}>
-              <View style={styles.settingInfo}>
-                <Text style={styles.settingLabel}>Price Alerts</Text>
-                <Text style={styles.settingDesc}>Notify when prices drop</Text>
-              </View>
-              <Switch
-                value={settings.notifications.priceAlerts}
-                onValueChange={(value) => updateNotification("priceAlerts", value)}
-                trackColor={{ false: COLORS.outlineVariant, true: COLORS.primary }}
-                thumbColor={COLORS.surface}
-              />
-            </View>
-
-            <View style={styles.divider} />
-
-            <View style={styles.settingRow}>
-              <View style={styles.settingInfo}>
-                <Text style={styles.settingLabel}>Newsletter</Text>
-                <Text style={styles.settingDesc}>Weekly newsletter via email</Text>
-              </View>
-              <Switch
-                value={settings.notifications.newsletter}
-                onValueChange={(value) => updateNotification("newsletter", value)}
-                trackColor={{ false: COLORS.outlineVariant, true: COLORS.primary }}
-                thumbColor={COLORS.surface}
-              />
-            </View>
-          </View>
-        </View>
-
         {/* Privacy Settings */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>🔒 Privacy</Text>
+          <View style={styles.sectionHeaderRow}>
+            <FontAwesome5 name="shield-alt" size={14} color={COLORS.primary} />
+            <Text style={styles.sectionTitle}>Privacy</Text>
+          </View>
 
           <View style={styles.settingCard}>
             <View style={styles.settingRow}>
@@ -211,75 +118,65 @@ export function AccountSettingsScreen({
           </View>
         </View>
 
-        {/* App Preferences */}
+        {/* Regional Defaults */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>⚙️ Preferences</Text>
+          <View style={styles.sectionHeaderRow}>
+            <FontAwesome5 name="sliders-h" size={14} color={COLORS.primary} />
+            <Text style={styles.sectionTitle}>Preferences</Text>
+          </View>
 
           <View style={styles.settingCard}>
             <View style={styles.settingRow}>
               <View style={styles.settingInfo}>
-                <Text style={styles.settingLabel}>Dark Mode</Text>
-                <Text style={styles.settingDesc}>Use dark theme</Text>
+                <Text style={styles.settingLabel}>Language</Text>
+                <Text style={styles.settingDesc}>English (Default)</Text>
               </View>
-              <Switch
-                value={settings.preferences.darkMode}
-                onValueChange={(value) => updatePreference("darkMode", value)}
-                trackColor={{ false: COLORS.outlineVariant, true: COLORS.primary }}
-                thumbColor={COLORS.surface}
-              />
             </View>
 
             <View style={styles.divider} />
 
-            <Pressable style={styles.settingRow}>
-              <View style={styles.settingInfo}>
-                <Text style={styles.settingLabel}>Language</Text>
-                <Text style={styles.settingDesc}>{settings.preferences.language}</Text>
-              </View>
-              <Text style={styles.arrowIcon}>→</Text>
-            </Pressable>
-
-            <View style={styles.divider} />
-
-            <Pressable style={styles.settingRow}>
+            <View style={styles.settingRow}>
               <View style={styles.settingInfo}>
                 <Text style={styles.settingLabel}>Currency</Text>
-                <Text style={styles.settingDesc}>{settings.preferences.currency}</Text>
+                <Text style={styles.settingDesc}>INR (₹)</Text>
               </View>
-              <Text style={styles.arrowIcon}>→</Text>
-            </Pressable>
+            </View>
           </View>
         </View>
 
-        {/* Data & Storage */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>💾 Data & Storage</Text>
+        {/* Clear Cache Button (no heading) */}
+        <Pressable onPress={onClearCache} style={styles.actionButton}>
+          <View style={styles.iconCircle}>
+            <FontAwesome5 name="broom" size={15} color={COLORS.primary} />
+          </View>
+          <View style={styles.actionInfo}>
+            <Text style={styles.actionLabel}>Clear Cache</Text>
+            <Text style={styles.actionDesc}>Free up storage space</Text>
+          </View>
+          <FontAwesome5
+            name="chevron-right"
+            size={13}
+            color={COLORS.onSurfaceVariant}
+          />
+        </Pressable>
 
-          <Pressable onPress={onClearCache} style={styles.actionButton}>
-            <Text style={styles.actionIcon}>🗑️</Text>
+        {/* Terms & Conditions */}
+        {onOpenTerms ? (
+          <Pressable onPress={onOpenTerms} style={styles.actionButton}>
+            <View style={styles.iconCircle}>
+              <FontAwesome5 name="file-contract" size={15} color={COLORS.primary} />
+            </View>
             <View style={styles.actionInfo}>
-              <Text style={styles.actionLabel}>Clear Cache</Text>
-              <Text style={styles.actionDesc}>Free up storage space</Text>
+              <Text style={styles.actionLabel}>Terms &amp; Conditions</Text>
+              <Text style={styles.actionDesc}>Privacy policy, RMA &amp; warranty terms</Text>
             </View>
-            <Text style={styles.arrowIcon}>→</Text>
+            <FontAwesome5
+              name="chevron-right"
+              size={13}
+              color={COLORS.onSurfaceVariant}
+            />
           </Pressable>
-        </View>
-
-        {/* Danger Zone */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>⚠️ Danger Zone</Text>
-
-          <Pressable onPress={onDeleteAccount} style={styles.dangerButton}>
-            <Text style={styles.dangerIcon}>🗑️</Text>
-            <View style={styles.dangerInfo}>
-              <Text style={styles.dangerLabel}>Delete Account</Text>
-              <Text style={styles.dangerDesc}>
-                Permanently delete your account and data
-              </Text>
-            </View>
-            <Text style={styles.arrowIcon}>→</Text>
-          </Pressable>
-        </View>
+        ) : null}
 
         {/* Save Button */}
         {hasChanges && (
@@ -315,10 +212,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  backGlyph: {
-    fontSize: 20,
-    color: COLORS.onSurface,
-  },
   headerTitle: {
     fontSize: 16,
     fontWeight: "700",
@@ -329,10 +222,15 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     padding: 16,
-    gap: 24,
+    gap: 18,
   },
   section: {
-    gap: 12,
+    gap: 10,
+  },
+  sectionHeaderRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
   },
   sectionTitle: {
     fontSize: 15,
@@ -371,11 +269,6 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.outlineVariant,
     marginLeft: 16,
   },
-  arrowIcon: {
-    fontSize: 18,
-    color: COLORS.onSurfaceVariant,
-    marginLeft: 12,
-  },
   actionButton: {
     flexDirection: "row",
     alignItems: "center",
@@ -386,8 +279,13 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: COLORS.outlineVariant,
   },
-  actionIcon: {
-    fontSize: 24,
+  iconCircle: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: COLORS.surfaceContainerLow,
+    alignItems: "center",
+    justifyContent: "center",
   },
   actionInfo: {
     flex: 1,
@@ -402,38 +300,12 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: COLORS.onSurfaceVariant,
   },
-  dangerButton: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    backgroundColor: COLORS.errorContainer,
-    borderRadius: 14,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: COLORS.error,
-  },
-  dangerIcon: {
-    fontSize: 24,
-  },
-  dangerInfo: {
-    flex: 1,
-    gap: 2,
-  },
-  dangerLabel: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: COLORS.error,
-  },
-  dangerDesc: {
-    fontSize: 12,
-    color: COLORS.onErrorContainer,
-  },
   saveButton: {
     backgroundColor: COLORS.primary,
     paddingVertical: 16,
     borderRadius: 12,
     alignItems: "center",
-    marginTop: 8,
+    marginTop: 4,
   },
   saveButtonText: {
     fontSize: 15,

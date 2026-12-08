@@ -85,7 +85,7 @@ describe("VRCELL POINT Mobile Home Helpers", () => {
     expect(empty.bestSellers).toEqual([]);
     expect(empty.newArrivals).toEqual([]);
     expect(empty.recentlyViewed).toEqual([]);
-    expect(empty.categories.length).toBe(4);
+    expect(empty.categories).toEqual([]);
   });
 
   it("filters products by name, SKU, brand, category, or compatibility", () => {

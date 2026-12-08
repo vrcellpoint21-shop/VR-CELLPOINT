@@ -51,7 +51,7 @@ export async function GET() {
         id: o.id,
         customerId: o.customerId,
         customerName: o.customer.fullName,
-        customerEmail: o.customer.email,
+        customerEmail: o.customer.email ?? "",
         productId: o.productId,
         sku: o.product.sku,
         productName: o.product.name,

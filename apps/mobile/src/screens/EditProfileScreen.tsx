@@ -1,6 +1,9 @@
-import React, { useState } from "react";
+import FontAwesome5 from "@expo/vector-icons/FontAwesome5";
+import React, { useRef, useState } from "react";
 import {
   ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -12,6 +15,7 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { MobileUser } from "../lib/auth";
 import { getApiBaseUrl } from "../lib/api";
 import { getBottomBarPadding } from "../lib/safe-area";
+import { useKeyboardVisible } from "../lib/useKeyboardVisible";
 import { COLORS } from "../theme/colors";
 
 interface EditProfileScreenProps {
@@ -30,17 +34,18 @@ export function EditProfileScreen({
   onSaved,
 }: EditProfileScreenProps) {
   const insets = useSafeAreaInsets();
+  const keyboardVisible = useKeyboardVisible();
   const apiBase = getApiBaseUrl();
 
   // Personal info
+  const initialEmail =
+    user.email && !user.email.endsWith("@mobile.vrshop1.local")
+      ? user.email
+      : "";
   const [fullName, setFullName] = useState(user.fullName);
-  const [email, setEmail] = useState(user.email);
+  const [email, setEmail] = useState(initialEmail);
 
-  // Password change
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [showPasswords, setShowPasswords] = useState(false);
+  const emailRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
   // State
   const [saving, setSaving] = useState(false);
@@ -50,11 +55,8 @@ export function EditProfileScreen({
   // ── Client-side validation ─────────────────────────────────────────────
   const validate = (): string | null => {
     if (fullName.trim().length < 2) return "Full name must be at least 2 characters.";
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return "Enter a valid email address.";
-    if (newPassword) {
-      if (newPassword.length < 8) return "New password must be at least 8 characters.";
-      if (newPassword !== confirmPassword) return "New passwords do not match.";
-      if (!currentPassword) return "Enter your current password to set a new one.";
+    if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      return "Enter a valid email address.";
     }
     return null;
   };
@@ -70,11 +72,8 @@ export function EditProfileScreen({
     // Build payload — only send fields that changed
     const payload: Record<string, string> = {};
     if (fullName.trim() !== user.fullName) payload.fullName = fullName.trim();
-    if (email.trim().toLowerCase() !== user.email.toLowerCase())
+    if (email.trim().toLowerCase() !== initialEmail.toLowerCase()) {
       payload.email = email.trim().toLowerCase();
-    if (newPassword) {
-      payload.currentPassword = currentPassword;
-      payload.newPassword = newPassword;
     }
 
     if (Object.keys(payload).length === 0) {
@@ -116,10 +115,6 @@ export function EditProfileScreen({
         return;
       }
 
-      // Reset password fields on success
-      setCurrentPassword("");
-      setNewPassword("");
-      setConfirmPassword("");
       setSuccess("Profile updated successfully.");
     } catch {
       setError("Network error. Please try again.");
@@ -133,11 +128,15 @@ export function EditProfileScreen({
       {/* Header */}
       <View style={styles.header}>
         <Pressable onPress={onBack} style={styles.backBtn} accessibilityLabel="Back">
-          <Text style={styles.backGlyph}>←</Text>
+          <FontAwesome5 name="arrow-left" size={16} color={COLORS.onSurface} />
         </Pressable>
-        <Text style={styles.headerTitle}>Edit Profile &amp; Security</Text>
+        <Text style={styles.headerTitle}>Edit Profile</Text>
       </View>
 
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
+      >
       <ScrollView
         style={styles.scroll}
         contentContainerStyle={styles.scrollContent}
@@ -167,6 +166,7 @@ export function EditProfileScreen({
             placeholder="Full Name"
             style={styles.input}
             returnKeyType="next"
+            onSubmitEditing={() => emailRef.current?.focus()}
           />
 
           <Text style={styles.label}>Mobile Number</Text>
@@ -180,124 +180,51 @@ export function EditProfileScreen({
             Mobile number cannot be changed. Contact support to update it.
           </Text>
 
-          <Text style={styles.label}>Email Address</Text>
+          <Text style={styles.label}>Email Address (Optional)</Text>
           <TextInput
+            ref={emailRef}
             value={email}
             onChangeText={setEmail}
-            placeholder="Email Address"
+            placeholder="Enter email address (optional)"
             keyboardType="email-address"
             autoCapitalize="none"
             style={styles.input}
             returnKeyType="done"
+            onSubmitEditing={handleSave}
           />
-        </View>
-
-        {/* ── Change password ───────────────────────────────────────── */}
-        <View style={styles.card}>
-          <View style={styles.sectionRow}>
-            <Text style={styles.sectionTitle}>Change Password</Text>
-            <Pressable
-              onPress={() => setShowPasswords((v) => !v)}
-              accessibilityRole="button"
-              accessibilityLabel={showPasswords ? "Hide password fields" : "Show password fields"}
-            >
-              <Text style={styles.toggleText}>
-                {showPasswords ? "Cancel" : "Change"}
-              </Text>
-            </Pressable>
-          </View>
-
-          {showPasswords ? (
-            <>
-              <Text style={styles.label}>Current Password</Text>
-              <TextInput
-                value={currentPassword}
-                onChangeText={setCurrentPassword}
-                placeholder="••••••••"
-                secureTextEntry
-                style={styles.input}
-                returnKeyType="next"
-              />
-
-              <Text style={styles.label}>New Password</Text>
-              <TextInput
-                value={newPassword}
-                onChangeText={setNewPassword}
-                placeholder="Minimum 8 characters"
-                secureTextEntry
-                style={styles.input}
-                returnKeyType="next"
-              />
-
-              <Text style={styles.label}>Confirm New Password</Text>
-              <TextInput
-                value={confirmPassword}
-                onChangeText={setConfirmPassword}
-                placeholder="Re-enter new password"
-                secureTextEntry
-                style={styles.input}
-                returnKeyType="done"
-                onSubmitEditing={handleSave}
-              />
-
-              {/* Password strength hint */}
-              {newPassword.length > 0 ? (
-                <View style={styles.strengthRow}>
-                  {[8, 10, 14].map((len, i) => (
-                    <View
-                      key={i}
-                      style={[
-                        styles.strengthBar,
-                        newPassword.length >= len && styles.strengthBarFilled,
-                      ]}
-                    />
-                  ))}
-                  <Text style={styles.strengthLabel}>
-                    {newPassword.length < 8
-                      ? "Too short"
-                      : newPassword.length < 10
-                      ? "Fair"
-                      : newPassword.length < 14
-                      ? "Good"
-                      : "Strong"}
-                  </Text>
-                </View>
-              ) : null}
-            </>
-          ) : (
-            <Text style={styles.passwordPlaceholder}>
-              ••••••••••••  (tap Change to update)
-            </Text>
-          )}
         </View>
       </ScrollView>
 
       {/* Bottom CTA */}
-      <View
-        style={[
-          styles.bottomBar,
-          { paddingBottom: getBottomBarPadding(insets.bottom, 12) },
-        ]}
-      >
-        <Pressable
-          onPress={handleSave}
-          disabled={saving}
-          style={styles.primaryBtn}
-          accessibilityRole="button"
+      {!keyboardVisible ? (
+        <View
+          style={[
+            styles.bottomBar,
+            { paddingBottom: getBottomBarPadding(insets.bottom, 12) },
+          ]}
         >
-          {saving ? (
-            <ActivityIndicator color={COLORS.onPrimary} />
-          ) : (
-            <Text style={styles.primaryBtnText}>Save Changes</Text>
-          )}
-        </Pressable>
-      </View>
+          <Pressable
+            onPress={handleSave}
+            disabled={saving}
+            style={styles.primaryBtn}
+            accessibilityRole="button"
+          >
+            {saving ? (
+              <ActivityIndicator color={COLORS.onPrimary} />
+            ) : (
+              <Text style={styles.primaryBtnText}>Save Changes</Text>
+            )}
+          </Pressable>
+        </View>
+      ) : null}
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: COLORS.background },
+  flex: { flex: 1 },
   header: {
     flexDirection: "row",
     alignItems: "center",

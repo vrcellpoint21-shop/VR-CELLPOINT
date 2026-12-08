@@ -1,6 +1,9 @@
-import React, { useState } from "react";
+import FontAwesome5 from "@expo/vector-icons/FontAwesome5";
+import * as SecureStore from "expo-secure-store";
+import React, { useEffect, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { getBottomBarPadding } from "../lib/safe-area";
 import { COLORS } from "../theme/colors";
 
 interface PreferencesScreenProps {
@@ -8,71 +11,89 @@ interface PreferencesScreenProps {
   onLogout: () => void;
 }
 
+const PREFS_STORAGE_KEY = "vrshop_notification_prefs_v1";
+
+interface NotificationPrefs {
+  orderUpdates: boolean;
+  restockAlerts: boolean;
+  whatsappInvoices: boolean;
+}
+
+const DEFAULT_PREFS: NotificationPrefs = {
+  orderUpdates: true,
+  restockAlerts: true,
+  whatsappInvoices: true,
+};
+
 export function PreferencesScreen({ onBack, onLogout }: PreferencesScreenProps) {
-  const [orderUpdates, setOrderUpdates] = useState(true);
-  const [restockAlerts, setRestockAlerts] = useState(true);
-  const [whatsappInvoices, setWhatsappInvoices] = useState(true);
+  const insets = useSafeAreaInsets();
+  const [prefs, setPrefs] = useState<NotificationPrefs>(DEFAULT_PREFS);
+
+  useEffect(() => {
+    let active = true;
+    SecureStore.getItemAsync(PREFS_STORAGE_KEY)
+      .then((raw) => {
+        if (!active || !raw) return;
+        const parsed = JSON.parse(raw) as Partial<NotificationPrefs>;
+        setPrefs({
+          orderUpdates: parsed.orderUpdates ?? true,
+          restockAlerts: parsed.restockAlerts ?? true,
+          whatsappInvoices: parsed.whatsappInvoices ?? true,
+        });
+      })
+      .catch(() => {
+        // Ignore storage read errors in non-device environments
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const updatePref = (key: keyof NotificationPrefs, value: boolean) => {
+    setPrefs((prev) => {
+      const next = { ...prev, [key]: value };
+      void SecureStore.setItemAsync(PREFS_STORAGE_KEY, JSON.stringify(next)).catch(
+        () => {}
+      );
+      return next;
+    });
+  };
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={["top", "left", "right", "bottom"]}>
+    <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
       <View style={styles.header}>
-        <Pressable onPress={onBack} style={styles.backBtn} accessibilityLabel="Back">
-          <Text style={styles.backGlyph}>←</Text>
+        <Pressable
+          onPress={onBack}
+          style={styles.backBtn}
+          accessibilityLabel="Back to Profile"
+        >
+          <FontAwesome5 name="arrow-left" size={16} color={COLORS.onSurface} />
         </Pressable>
-        <Text style={styles.headerTitle}>Preferences &amp; About</Text>
+        <Text style={styles.headerTitle}>About App</Text>
       </View>
 
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Notification Settings</Text>
-
-          <View style={styles.toggleRow}>
-            <View style={styles.toggleCopy}>
-              <Text style={styles.toggleTitle}>Order &amp; Dispatch Updates</Text>
-              <Text style={styles.toggleSub}>AWB tracking, delivery &amp; RMA alerts</Text>
-            </View>
-            <Switch
-              value={orderUpdates}
-              onValueChange={setOrderUpdates}
-              trackColor={{ true: COLORS.primary, false: COLORS.outlineVariant }}
-            />
-          </View>
-
-          <View style={styles.toggleRow}>
-            <View style={styles.toggleCopy}>
-              <Text style={styles.toggleTitle}>B2B Restock Alerts</Text>
-              <Text style={styles.toggleSub}>Instant ping when OLEDs &amp; batteries restock</Text>
-            </View>
-            <Switch
-              value={restockAlerts}
-              onValueChange={setRestockAlerts}
-              trackColor={{ true: COLORS.primary, false: COLORS.outlineVariant }}
-            />
-          </View>
-
-          <View style={styles.toggleRow}>
-            <View style={styles.toggleCopy}>
-              <Text style={styles.toggleTitle}>WhatsApp Invoice Copy</Text>
-              <Text style={styles.toggleSub}>Send GST PDF after every order</Text>
-            </View>
-            <Switch
-              value={whatsappInvoices}
-              onValueChange={setWhatsappInvoices}
-              trackColor={{ true: COLORS.primary, false: COLORS.outlineVariant }}
-            />
-          </View>
-        </View>
-
-        <View style={styles.card}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: getBottomBarPadding(insets.bottom, 24) },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        <View style={styles.aboutCard}>
           <Text style={styles.sectionTitle}>About VRShop1</Text>
           <Text style={styles.aboutText}>
-            VRShop1 supplies verified OEM &amp; service-pack mobile spare parts across India for both individual buyers and authorized B2B business partners.
+            VRShop1 supplies verified OEM &amp; service-pack mobile spare parts
+            across India for both individual repairs and authorized B2B repair
+            centres.
           </Text>
-          <Text style={styles.versionText}>App Version 2.4.0 (Build 2026.12)</Text>
+          <Text style={styles.versionText}>
+            App Version 1.00
+          </Text>
         </View>
 
         <Pressable onPress={onLogout} style={styles.logoutBtn}>
-          <Text style={styles.logoutText}>Sign Out of Account</Text>
+          <Text style={styles.logoutBtnText}>Sign Out of Account</Text>
         </Pressable>
       </ScrollView>
     </SafeAreaView>
@@ -102,30 +123,46 @@ const styles = StyleSheet.create({
   backGlyph: { fontSize: 18, fontWeight: "700", color: COLORS.onSurface },
   headerTitle: { fontSize: 17, fontWeight: "700", color: COLORS.onSurface },
   scroll: { flex: 1 },
-  scrollContent: { padding: 16, gap: 14 },
+  scrollContent: { padding: 16, gap: 16 },
   card: {
     backgroundColor: COLORS.surface,
-    borderRadius: 14,
+    borderRadius: 16,
     padding: 16,
     borderWidth: 1,
     borderColor: COLORS.outlineVariant,
-    gap: 12,
+    gap: 14,
+  },
+  aboutCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 16,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: COLORS.outlineVariant,
+    gap: 8,
   },
   sectionTitle: { fontSize: 15, fontWeight: "700", color: COLORS.onSurface },
   toggleRow: {
     flexDirection: "row",
-    justifyContent: "space-between",
     alignItems: "center",
+    justifyContent: "space-between",
     gap: 12,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.outlineVariant,
-    paddingTop: 10,
+    paddingBottom: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.outlineVariant,
   },
-  toggleCopy: { flex: 1, gap: 2 },
-  toggleTitle: { fontSize: 13, fontWeight: "700", color: COLORS.onSurface },
-  toggleSub: { fontSize: 12, color: COLORS.onSurfaceVariant },
+  toggleRowLast: {
+    paddingBottom: 0,
+    borderBottomWidth: 0,
+  },
+  toggleCopy: { flex: 1 },
+  toggleTitle: { fontSize: 14, fontWeight: "700", color: COLORS.onSurface },
+  toggleSub: { fontSize: 12, color: COLORS.onSurfaceVariant, marginTop: 2 },
   aboutText: { fontSize: 13, color: COLORS.onSurfaceVariant, lineHeight: 19 },
-  versionText: { fontSize: 12, fontWeight: "600", color: COLORS.onSurfaceVariant },
+  versionText: {
+    fontSize: 12,
+    color: COLORS.onSurfaceVariant,
+    fontVariant: ["tabular-nums"],
+  },
   logoutBtn: {
     height: 46,
     borderRadius: 12,
@@ -133,5 +170,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  logoutText: { color: COLORS.onErrorContainer, fontSize: 14, fontWeight: "700" },
+  logoutBtnText: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: COLORS.onErrorContainer,
+  },
 });

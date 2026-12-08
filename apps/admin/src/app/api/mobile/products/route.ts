@@ -26,48 +26,77 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const q = searchParams.get("q")?.trim() ?? "";
     const category = searchParams.get("category")?.trim() ?? "";
+    const categoryId = searchParams.get("categoryId")?.trim() ?? "";
     const brand = searchParams.get("brand")?.trim() ?? "";
 
-    const products = await prisma.product.findMany({
-      where: {
-        isActive: true,
-        ...(q
-          ? {
-              OR: [
-                { name: { contains: q, mode: "insensitive" } },
-                { sku: { contains: q, mode: "insensitive" } },
-              ],
-            }
-          : {}),
-        ...(category && category !== "All Parts"
-          ? { category: { name: { equals: category, mode: "insensitive" } } }
-          : {}),
-        ...(brand
-          ? { brand: { name: { equals: brand, mode: "insensitive" } } }
-          : {}),
-      },
-      include: {
-        brand: { select: { name: true } },
-        category: { select: { name: true } },
-        inventory: { select: { quantity: true, reservedQty: true } },
-        images: {
-          where: { isPrimary: true },
-          take: 1,
-          select: { url: true },
+    const [products, subcategories] = await Promise.all([
+      prisma.product.findMany({
+        where: {
+          isActive: true,
+          brand: { isActive: true },
+          category: { isActive: true },
+          ...(q
+            ? {
+                OR: [
+                  { name: { contains: q, mode: "insensitive" } },
+                  { sku: { contains: q, mode: "insensitive" } },
+                ],
+              }
+            : {}),
+          ...(categoryId
+            ? {
+                OR: [
+                  { categoryId },
+                  { category: { parentId: categoryId } },
+                ],
+              }
+            : category && category !== "All Parts"
+            ? {
+                OR: [
+                  { category: { name: { equals: category, mode: "insensitive" } } },
+                  {
+                    category: {
+                      parent: { name: { equals: category, mode: "insensitive" } },
+                    },
+                  },
+                ],
+              }
+            : {}),
+          ...(brand
+            ? { brand: { name: { equals: brand, mode: "insensitive" } } }
+            : {}),
         },
-        compatibility: {
-          include: {
-            mobileModel: {
-              include: { mobileBrand: { select: { name: true } } },
+        include: {
+          brand: { select: { name: true } },
+          category: { select: { id: true, name: true, parentId: true } },
+          inventory: { select: { quantity: true, reservedQty: true } },
+          images: {
+            where: { isPrimary: true },
+            take: 1,
+            select: { url: true },
+          },
+          compatibility: {
+            include: {
+              mobileModel: {
+                include: { mobileBrand: { select: { name: true } } },
+              },
             },
           },
         },
-      },
-      orderBy: { createdAt: "desc" },
-      take: 60,
-    });
+        orderBy: { createdAt: "desc" },
+        take: 60,
+      }),
+      categoryId
+        ? prisma.category.findMany({
+            where: { isActive: true, parentId: categoryId },
+            orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+            select: { id: true, name: true },
+          })
+        : Promise.resolve([]),
+    ]);
 
     return NextResponse.json({
+      subcategories,
       products: products.map((p) => {
         const wholesale = filterWholesalePriceForCustomer(
           Number(p.wholesalePrice),
@@ -76,6 +105,19 @@ export async function GET(request: Request) {
         const available = p.inventory
           ? Math.max(0, p.inventory.quantity - p.inventory.reservedQty)
           : 0;
+        const specObj =
+          p.specifications &&
+          typeof p.specifications === "object" &&
+          !Array.isArray(p.specifications)
+            ? (p.specifications as Record<string, unknown>)
+            : {};
+        const readSpec = (keys: string[]): string => {
+          for (const k of keys) {
+            const v = specObj[k];
+            if (typeof v === "string" && v.trim()) return v.trim();
+          }
+          return "";
+        };
         return {
           id: p.id,
           name: p.name,
@@ -97,6 +139,17 @@ export async function GET(request: Request) {
           mrp: p.mrp ? Number(p.mrp) : undefined,
           stockQty: available,
           imageUrl: p.images[0]?.url ?? undefined,
+          isBestSeller: p.isBestSeller,
+          isNewArrival: p.isNewArrival,
+          badgeText:
+            readSpec(["badgeText", "Badge"]) ||
+            (p.isBestSeller ? "Bestseller" : p.isNewArrival ? "New" : ""),
+          qualityGrade: readSpec(["qualityGrade", "Quality Grade", "Grade"]),
+          warrantyText: readSpec(["warrantyText", "Warranty", "warranty"]),
+          deliveryText: readSpec(["deliveryText", "Delivery", "delivery"]),
+          offerText: readSpec(["offerText", "Offer", "offer"]),
+          rating: readSpec(["rating", "Rating"]),
+          reviewCount: readSpec(["reviewCount", "Reviews"]),
         };
       }),
     });

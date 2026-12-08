@@ -128,10 +128,20 @@ export async function DELETE(request: Request) {
     return NextResponse.json({ error: "Category id is required." }, { status: 400 });
   }
 
+  const [productCount, childCount] = await Promise.all([
+    prisma.product.count({ where: { categoryId: id } }),
+    prisma.category.count({ where: { parentId: id } }),
+  ]);
+
+  if (productCount === 0 && childCount === 0) {
+    await prisma.category.delete({ where: { id } });
+    return NextResponse.json({ ok: true, deleted: true });
+  }
+
   await prisma.category.update({
     where: { id },
     data: { isActive: false },
   });
 
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, softDeleted: true });
 }

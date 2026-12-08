@@ -116,7 +116,7 @@ model AdminUser {
 model Customer {
   id               String                  @id @default(cuid())
   fullName         String
-  email            String                  @unique
+  email            String?                 @unique
   mobileNumber     String                  @unique
   passwordHash     String
   customerType     CustomerType            @default(B2C)

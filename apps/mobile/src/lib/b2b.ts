@@ -5,15 +5,13 @@ export type B2BApplicationStatus =
   | "REJECTED"
   | "ADDITIONAL_DOCUMENTS_REQUIRED";
 
-export type B2BBusinessCategory =
-  | "Mobile Repair Centre"
-  | "Spare Parts Retailer"
-  | "Multi-Brand Service Hub";
+export type B2BBusinessCategory = string;
 
 export interface B2BUploadedDoc {
-  documentType: "GST_CERTIFICATE" | "SHOP_LICENSE";
+  documentType: "GST_CERTIFICATE" | "SHOP_LICENSE" | "SHOP_IMAGE";
   fileName: string;
   fileSizeLabel: string;
+  fileUrl?: string;
 }
 
 export interface B2BRegistrationForm {
@@ -21,10 +19,11 @@ export interface B2BRegistrationForm {
   ownerName: string;
   contactNumber: string;
   email: string;
-  businessType: B2BBusinessCategory;
+  businessType: string;
   gstNumber: string;
   panNumber: string;
   businessAddress: string;
+  googleMapLink?: string;
   documents: B2BUploadedDoc[];
 }
 

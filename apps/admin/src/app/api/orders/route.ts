@@ -17,7 +17,19 @@ export async function GET(request: Request) {
   const orders = await prisma.order.findMany({
     where: { customerId: verified.sub },
     include: {
-      items: true,
+      items: {
+        include: {
+          product: {
+            select: {
+              images: {
+                where: { isPrimary: true },
+                take: 1,
+                select: { url: true },
+              },
+            },
+          },
+        },
+      },
       payments: { orderBy: { createdAt: "desc" }, take: 1 },
       statusHistory: { orderBy: { createdAt: "asc" } },
     },
@@ -33,6 +45,8 @@ export async function GET(request: Request) {
       paymentStatus: o.paymentStatus,
       paymentMethod: o.payments[0]?.paymentMethod ?? "CASHFREE_UPI",
       itemCount: o.items.reduce((sum, i) => sum + i.quantity, 0),
+      previewImageUrl: o.items[0]?.product?.images[0]?.url ?? undefined,
+      previewTitle: o.items[0]?.productNameSnapshot ?? undefined,
       totals: {
         subtotal: Number(o.subtotal),
         discountAmount: Number(o.discountAmount),
@@ -42,6 +56,11 @@ export async function GET(request: Request) {
       },
       shippingAddress: o.shippingAddress,
       createdAt: o.createdAt.toISOString(),
+      statusHistory: o.statusHistory.map((h) => ({
+        status: h.status,
+        note: h.notes ?? null,
+        createdAt: h.createdAt.toISOString(),
+      })),
     })),
   });
 }

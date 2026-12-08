@@ -102,6 +102,7 @@ export async function POST(request: Request) {
           isBestSeller: input.isBestSeller,
           isNewArrival: input.isNewArrival,
           isFeatured: input.isFeatured,
+          ...(input.specifications ? { specifications: input.specifications } : {}),
         },
       });
 

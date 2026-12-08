@@ -39,6 +39,11 @@ export function B2BApplicationsView() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [reviewNotes, setReviewNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [previewDoc, setPreviewDoc] = useState<{
+    label: string;
+    fileUrl: string;
+    fileName: string;
+  } | null>(null);
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(
     null
   );
@@ -313,24 +318,62 @@ export function B2BApplicationsView() {
                       No documents uploaded.
                     </p>
                   ) : (
-                    selectedApp.documents.map((doc) => (
-                      <div
-                        key={doc.id}
-                        className="flex items-center justify-between rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-xs"
-                      >
-                        <span className="truncate font-medium text-on-surface">
-                          {doc.fileName}
-                        </span>
-                        <a
-                          href={doc.fileUrl}
-                          target="_blank"
-                          rel="noreferrer"
-                          className="font-semibold text-primary hover:underline"
-                        >
-                          View
-                        </a>
-                      </div>
-                    ))
+                    (() => {
+                      let shopImageCount = 0;
+                      return selectedApp.documents.map((doc) => {
+                        const typeKey = doc.documentType.toUpperCase();
+                        let label = doc.documentType;
+                        if (typeKey === "GST_CERTIFICATE") {
+                          label = "GST Document";
+                        } else if (typeKey === "SHOP_LICENSE") {
+                          label = "Shop Act / Trade License";
+                        } else if (typeKey === "SHOP_IMAGE") {
+                          shopImageCount += 1;
+                          label = `Shop Image ${shopImageCount}`;
+                        }
+                        const isImageUrl =
+                          doc.fileUrl.startsWith("data:image/") ||
+                          doc.fileUrl.startsWith("http");
+
+                        return (
+                          <div
+                            key={doc.id}
+                            className="flex items-center justify-between gap-3 rounded-lg border border-outline-variant bg-surface-container-low p-2 text-xs"
+                          >
+                            <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                              {isImageUrl ? (
+                                <img
+                                  src={doc.fileUrl}
+                                  alt={label}
+                                  className="h-11 w-11 shrink-0 rounded-md border border-outline-variant bg-white object-cover"
+                                />
+                              ) : null}
+                              <div className="min-w-0">
+                                <p className="truncate font-semibold text-on-surface">
+                                  {label}
+                                </p>
+                                <p className="truncate text-[11px] text-on-surface-variant">
+                                  {doc.fileName}
+                                </p>
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setPreviewDoc({
+                                  label,
+                                  fileUrl: doc.fileUrl,
+                                  fileName: doc.fileName,
+                                })
+                              }
+                              className="shrink-0 rounded-md bg-primary/10 px-2.5 py-1.5 font-semibold text-primary hover:bg-primary/20"
+                            >
+                              View
+                            </button>
+                          </div>
+                        );
+                      });
+                    })()
                   )}
                 </div>
 
@@ -345,7 +388,13 @@ export function B2BApplicationsView() {
                   />
                 </label>
 
-                <div className="grid grid-cols-3 gap-2 pt-1">
+                <div
+                  className={`grid gap-2 pt-1 ${
+                    selectedApp.status === "APPROVED"
+                      ? "grid-cols-2"
+                      : "grid-cols-3"
+                  }`}
+                >
                   <button
                     type="button"
                     disabled={submitting}
@@ -362,22 +411,69 @@ export function B2BApplicationsView() {
                     }
                     className="rounded-lg bg-warning-container px-3 py-2 text-xs font-semibold text-on-warning-container disabled:opacity-60"
                   >
-                    Req. Docs
+                    Reupload Document
                   </button>
-                  <button
-                    type="button"
-                    disabled={submitting}
-                    onClick={() => void handleDecision("APPROVED")}
-                    className="rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-on-primary hover:bg-secondary disabled:opacity-60"
-                  >
-                    Approve
-                  </button>
+                  {selectedApp.status !== "APPROVED" ? (
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => void handleDecision("APPROVED")}
+                      className="rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-on-primary hover:bg-secondary disabled:opacity-60"
+                    >
+                      Approve
+                    </button>
+                  ) : null}
                 </div>
               </>
             )}
           </aside>
         </div>
       </div>
+
+      {/* Document / Image Preview Modal */}
+      {previewDoc ? (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+          onClick={() => setPreviewDoc(null)}
+        >
+          <div
+            className="flex max-h-[90vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-surface shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between border-b border-outline-variant px-5 py-3.5">
+              <div>
+                <h3 className="text-sm font-bold text-on-surface">
+                  {previewDoc.label}
+                </h3>
+                <p className="text-xs text-on-surface-variant">
+                  {previewDoc.fileName}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewDoc(null)}
+                className="rounded-lg bg-surface-container-low px-3 py-1.5 text-xs font-semibold text-on-surface hover:bg-outline-variant/40"
+              >
+                Close
+              </button>
+            </div>
+            <div className="flex flex-1 items-center justify-center overflow-auto bg-slate-950/5 p-4">
+              {previewDoc.fileUrl.startsWith("data:image/") ||
+              previewDoc.fileUrl.startsWith("http") ? (
+                <img
+                  src={previewDoc.fileUrl}
+                  alt={previewDoc.label}
+                  className="max-h-[72vh] w-auto rounded-lg object-contain"
+                />
+              ) : (
+                <div className="rounded-xl border border-outline-variant bg-surface p-6 text-center text-xs text-on-surface-variant">
+                  Preview unavailable for legacy path: {previewDoc.fileUrl}
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      ) : null}
     </AdminShell>
   );
 }

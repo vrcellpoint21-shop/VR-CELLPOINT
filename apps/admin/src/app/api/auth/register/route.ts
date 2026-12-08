@@ -21,8 +21,9 @@ export async function POST(request: Request) {
     }
 
     const input = parsed.data;
-    const resolvedEmail =
-      input.email || `${input.mobileNumber}@mobile.vrshop1.local`;
+    const resolvedEmail = input.email?.trim()
+      ? input.email.trim().toLowerCase()
+      : null;
     if (input.accountType === "B2B" && !input.b2bDetails) {
       return NextResponse.json(
         { error: "Business details are required for B2B registration." },
@@ -32,7 +33,10 @@ export async function POST(request: Request) {
 
     const existing = await prisma.customer.findFirst({
       where: {
-        OR: [{ email: resolvedEmail }, { mobileNumber: input.mobileNumber }],
+        OR: [
+          ...(resolvedEmail ? [{ email: resolvedEmail }] : []),
+          { mobileNumber: input.mobileNumber },
+        ],
       },
       select: { id: true },
     });
@@ -100,12 +104,12 @@ export async function POST(request: Request) {
     const [accessToken, refreshToken] = await Promise.all([
       signCustomerAccessToken({
         sub: customer.id,
-        email: customer.email,
+        email: customer.email ?? "",
         customerType: customer.customerType,
       }),
       signCustomerRefreshToken({
         sub: customer.id,
-        email: customer.email,
+        email: customer.email ?? "",
         customerType: customer.customerType,
       }),
     ]);
@@ -117,7 +121,7 @@ export async function POST(request: Request) {
         user: {
           id: customer.id,
           fullName: customer.fullName,
-          email: customer.email,
+          email: customer.email ?? "",
           mobileNumber: customer.mobileNumber,
           customerType: customer.customerType,
         },

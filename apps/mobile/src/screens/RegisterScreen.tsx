@@ -1,3 +1,4 @@
+import FontAwesome5 from "@expo/vector-icons/FontAwesome5";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -245,7 +246,10 @@ export function RegisterScreen({
         const res = await fetch(`${apiBase}/api/auth/otp/send`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ mobileNumber: mobileNumber.trim() }),
+          body: JSON.stringify({
+            mobileNumber: mobileNumber.trim(),
+            purpose: "register",
+          }),
         });
         const json = (await res.json()) as {
           registered?: boolean;
@@ -279,7 +283,10 @@ export function RegisterScreen({
         const res = await fetch(`${apiBase}/api/auth/otp/send`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ mobileNumber: mobileNumber.trim() }),
+          body: JSON.stringify({
+            mobileNumber: mobileNumber.trim(),
+            purpose: "register",
+          }),
         });
         const json = (await res.json()) as { otpToken?: string; error?: string };
         if (json.otpToken) setOtpToken(json.otpToken);
@@ -433,7 +440,7 @@ export function RegisterScreen({
                 accessibilityLabel="Back"
                 accessibilityRole="button"
               >
-                <Text style={styles.backGlyph}>←</Text>
+                <FontAwesome5 name="arrow-left" size={16} color={COLORS.onSurface} />
               </Pressable>
 
               <View style={styles.brandBlock}>

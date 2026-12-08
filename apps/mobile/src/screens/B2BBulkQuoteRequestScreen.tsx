@@ -1,5 +1,9 @@
-import React, { useState } from "react";
+import FontAwesome5 from "@expo/vector-icons/FontAwesome5";
+import React, { useRef, useState } from "react";
 import {
+  ActivityIndicator,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -7,439 +11,520 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { getApiBaseUrl } from "../lib/api";
+import { getBottomBarPadding } from "../lib/safe-area";
 import { COLORS } from "../theme/colors";
 
-interface QuoteItem {
+export interface QuoteItem {
   id: string;
   sku: string;
+  name?: string;
+  unitPrice?: number;
+  retailPrice?: number;
   quantity: number;
 }
 
 interface B2BBulkQuoteRequestScreenProps {
   businessName: string;
+  gstNumber?: string;
+  accessToken?: string;
   onBack: () => void;
-  onSubmitQuote: (items: QuoteItem[], notes: string) => void;
+  onSubmitQuote: (items: QuoteItem[], notes: string, quoteId?: string) => void;
+}
+
+function formatInr(amount: number): string {
+  return `₹${Math.round(amount).toLocaleString("en-IN")}`;
 }
 
 export function B2BBulkQuoteRequestScreen({
-  businessName = "ABC Traders Pvt Ltd",
+  businessName,
+  gstNumber,
+  accessToken,
   onBack,
   onSubmitQuote,
 }: B2BBulkQuoteRequestScreenProps) {
-  const [items, setItems] = useState<QuoteItem[]>([
-    { id: "1", sku: "", quantity: 0 },
-  ]);
+  const insets = useSafeAreaInsets();
+  const [skuInput, setSkuInput] = useState("");
+  const [qtyInput, setQtyInput] = useState("50");
+  const [items, setItems] = useState<QuoteItem[]>([]);
   const [additionalNotes, setAdditionalNotes] = useState("");
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [error, setError] = useState<string | null>(null);
+  const [lookingUp, setLookingUp] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const qtyRef = useRef<React.ComponentRef<typeof TextInput>>(null);
 
-  const addRow = () => {
-    setItems([...items, { id: Date.now().toString(), sku: "", quantity: 0 }]);
-  };
-
-  const removeRow = (id: string) => {
-    if (items.length > 1) {
-      setItems(items.filter((item) => item.id !== id));
-    }
-  };
-
-  const updateItem = (id: string, field: "sku" | "quantity", value: string | number) => {
-    setItems(
-      items.map((item) =>
-        item.id === id ? { ...item, [field]: value } : item
-      )
-    );
-  };
-
-  const handleSubmit = () => {
-    const newErrors: Record<string, string> = {};
-
-    const validItems = items.filter((item) => item.sku.trim() && item.quantity > 0);
-
-    if (validItems.length === 0) {
-      newErrors.items = "Please add at least one item with SKU and quantity";
-    }
-
-    if (Object.keys(newErrors).length > 0) {
-      setErrors(newErrors);
+  const handleAddItem = async () => {
+    setError(null);
+    const cleanSku = skuInput.trim().toUpperCase();
+    const qty = Math.max(1, Number(qtyInput) || 1);
+    if (cleanSku.length < 2) {
+      setError("Enter a valid SKU code.");
       return;
     }
 
-    onSubmitQuote(validItems, additionalNotes.trim());
+    setLookingUp(true);
+    try {
+      const apiBase = getApiBaseUrl();
+      let matchedName = cleanSku;
+      let unitPrice = 0;
+      let retailPrice = 0;
+
+      if (apiBase) {
+        const res = await fetch(
+          `${apiBase}/api/mobile/products?q=${encodeURIComponent(cleanSku)}&limit=5`,
+          {
+            headers: accessToken
+              ? { Authorization: `Bearer ${accessToken}` }
+              : undefined,
+          }
+        );
+        if (res.ok) {
+          const payload = (await res.json()) as {
+            items?: Array<{
+              sku?: string;
+              name: string;
+              wholesalePrice: number;
+              retailPrice: number;
+            }>;
+          };
+          const found =
+            payload.items?.find((p) => p.sku?.toUpperCase() === cleanSku) ??
+            payload.items?.[0];
+          if (found) {
+            matchedName = found.name;
+            unitPrice = Number(found.wholesalePrice || found.retailPrice || 0);
+            retailPrice = Number(found.retailPrice || unitPrice);
+          }
+        }
+      }
+
+      setItems((prev) => [
+        ...prev,
+        {
+          id: `${cleanSku}-${Date.now()}`,
+          sku: cleanSku,
+          name: matchedName,
+          unitPrice,
+          retailPrice,
+          quantity: qty,
+        },
+      ]);
+      setSkuInput("");
+      setQtyInput("50");
+    } catch {
+      setError("Unable to look up SKU right now.");
+    } finally {
+      setLookingUp(false);
+    }
+  };
+
+  const removeRow = (id: string) => {
+    setItems((prev) => prev.filter((item) => item.id !== id));
+  };
+
+  const estimatedTotal = items.reduce(
+    (sum, item) => sum + (item.unitPrice ?? 0) * item.quantity,
+    0
+  );
+
+  const handleSubmit = async () => {
+    setError(null);
+    if (items.length === 0) {
+      setError("Please add at least one SKU item with quantity.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const apiBase = getApiBaseUrl();
+      let quoteId: string | undefined;
+
+      if (apiBase && accessToken) {
+        const res = await fetch(`${apiBase}/api/b2b/quotes`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${accessToken}`,
+          },
+          body: JSON.stringify({
+            items: items.map((item) => ({
+              sku: item.sku,
+              quantity: item.quantity,
+            })),
+            notes: additionalNotes.trim() || undefined,
+          }),
+        });
+        const payload = (await res.json().catch(() => null)) as {
+          quoteId?: string;
+          error?: string;
+        } | null;
+        if (!res.ok) {
+          setError(payload?.error ?? "Unable to submit bulk quote request.");
+          return;
+        }
+        quoteId = payload?.quoteId;
+      }
+
+      onSubmitQuote(items, additionalNotes.trim(), quoteId);
+    } catch {
+      setError("Network error submitting bulk quote request.");
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
-      <View style={styles.header}>
-        <Pressable onPress={onBack} style={styles.backBtn} accessibilityLabel="Back">
-          <Text style={styles.backGlyph}>←</Text>
-        </Pressable>
-        <Text style={styles.headerTitle}>Bulk Quote Request</Text>
-      </View>
-
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
-        {/* Business Info */}
-        <View style={styles.infoCard}>
-          <Text style={styles.infoLabel}>Requesting Quote For</Text>
-          <Text style={styles.infoValue}>{businessName}</Text>
-        </View>
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          style={styles.scroll}
+          contentContainerStyle={[
+            styles.scrollContent,
+            { paddingBottom: getBottomBarPadding(insets.bottom, 24) },
+          ]}
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Header */}
+          <View style={styles.header}>
+            <Pressable
+              onPress={onBack}
+              style={styles.backBtn}
+              accessibilityLabel="Back to Quick Order"
+            >
+              <FontAwesome5 name="arrow-left" size={16} color={COLORS.onSurface} />
+            </Pressable>
+            <View style={styles.headerText}>
+              <Text style={styles.headerTitle}>Request Bulk Quote</Text>
+              <Text style={styles.headerSub}>
+                Custom tier pricing for 50+ units
+              </Text>
+            </View>
+          </View>
 
-        {/* Instructions */}
-        <View style={styles.instructionCard}>
-          <Text style={styles.instructionTitle}>📝 How it works</Text>
-          <Text style={styles.instructionText}>
-            • Enter SKU codes and quantities for the parts you need{"\n"}
-            • Our team will prepare a custom quote with best pricing{"\n"}
-            • You'll receive the quote via email within 24 hours{"\n"}
-            • Review and place the order directly from the quote
-          </Text>
-        </View>
+          {/* Verified Business Banner */}
+          <View style={styles.businessBanner}>
+            <View style={styles.bannerLeft}>
+              <FontAwesome5 name="store" size={18} color={COLORS.onPrimaryContainer} />
+              <View style={styles.bannerMeta}>
+                <Text style={styles.bannerTitle} numberOfLines={1}>
+                  {businessName}
+                </Text>
+                <Text style={[styles.bannerSub, styles.monoText]} numberOfLines={1}>
+                  {gstNumber ? `GSTIN ${gstNumber}` : "B2B Wholesale Account"}
+                </Text>
+              </View>
+            </View>
+            <View style={styles.tierPill}>
+              <Text style={styles.tierPillText}>Gold B2B</Text>
+            </View>
+          </View>
 
-        {/* Items Section */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Items</Text>
-            <Pressable onPress={addRow} style={styles.addButton}>
-              <Text style={styles.addButtonText}>+ Add Row</Text>
+          {error ? (
+            <View style={styles.errorBanner}>
+              <Text style={styles.errorText}>{error}</Text>
+            </View>
+          ) : null}
+
+          {/* Quote Items Form */}
+          <View style={styles.formCard}>
+            <Text style={styles.sectionTitle}>Quote Line Items</Text>
+
+            <View style={styles.addRow}>
+              <TextInput
+                value={skuInput}
+                onChangeText={(t) => setSkuInput(t.toUpperCase())}
+                placeholder="SKU (e.g. VRC-S23U-OLED)"
+                placeholderTextColor={COLORS.onSurfaceVariant}
+                autoCapitalize="characters"
+                returnKeyType="next"
+                onSubmitEditing={() => qtyRef.current?.focus()}
+                style={[styles.input, styles.skuInput, styles.monoText]}
+              />
+              <TextInput
+                ref={qtyRef}
+                value={qtyInput}
+                onChangeText={(t) => setQtyInput(t.replace(/\D/g, ""))}
+                placeholder="Qty"
+                placeholderTextColor={COLORS.onSurfaceVariant}
+                keyboardType="number-pad"
+                returnKeyType="done"
+                onSubmitEditing={handleAddItem}
+                style={[styles.input, styles.qtyInput]}
+              />
+              <Pressable
+                onPress={handleAddItem}
+                disabled={lookingUp}
+                style={styles.addBtn}
+              >
+                {lookingUp ? (
+                  <ActivityIndicator size="small" color={COLORS.onPrimary} />
+                ) : (
+                  <Text style={styles.addBtnText}>+</Text>
+                )}
+              </Pressable>
+            </View>
+
+            {items.map((item) => {
+              const savePct =
+                item.retailPrice &&
+                item.unitPrice &&
+                item.retailPrice > item.unitPrice
+                  ? Math.round(
+                      ((item.retailPrice - item.unitPrice) / item.retailPrice) *
+                        100
+                    )
+                  : 0;
+              return (
+                <View key={item.id} style={styles.itemBox}>
+                  <View style={styles.itemTop}>
+                    <View style={styles.itemMeta}>
+                      <Text style={styles.itemTitle} numberOfLines={1}>
+                        {item.name ?? item.sku}
+                      </Text>
+                      <Text style={[styles.itemSku, styles.monoText]}>
+                        {item.sku}
+                      </Text>
+                    </View>
+                    <View style={styles.itemRight}>
+                      {item.unitPrice ? (
+                        <Text style={styles.itemPrice}>
+                          {formatInr(item.unitPrice)}/u
+                        </Text>
+                      ) : null}
+                      <Pressable onPress={() => removeRow(item.id)}>
+                        <Text style={styles.removeLink}>Remove</Text>
+                      </Pressable>
+                    </View>
+                  </View>
+                  <View style={styles.itemBottom}>
+                    <Text style={styles.targetQtyText}>
+                      Target Qty: {item.quantity} units
+                    </Text>
+                    {savePct > 0 ? (
+                      <View style={styles.savePill}>
+                        <Text style={styles.savePillText}>Save {savePct}%</Text>
+                      </View>
+                    ) : null}
+                  </View>
+                </View>
+              );
+            })}
+
+            <View style={styles.notesWrap}>
+              <Text style={styles.notesLabel}>Delivery Hub &amp; Notes</Text>
+              <TextInput
+                value={additionalNotes}
+                onChangeText={setAdditionalNotes}
+                placeholder="Need dispatch to warehouse by Friday..."
+                placeholderTextColor={COLORS.onSurfaceVariant}
+                multiline
+                numberOfLines={2}
+                style={styles.notesInput}
+              />
+            </View>
+
+            <View style={styles.totalRow}>
+              <Text style={styles.totalLabel}>Estimated Quote Total</Text>
+              <Text style={styles.totalValue}>
+                {formatInr(estimatedTotal)}
+              </Text>
+            </View>
+
+            <Pressable
+              onPress={handleSubmit}
+              disabled={submitting}
+              style={styles.submitBtn}
+            >
+              {submitting ? (
+                <ActivityIndicator color={COLORS.onPrimary} />
+              ) : (
+                <Text style={styles.submitBtnText}>
+                  Send Bulk Quote Request
+                </Text>
+              )}
             </Pressable>
           </View>
-
-          {errors.items && (
-            <View style={styles.errorBanner}>
-              <Text style={styles.errorBannerText}>{errors.items}</Text>
-            </View>
-          )}
-
-          <View style={styles.itemsContainer}>
-            {items.map((item, index) => (
-              <View key={item.id} style={styles.itemRow}>
-                <View style={styles.itemHeader}>
-                  <Text style={styles.itemNumber}>#{index + 1}</Text>
-                  {items.length > 1 && (
-                    <Pressable
-                      onPress={() => removeRow(item.id)}
-                      hitSlop={8}
-                      style={styles.removeButton}
-                    >
-                      <Text style={styles.removeButtonText}>✕</Text>
-                    </Pressable>
-                  )}
-                </View>
-
-                <View style={styles.itemFields}>
-                  <View style={styles.fieldGroup}>
-                    <Text style={styles.fieldLabel}>SKU Code</Text>
-                    <TextInput
-                      value={item.sku}
-                      onChangeText={(text) => updateItem(item.id, "sku", text.toUpperCase())}
-                      placeholder="e.g., IP14-LCD-001"
-                      placeholderTextColor={COLORS.onSurfaceVariant}
-                      style={styles.input}
-                      autoCapitalize="characters"
-                    />
-                  </View>
-
-                  <View style={styles.fieldGroup}>
-                    <Text style={styles.fieldLabel}>Quantity</Text>
-                    <TextInput
-                      value={item.quantity > 0 ? item.quantity.toString() : ""}
-                      onChangeText={(text) => {
-                        const qty = parseInt(text, 10);
-                        updateItem(item.id, "quantity", isNaN(qty) ? 0 : qty);
-                      }}
-                      placeholder="0"
-                      placeholderTextColor={COLORS.onSurfaceVariant}
-                      style={styles.input}
-                      keyboardType="number-pad"
-                    />
-                  </View>
-                </View>
-              </View>
-            ))}
-          </View>
-        </View>
-
-        {/* Additional Notes */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Additional Notes (Optional)</Text>
-          <TextInput
-            value={additionalNotes}
-            onChangeText={setAdditionalNotes}
-            placeholder="Preferred delivery date, special requirements, etc."
-            placeholderTextColor={COLORS.onSurfaceVariant}
-            style={styles.textArea}
-            multiline
-            numberOfLines={4}
-            maxLength={500}
-            textAlignVertical="top"
-          />
-          <Text style={styles.hintText}>{additionalNotes.length}/500 characters</Text>
-        </View>
-
-        {/* Summary */}
-        <View style={styles.summaryCard}>
-          <View style={styles.summaryRow}>
-            <Text style={styles.summaryLabel}>Total Items</Text>
-            <Text style={styles.summaryValue}>
-              {items.filter((i) => i.sku.trim() && i.quantity > 0).length}
-            </Text>
-          </View>
-          <View style={styles.summaryRow}>
-            <Text style={styles.summaryLabel}>Total Quantity</Text>
-            <Text style={styles.summaryValue}>
-              {items.reduce((sum, item) => sum + item.quantity, 0)} units
-            </Text>
-          </View>
-        </View>
-
-        {/* Actions */}
-        <View style={styles.actions}>
-          <Pressable onPress={handleSubmit} style={styles.submitButton}>
-            <Text style={styles.submitButtonText}>Request Quote</Text>
-          </Pressable>
-
-          <Pressable onPress={onBack} style={styles.cancelButton}>
-            <Text style={styles.cancelButtonText}>Cancel</Text>
-          </Pressable>
-        </View>
-      </ScrollView>
+        </ScrollView>
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
+  safeArea: { flex: 1, backgroundColor: COLORS.background },
+  flex: { flex: 1 },
+  scroll: { flex: 1 },
+  scrollContent: { padding: 16, gap: 16 },
   header: {
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: COLORS.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.outlineVariant,
+    paddingTop: 4,
   },
   backBtn: {
     width: 36,
     height: 36,
-    borderRadius: 10,
-    backgroundColor: COLORS.surfaceContainerLow,
+    borderRadius: 18,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.outlineVariant,
     alignItems: "center",
     justifyContent: "center",
   },
-  backGlyph: {
-    fontSize: 20,
-    color: COLORS.onSurface,
-  },
-  headerTitle: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: COLORS.onSurface,
-  },
-  scroll: {
-    flex: 1,
-  },
-  scrollContent: {
-    padding: 16,
-    gap: 20,
-  },
-  infoCard: {
+  backGlyph: { fontSize: 18, fontWeight: "700", color: COLORS.onSurface },
+  headerText: { flex: 1 },
+  headerTitle: { fontSize: 17, fontWeight: "700", color: COLORS.onSurface },
+  headerSub: { fontSize: 12, color: COLORS.onSurfaceVariant },
+  businessBanner: {
     backgroundColor: COLORS.primaryContainer,
-    borderRadius: 14,
+    borderRadius: 16,
     padding: 14,
-    gap: 4,
-  },
-  infoLabel: {
-    fontSize: 11,
-    fontWeight: "600",
-    color: COLORS.onPrimaryContainer,
-    textTransform: "uppercase",
-  },
-  infoValue: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: COLORS.onPrimaryContainer,
-  },
-  instructionCard: {
-    backgroundColor: COLORS.infoContainer,
-    borderRadius: 14,
-    padding: 16,
-    gap: 8,
-  },
-  instructionTitle: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: COLORS.onInfoContainer,
-  },
-  instructionText: {
-    fontSize: 12,
-    color: COLORS.onInfoContainer,
-    lineHeight: 18,
-  },
-  section: {
-    gap: 12,
-  },
-  sectionHeader: {
     flexDirection: "row",
+    alignItems: "center",
     justifyContent: "space-between",
-    alignItems: "center",
-  },
-  sectionTitle: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: COLORS.onSurface,
-  },
-  addButton: {
-    backgroundColor: COLORS.primary,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: 8,
-  },
-  addButtonText: {
-    fontSize: 12,
-    fontWeight: "700",
-    color: COLORS.onPrimary,
-  },
-  errorBanner: {
-    backgroundColor: COLORS.errorContainer,
-    borderRadius: 10,
-    padding: 12,
-  },
-  errorBannerText: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: COLORS.onErrorContainer,
-  },
-  itemsContainer: {
-    gap: 12,
-  },
-  itemRow: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 14,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: COLORS.outlineVariant,
-    gap: 12,
-  },
-  itemHeader: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    alignItems: "center",
-  },
-  itemNumber: {
-    fontSize: 13,
-    fontWeight: "700",
-    color: COLORS.primary,
-  },
-  removeButton: {
-    width: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: COLORS.errorContainer,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  removeButtonText: {
-    fontSize: 14,
-    color: COLORS.error,
-    fontWeight: "700",
-  },
-  itemFields: {
-    flexDirection: "row",
-    gap: 12,
-  },
-  fieldGroup: {
-    flex: 1,
-    gap: 6,
-  },
-  fieldLabel: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: COLORS.onSurfaceVariant,
-  },
-  input: {
-    backgroundColor: COLORS.surfaceContainerLow,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: COLORS.outlineVariant,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 14,
-    color: COLORS.onSurface,
-  },
-  textArea: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: COLORS.outlineVariant,
-    padding: 14,
-    fontSize: 14,
-    color: COLORS.onSurface,
-    minHeight: 100,
-  },
-  hintText: {
-    fontSize: 12,
-    color: COLORS.onSurfaceVariant,
-    textAlign: "right",
-  },
-  summaryCard: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 14,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: COLORS.outlineVariant,
     gap: 10,
   },
-  summaryRow: {
+  bannerLeft: { flex: 1, flexDirection: "row", alignItems: "center", gap: 10 },
+  bannerIcon: { fontSize: 20 },
+  bannerMeta: { flex: 1 },
+  bannerTitle: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: COLORS.onPrimaryContainer,
+  },
+  bannerSub: {
+    fontSize: 11,
+    color: COLORS.onPrimaryContainer,
+    marginTop: 2,
+  },
+  tierPill: {
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 999,
+  },
+  tierPillText: { fontSize: 11, fontWeight: "700", color: COLORS.onPrimary },
+  errorBanner: {
+    backgroundColor: COLORS.errorContainer,
+    borderRadius: 12,
+    padding: 12,
+  },
+  errorText: {
+    color: COLORS.onErrorContainer,
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  formCard: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 16,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: COLORS.outlineVariant,
+    gap: 12,
+  },
+  sectionTitle: { fontSize: 15, fontWeight: "700", color: COLORS.onSurface },
+  addRow: { flexDirection: "row", gap: 8, alignItems: "center" },
+  input: {
+    height: 42,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: COLORS.outlineVariant,
+    backgroundColor: COLORS.surfaceContainerLow,
+    paddingHorizontal: 10,
+    fontSize: 13,
+    color: COLORS.onSurface,
+  },
+  skuInput: { flex: 1 },
+  qtyInput: { width: 64, textAlign: "center", fontWeight: "700" },
+  monoText: { fontVariant: ["tabular-nums"] },
+  addBtn: {
+    width: 42,
+    height: 42,
+    borderRadius: 10,
+    backgroundColor: COLORS.primary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  addBtnText: { fontSize: 20, fontWeight: "700", color: COLORS.onPrimary },
+  itemBox: {
+    backgroundColor: COLORS.surfaceContainerLow,
+    borderRadius: 12,
+    padding: 12,
+    borderWidth: 1,
+    borderColor: COLORS.outlineVariant,
+    gap: 8,
+  },
+  itemTop: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+    gap: 8,
+  },
+  itemMeta: { flex: 1 },
+  itemTitle: { fontSize: 13, fontWeight: "700", color: COLORS.onSurface },
+  itemSku: { fontSize: 11, color: COLORS.onSurfaceVariant, marginTop: 2 },
+  itemRight: { alignItems: "flex-end", gap: 4 },
+  itemPrice: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: COLORS.primary,
+    fontVariant: ["tabular-nums"],
+  },
+  removeLink: { fontSize: 11, fontWeight: "700", color: COLORS.error },
+  itemBottom: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
   },
-  summaryLabel: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: COLORS.onSurfaceVariant,
+  targetQtyText: { fontSize: 12, color: COLORS.onSurfaceVariant },
+  savePill: {
+    backgroundColor: COLORS.successContainer,
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 999,
   },
-  summaryValue: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: COLORS.onSurface,
-  },
-  actions: {
-    gap: 12,
-    paddingTop: 8,
-  },
-  submitButton: {
-    backgroundColor: COLORS.primary,
-    paddingVertical: 14,
-    borderRadius: 12,
-    alignItems: "center",
-  },
-  submitButtonText: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: COLORS.onPrimary,
-  },
-  cancelButton: {
-    backgroundColor: COLORS.surface,
-    paddingVertical: 14,
-    borderRadius: 12,
-    alignItems: "center",
+  savePillText: { fontSize: 11, fontWeight: "700", color: COLORS.success },
+  notesWrap: { gap: 6 },
+  notesLabel: { fontSize: 13, fontWeight: "600", color: COLORS.onSurface },
+  notesInput: {
+    minHeight: 72,
+    borderRadius: 10,
     borderWidth: 1,
     borderColor: COLORS.outlineVariant,
+    backgroundColor: COLORS.surfaceContainerLow,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    fontSize: 13,
+    color: COLORS.onSurface,
+    textAlignVertical: "top",
   },
-  cancelButtonText: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: COLORS.primary,
+  totalRow: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.outlineVariant,
   },
+  totalLabel: { fontSize: 14, color: COLORS.onSurfaceVariant },
+  totalValue: {
+    fontSize: 18,
+    fontWeight: "800",
+    color: COLORS.onSurface,
+    fontVariant: ["tabular-nums"],
+  },
+  submitBtn: {
+    height: 46,
+    borderRadius: 12,
+    backgroundColor: COLORS.primary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  submitBtnText: { fontSize: 14, fontWeight: "700", color: COLORS.onPrimary },
 });

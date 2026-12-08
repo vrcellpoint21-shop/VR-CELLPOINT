@@ -1,3 +1,4 @@
+import FontAwesome5 from "@expo/vector-icons/FontAwesome5";
 import React from "react";
 import {
   Pressable,
@@ -6,7 +7,8 @@ import {
   Text,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { getBottomBarPadding } from "../lib/safe-area";
 import { COLORS } from "../theme/colors";
 
 type ApplicationStatus = "approved" | "rejected" | "pending";
@@ -26,199 +28,175 @@ interface B2BApprovedRejectedScreenProps {
 
 export function B2BApprovedRejectedScreen({
   status,
-  businessName = "ABC Traders Pvt Ltd",
-  gstNumber = "29ABCDE1234F1Z5",
+  businessName,
+  gstNumber,
   creditLimit = 500000,
   rejectionReason,
-  appliedAt = "2024-01-15",
-  reviewedAt = "2024-01-18",
+  appliedAt,
+  reviewedAt,
   onBack,
   onReapply,
   onViewDashboard,
 }: B2BApprovedRejectedScreenProps) {
+  const insets = useSafeAreaInsets();
   const isApproved = status === "approved";
   const isRejected = status === "rejected";
-  const isPending = status === "pending";
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
       <View style={styles.header}>
-        <Pressable onPress={onBack} style={styles.backBtn} accessibilityLabel="Back">
-          <Text style={styles.backGlyph}>←</Text>
+        <Pressable
+          onPress={onBack}
+          style={styles.backBtn}
+          accessibilityLabel="Back"
+        >
+          <FontAwesome5 name="arrow-left" size={16} color={COLORS.onSurface} />
         </Pressable>
-        <Text style={styles.headerTitle}>B2B Application Status</Text>
+        <Text style={styles.headerTitle}>B2B Verification Outcomes</Text>
       </View>
 
       <ScrollView
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
         style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: getBottomBarPadding(insets.bottom, 20) },
+        ]}
         showsVerticalScrollIndicator={false}
       >
-        {/* Status Card */}
-        <View
-          style={[
-            styles.statusCard,
-            isApproved && styles.statusCardApproved,
-            isRejected && styles.statusCardRejected,
-            isPending && styles.statusCardPending,
-          ]}
-        >
-          <Text style={styles.statusIcon}>
-            {isApproved ? "✓" : isRejected ? "✕" : "⟳"}
-          </Text>
-          <Text style={styles.statusTitle}>
-            {isApproved
-              ? "Application Approved!"
-              : isRejected
-              ? "Application Rejected"
-              : "Application Under Review"}
-          </Text>
-          <Text style={styles.statusSubtitle}>
-            {isApproved
-              ? "Your B2B wholesale account is now active"
-              : isRejected
-              ? "We couldn't approve your application at this time"
-              : "Our team is reviewing your application"}
-          </Text>
-        </View>
-
-        {/* Business Details */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Business Details</Text>
-          <View style={styles.detailCard}>
-            <View style={styles.detailRow}>
-              <Text style={styles.detailLabel}>Business Name</Text>
-              <Text style={styles.detailValue}>{businessName}</Text>
-            </View>
-            <View style={styles.divider} />
-            <View style={styles.detailRow}>
-              <Text style={styles.detailLabel}>GST Number</Text>
-              <Text style={styles.detailValue}>{gstNumber}</Text>
-            </View>
-            <View style={styles.divider} />
-            <View style={styles.detailRow}>
-              <Text style={styles.detailLabel}>Applied On</Text>
-              <Text style={styles.detailValue}>{appliedAt}</Text>
-            </View>
-            {reviewedAt && (
-              <>
-                <View style={styles.divider} />
-                <View style={styles.detailRow}>
-                  <Text style={styles.detailLabel}>Reviewed On</Text>
-                  <Text style={styles.detailValue}>{reviewedAt}</Text>
+        {isApproved ? (
+          <View style={styles.outcomeCard}>
+            <View style={styles.outcomeHeader}>
+              <View style={[styles.iconBox, styles.iconBoxSuccess]}>
+                <Text style={[styles.iconText, styles.iconTextSuccess]}>✓</Text>
+              </View>
+              <View style={styles.outcomeHeaderBody}>
+                <View style={[styles.pill, styles.pillSuccess]}>
+                  <Text style={[styles.pillText, styles.pillTextSuccess]}>
+                    Approved • Tier A
+                  </Text>
                 </View>
-              </>
-            )}
-          </View>
-        </View>
-
-        {/* Approved Benefits */}
-        {isApproved && (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Your B2B Benefits</Text>
-            <View style={styles.benefitCard}>
-              <View style={styles.benefitRow}>
-                <Text style={styles.benefitIcon}>💰</Text>
-                <View style={styles.benefitContent}>
-                  <Text style={styles.benefitTitle}>Credit Limit</Text>
-                  <Text style={styles.benefitValue}>₹{(creditLimit / 1000).toFixed(0)}K</Text>
-                </View>
+                <Text style={styles.outcomeTitle}>Wholesale Account Active</Text>
               </View>
             </View>
-
-            <View style={styles.benefitCard}>
-              <View style={styles.benefitRow}>
-                <Text style={styles.benefitIcon}>📊</Text>
-                <View style={styles.benefitContent}>
-                  <Text style={styles.benefitTitle}>Wholesale Pricing</Text>
-                  <Text style={styles.benefitDesc}>Access special B2B rates</Text>
-                </View>
-              </View>
-            </View>
-
-            <View style={styles.benefitCard}>
-              <View style={styles.benefitRow}>
-                <Text style={styles.benefitIcon}>📄</Text>
-                <View style={styles.benefitContent}>
-                  <Text style={styles.benefitTitle}>GST Invoices</Text>
-                  <Text style={styles.benefitDesc}>Download tax-compliant invoices</Text>
-                </View>
-              </View>
-            </View>
-
-            <View style={styles.benefitCard}>
-              <View style={styles.benefitRow}>
-                <Text style={styles.benefitIcon}>⚡</Text>
-                <View style={styles.benefitContent}>
-                  <Text style={styles.benefitTitle}>Quick Order Pad</Text>
-                  <Text style={styles.benefitDesc}>Bulk order via SKU entry</Text>
-                </View>
-              </View>
-            </View>
-          </View>
-        )}
-
-        {/* Rejection Reason */}
-        {isRejected && rejectionReason && (
-          <View style={styles.section}>
-            <Text style={styles.sectionTitle}>Reason for Rejection</Text>
-            <View style={styles.reasonCard}>
-              <Text style={styles.reasonText}>{rejectionReason}</Text>
-            </View>
-
-            <View style={styles.infoCard}>
-              <Text style={styles.infoText}>
-                You can reapply after addressing the issues mentioned above. Our support team
-                is available to assist you.
-              </Text>
-            </View>
-          </View>
-        )}
-
-        {/* Pending Info */}
-        {isPending && (
-          <View style={styles.section}>
-            <View style={styles.infoCard}>
-              <Text style={styles.infoText}>
-                Our team typically reviews applications within 2-3 business days. You'll
-                receive an email notification once the review is complete.
-              </Text>
-            </View>
-          </View>
-        )}
-
-        {/* Actions */}
-        <View style={styles.actions}>
-          {isApproved && (
-            <Pressable onPress={onViewDashboard} style={styles.primaryButton}>
-              <Text style={styles.primaryButtonText}>View B2B Dashboard</Text>
-            </Pressable>
-          )}
-
-          {isRejected && (
-            <Pressable onPress={onReapply} style={styles.primaryButton}>
-              <Text style={styles.primaryButtonText}>Reapply for B2B Account</Text>
-            </Pressable>
-          )}
-
-          <Pressable onPress={onBack} style={styles.secondaryButton}>
-            <Text style={styles.secondaryButtonText}>
-              {isApproved ? "Continue Shopping" : "Back to Home"}
+            <Text style={styles.outcomeDesc}>
+              {businessName
+                ? `${businessName} is verified. `
+                : ""}
+              Dealer pricing, bulk MOQ discounts, and Net-15 credit ledger
+              options are enabled.
             </Text>
-          </Pressable>
-        </View>
+            {onViewDashboard ? (
+              <Pressable onPress={onViewDashboard} style={styles.primaryBtn}>
+                <Text style={styles.primaryBtnText}>Open Quick-Order Pad</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
+
+        {isRejected ? (
+          <View style={styles.outcomeCard}>
+            <View style={styles.outcomeHeader}>
+              <View style={[styles.iconBox, styles.iconBoxError]}>
+                <Text style={[styles.iconText, styles.iconTextError]}>!</Text>
+              </View>
+              <View style={styles.outcomeHeaderBody}>
+                <View style={[styles.pill, styles.pillError]}>
+                  <Text style={[styles.pillText, styles.pillTextError]}>
+                    Action Required
+                  </Text>
+                </View>
+                <Text style={styles.outcomeTitle}>
+                  {rejectionReason ? "Application Rejected" : "GST Certificate Unreadable"}
+                </Text>
+              </View>
+            </View>
+            <Text style={styles.outcomeDesc}>
+              {rejectionReason ??
+                "Our team could not verify the uploaded GST document. Please upload a clearer PDF or photo."}
+            </Text>
+            {onReapply ? (
+              <Pressable onPress={onReapply} style={styles.errorOutlineBtn}>
+                <Text style={styles.errorOutlineBtnText}>
+                  Re-upload GST Document
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
+
+        {!isApproved && !isRejected ? (
+          <View style={styles.outcomeCard}>
+            <View style={styles.outcomeHeader}>
+              <View style={[styles.iconBox, styles.iconBoxWarning]}>
+                <Text style={[styles.iconText, styles.iconTextWarning]}>⏳</Text>
+              </View>
+              <View style={styles.outcomeHeaderBody}>
+                <View style={[styles.pill, styles.pillWarning]}>
+                  <Text style={[styles.pillText, styles.pillTextWarning]}>
+                    Pending Review
+                  </Text>
+                </View>
+                <Text style={styles.outcomeTitle}>Verification In Progress</Text>
+              </View>
+            </View>
+            <Text style={styles.outcomeDesc}>
+              Our onboarding team is verifying your GSTIN and business documents.
+            </Text>
+          </View>
+        ) : null}
+
+        {businessName || gstNumber || appliedAt || reviewedAt ? (
+          <View style={styles.detailCard}>
+            <Text style={styles.detailHeading}>Business Summary</Text>
+            {businessName ? (
+              <View style={styles.detailRow}>
+                <Text style={styles.detailLabel}>Business Name</Text>
+                <Text style={styles.detailValue}>{businessName}</Text>
+              </View>
+            ) : null}
+            {gstNumber ? (
+              <View style={styles.detailRow}>
+                <Text style={styles.detailLabel}>GSTIN</Text>
+                <Text style={[styles.detailValue, styles.monoText]}>
+                  {gstNumber}
+                </Text>
+              </View>
+            ) : null}
+            {isApproved ? (
+              <View style={styles.detailRow}>
+                <Text style={styles.detailLabel}>Credit Limit</Text>
+                <Text style={styles.detailValue}>
+                  ₹{creditLimit.toLocaleString("en-IN")}
+                </Text>
+              </View>
+            ) : null}
+            {appliedAt ? (
+              <View style={styles.detailRow}>
+                <Text style={styles.detailLabel}>Applied On</Text>
+                <Text style={styles.detailValue}>{appliedAt}</Text>
+              </View>
+            ) : null}
+            {reviewedAt ? (
+              <View style={styles.detailRow}>
+                <Text style={styles.detailLabel}>Reviewed On</Text>
+                <Text style={styles.detailValue}>{reviewedAt}</Text>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+
+        <Pressable onPress={onBack} style={styles.secondaryBtn}>
+          <Text style={styles.secondaryBtnText}>
+            {isApproved ? "Continue Shopping" : "Back"}
+          </Text>
+        </Pressable>
       </ScrollView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
+  safeArea: { flex: 1, backgroundColor: COLORS.background },
   header: {
     flexDirection: "row",
     alignItems: "center",
@@ -232,65 +210,91 @@ const styles = StyleSheet.create({
   backBtn: {
     width: 36,
     height: 36,
-    borderRadius: 10,
+    borderRadius: 18,
     backgroundColor: COLORS.surfaceContainerLow,
     alignItems: "center",
     justifyContent: "center",
   },
-  backGlyph: {
-    fontSize: 20,
-    color: COLORS.onSurface,
-  },
-  headerTitle: {
-    fontSize: 16,
-    fontWeight: "700",
-    color: COLORS.onSurface,
-  },
-  scroll: {
-    flex: 1,
-  },
-  scrollContent: {
-    padding: 16,
-    gap: 20,
-  },
-  statusCard: {
-    padding: 24,
+  backGlyph: { fontSize: 18, fontWeight: "700", color: COLORS.onSurface },
+  headerTitle: { fontSize: 16, fontWeight: "700", color: COLORS.onSurface },
+  scroll: { flex: 1 },
+  scrollContent: { padding: 16, gap: 16 },
+  outcomeCard: {
+    backgroundColor: COLORS.surface,
     borderRadius: 20,
+    padding: 20,
+    borderWidth: 1,
+    borderColor: COLORS.outlineVariant,
+    gap: 14,
+  },
+  outcomeHeader: {
+    flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-  },
-  statusCardApproved: {
-    backgroundColor: COLORS.successContainer,
-  },
-  statusCardRejected: {
-    backgroundColor: COLORS.errorContainer,
-  },
-  statusCardPending: {
-    backgroundColor: COLORS.warningContainer,
-  },
-  statusIcon: {
-    fontSize: 56,
-    marginBottom: 8,
-  },
-  statusTitle: {
-    fontSize: 20,
-    fontWeight: "800",
-    color: COLORS.onSurface,
-    textAlign: "center",
-  },
-  statusSubtitle: {
-    fontSize: 14,
-    color: COLORS.onSurfaceVariant,
-    textAlign: "center",
-    lineHeight: 20,
-  },
-  section: {
     gap: 12,
   },
-  sectionTitle: {
-    fontSize: 15,
+  outcomeHeaderBody: { flex: 1, gap: 4 },
+  iconBox: {
+    width: 48,
+    height: 48,
+    borderRadius: 16,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  iconBoxSuccess: { backgroundColor: COLORS.successContainer },
+  iconBoxError: { backgroundColor: COLORS.errorContainer },
+  iconBoxWarning: { backgroundColor: COLORS.warningContainer },
+  iconText: { fontSize: 22, fontWeight: "700" },
+  iconTextSuccess: { color: COLORS.success },
+  iconTextError: { color: COLORS.error },
+  iconTextWarning: { color: COLORS.warning },
+  pill: {
+    alignSelf: "flex-start",
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: 999,
+  },
+  pillSuccess: { backgroundColor: COLORS.successContainer },
+  pillError: { backgroundColor: COLORS.errorContainer },
+  pillWarning: { backgroundColor: COLORS.warningContainer },
+  pillText: { fontSize: 10, fontWeight: "700" },
+  pillTextSuccess: { color: COLORS.success },
+  pillTextError: { color: COLORS.error },
+  pillTextWarning: { color: COLORS.warning },
+  outcomeTitle: {
+    fontSize: 17,
     fontWeight: "700",
     color: COLORS.onSurface,
+  },
+  outcomeDesc: {
+    fontSize: 12,
+    lineHeight: 18,
+    color: COLORS.onSurfaceVariant,
+  },
+  primaryBtn: {
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: COLORS.primary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  primaryBtnText: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: COLORS.onPrimary,
+  },
+  errorOutlineBtn: {
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: COLORS.errorContainer,
+    borderWidth: 1,
+    borderColor: COLORS.error,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  errorOutlineBtnText: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: COLORS.error,
   },
   detailCard: {
     backgroundColor: COLORS.surface,
@@ -298,110 +302,34 @@ const styles = StyleSheet.create({
     padding: 16,
     borderWidth: 1,
     borderColor: COLORS.outlineVariant,
+    gap: 10,
+  },
+  detailHeading: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: COLORS.onSurface,
   },
   detailRow: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    paddingVertical: 8,
-  },
-  detailLabel: {
-    fontSize: 13,
-    color: COLORS.onSurfaceVariant,
-    fontWeight: "500",
-  },
-  detailValue: {
-    fontSize: 13,
-    color: COLORS.onSurface,
-    fontWeight: "700",
-  },
-  divider: {
-    height: 1,
-    backgroundColor: COLORS.outlineVariant,
-  },
-  benefitCard: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 14,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: COLORS.outlineVariant,
-  },
-  benefitRow: {
-    flexDirection: "row",
-    alignItems: "center",
     gap: 12,
   },
-  benefitIcon: {
-    fontSize: 28,
+  detailLabel: { fontSize: 12, color: COLORS.onSurfaceVariant },
+  detailValue: { fontSize: 13, fontWeight: "700", color: COLORS.onSurface },
+  monoText: { fontVariant: ["tabular-nums"] },
+  secondaryBtn: {
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.outlineVariant,
+    alignItems: "center",
+    justifyContent: "center",
   },
-  benefitContent: {
-    flex: 1,
-    gap: 2,
-  },
-  benefitTitle: {
-    fontSize: 14,
+  secondaryBtnText: {
+    fontSize: 13,
     fontWeight: "700",
     color: COLORS.onSurface,
-  },
-  benefitValue: {
-    fontSize: 18,
-    fontWeight: "800",
-    color: COLORS.primary,
-  },
-  benefitDesc: {
-    fontSize: 12,
-    color: COLORS.onSurfaceVariant,
-  },
-  reasonCard: {
-    backgroundColor: COLORS.errorContainer,
-    borderRadius: 14,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: COLORS.error,
-  },
-  reasonText: {
-    fontSize: 13,
-    color: COLORS.onErrorContainer,
-    lineHeight: 20,
-  },
-  infoCard: {
-    backgroundColor: COLORS.infoContainer,
-    borderRadius: 14,
-    padding: 16,
-    borderWidth: 1,
-    borderColor: COLORS.outlineVariant,
-  },
-  infoText: {
-    fontSize: 13,
-    color: COLORS.onInfoContainer,
-    lineHeight: 20,
-  },
-  actions: {
-    gap: 12,
-    paddingTop: 8,
-  },
-  primaryButton: {
-    backgroundColor: COLORS.primary,
-    paddingVertical: 14,
-    borderRadius: 12,
-    alignItems: "center",
-  },
-  primaryButtonText: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: COLORS.onPrimary,
-  },
-  secondaryButton: {
-    backgroundColor: COLORS.surface,
-    paddingVertical: 14,
-    borderRadius: 12,
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: COLORS.outlineVariant,
-  },
-  secondaryButtonText: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: COLORS.primary,
   },
 });

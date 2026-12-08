@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
 import { generateSkuCode } from "@/lib/catalog";
 import { AdminShell } from "./AdminShell";
+import { ImagePickerField } from "./ImagePickerField";
 
 interface SelectOption {
   id: string;
@@ -24,8 +25,17 @@ export function AddProductView() {
   const [brandId, setBrandId] = useState("");
   const [retailPrice, setRetailPrice] = useState("");
   const [wholesalePrice, setWholesalePrice] = useState("");
+  const [mrp, setMrp] = useState("");
   const [initialStock, setInitialStock] = useState("10");
   const [imageUrl, setImageUrl] = useState("");
+  const [isBestSeller, setIsBestSeller] = useState(false);
+  const [qualityGrade, setQualityGrade] = useState("Original OEM");
+  const [badgeText, setBadgeText] = useState("");
+  const [warrantyText, setWarrantyText] = useState("6 Months Warranty");
+  const [deliveryText, setDeliveryText] = useState("Get it in 2-3 Days");
+  const [offerText, setOfferText] = useState("");
+  const [rating, setRating] = useState("4.5");
+  const [reviewCount, setReviewCount] = useState("100+");
 
   const [compatibleModels, setCompatibleModels] = useState<string[]>([
     "iPhone 15 Pro Max",
@@ -112,8 +122,19 @@ export function AddProductView() {
           brandId,
           retailPrice: Number(retailPrice),
           wholesalePrice: Number(wholesalePrice),
+          mrp: mrp.trim() ? Number(mrp) : null,
           initialStock: Number(initialStock),
+          isBestSeller,
           imageUrl: imageUrl.trim() || null,
+          specifications: {
+            ...(qualityGrade.trim() ? { qualityGrade: qualityGrade.trim() } : {}),
+            ...(badgeText.trim() ? { badgeText: badgeText.trim() } : {}),
+            ...(warrantyText.trim() ? { warrantyText: warrantyText.trim() } : {}),
+            ...(deliveryText.trim() ? { deliveryText: deliveryText.trim() } : {}),
+            ...(offerText.trim() ? { offerText: offerText.trim() } : {}),
+            ...(rating.trim() ? { rating: rating.trim() } : {}),
+            ...(reviewCount.trim() ? { reviewCount: reviewCount.trim() } : {}),
+          },
         }),
       });
       const json = (await res.json()) as { error?: string };
@@ -349,51 +370,18 @@ export function AddProductView() {
                       Recommended: <strong className="text-on-surface">800 × 800 px</strong> (1:1 square, max 512 KB)
                     </span>
                   </div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <input
-                      id="product-image"
-                      type="text"
-                      value={imageUrl}
-                      onChange={(e) => setImageUrl(e.target.value)}
-                      placeholder="https://... or click Upload Image"
-                      className="flex-1 rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-xs text-on-surface outline-none focus:border-primary"
-                    />
-                    <label className="cursor-pointer rounded-lg border border-outline-variant bg-surface px-3 py-2 text-xs font-semibold text-on-surface hover:border-primary">
-                      Upload Image
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={(e) => {
-                          const file = e.target.files?.[0];
-                          if (!file) return;
-                          if (file.size > 512 * 1024) {
-                            setFeedback({
-                              type: "err",
-                              text: "Product image must be under 512 KB. Please compress or resize to 800 × 800 px.",
-                            });
-                            return;
-                          }
-                          const reader = new FileReader();
-                          reader.onload = () => {
-                            if (typeof reader.result === "string") {
-                              setImageUrl(reader.result);
-                              setFeedback(null);
-                            }
-                          };
-                          reader.readAsDataURL(file);
-                        }}
-                      />
-                    </label>
-                    {imageUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={imageUrl}
-                        alt="Product preview"
-                        className="h-10 w-10 rounded-lg border border-outline-variant object-cover"
-                      />
-                    ) : null}
-                  </div>
+                  <ImagePickerField
+                    value={imageUrl}
+                    onChange={(next) => {
+                      setImageUrl(next);
+                      setFeedback(null);
+                    }}
+                    searchQuery={name.trim() || sku.trim() || "mobile spare part"}
+                    placeholder="https://... or drag & drop product image"
+                    recommendedText="Recommended: 800 × 800 px (1:1 square, max 512 KB) • Drag & drop or Search Google"
+                    maxKb={512}
+                    onError={(msg) => setFeedback({ type: "err", text: msg })}
+                  />
                 </div>
               </div>
             </section>
@@ -459,6 +447,25 @@ export function AddProductView() {
 
                 <div>
                   <label
+                    htmlFor="mrp-price"
+                    className="mb-1.5 block text-xs font-semibold text-on-surface"
+                  >
+                    MRP (₹)
+                  </label>
+                  <input
+                    id="mrp-price"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={mrp}
+                    onChange={(e) => setMrp(e.target.value)}
+                    placeholder="6999"
+                    className="w-full rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-xs text-on-surface outline-none focus:border-primary"
+                  />
+                </div>
+
+                <div>
+                  <label
                     htmlFor="initial-stock"
                     className="mb-1.5 block text-xs font-semibold text-on-surface"
                   >
@@ -475,6 +482,117 @@ export function AddProductView() {
                     placeholder="10"
                     className="w-full rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-xs text-on-surface outline-none focus:border-primary"
                   />
+                </div>
+              </div>
+            </section>
+
+            <section className="rounded-xl border border-outline-variant bg-surface p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-sm font-bold text-on-surface">
+                    Mobile Spare Part Highlights &amp; Offers
+                  </h2>
+                  <p className="mt-0.5 text-xs text-on-surface-variant">
+                    Displayed on search result cards in the mobile app (grade, warranty, delivery &amp; offers).
+                  </p>
+                </div>
+                <label className="flex items-center gap-2 text-xs font-semibold text-on-surface">
+                  <input
+                    type="checkbox"
+                    checked={isBestSeller}
+                    onChange={(e) => setIsBestSeller(e.target.checked)}
+                    className="h-4 w-4 accent-primary"
+                  />
+                  Mark as Bestseller
+                </label>
+              </div>
+
+              <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-on-surface">
+                    Quality / Grade Badge
+                  </label>
+                  <input
+                    type="text"
+                    value={qualityGrade}
+                    onChange={(e) => setQualityGrade(e.target.value)}
+                    placeholder="e.g. Original OEM, Service Pack, OLED AAA+"
+                    className="w-full rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-xs text-on-surface outline-none focus:border-primary"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-on-surface">
+                    Card Highlight Tag
+                  </label>
+                  <input
+                    type="text"
+                    value={badgeText}
+                    onChange={(e) => setBadgeText(e.target.value)}
+                    placeholder="e.g. Bestseller, Top Discount"
+                    className="w-full rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-xs text-on-surface outline-none focus:border-primary"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-on-surface">
+                    Warranty Info
+                  </label>
+                  <input
+                    type="text"
+                    value={warrantyText}
+                    onChange={(e) => setWarrantyText(e.target.value)}
+                    placeholder="e.g. 6 Months Replacement Warranty"
+                    className="w-full rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-xs text-on-surface outline-none focus:border-primary"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-on-surface">
+                    Delivery Estimate
+                  </label>
+                  <input
+                    type="text"
+                    value={deliveryText}
+                    onChange={(e) => setDeliveryText(e.target.value)}
+                    placeholder="e.g. Get it by Tomorrow, Same Day Dispatch"
+                    className="w-full rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-xs text-on-surface outline-none focus:border-primary"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-on-surface">
+                    Special Offer Text
+                  </label>
+                  <input
+                    type="text"
+                    value={offerText}
+                    onChange={(e) => setOfferText(e.target.value)}
+                    placeholder="e.g. Bulk Offer Available, Extra 5% Off"
+                    className="w-full rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-xs text-on-surface outline-none focus:border-primary"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold text-on-surface">
+                      Rating
+                    </label>
+                    <input
+                      type="text"
+                      value={rating}
+                      onChange={(e) => setRating(e.target.value)}
+                      placeholder="4.6"
+                      className="w-full rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-xs text-on-surface outline-none focus:border-primary"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-xs font-semibold text-on-surface">
+                      Reviews Count
+                    </label>
+                    <input
+                      type="text"
+                      value={reviewCount}
+                      onChange={(e) => setReviewCount(e.target.value)}
+                      placeholder="120+"
+                      className="w-full rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-xs text-on-surface outline-none focus:border-primary"
+                    />
+                  </div>
                 </div>
               </div>
             </section>

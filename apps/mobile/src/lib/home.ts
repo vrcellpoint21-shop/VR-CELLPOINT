@@ -12,7 +12,23 @@ export interface HomeProductCard {
   mrp?: number;
   stockQty: number;
   imageUrl?: string;
+  isBestSeller?: boolean;
+  isNewArrival?: boolean;
+  badgeText?: string;
+  qualityGrade?: string;
+  warrantyText?: string;
+  deliveryText?: string;
+  offerText?: string;
+  rating?: string;
+  reviewCount?: string;
 }
+
+export type BannerPlacement =
+  | "HERO_CAROUSEL"
+  | "DEAL_STRIP"
+  | "MID_SHOWCASE"
+  | "SPOTLIGHT"
+  | "BOTTOM_PROMO";
 
 export interface HomeBanner {
   id: string;
@@ -20,6 +36,9 @@ export interface HomeBanner {
   title: string;
   subtitle: string;
   imageUrl?: string | null;
+  placement?: BannerPlacement;
+  targetType?: string | null;
+  targetValue?: string | null;
   ctaLabel: string;
 }
 
@@ -34,6 +53,7 @@ export interface HomeCategory {
 export interface HomeBrand {
   id: string;
   name: string;
+  logoUrl?: string | null;
 }
 
 export interface HomePayload {

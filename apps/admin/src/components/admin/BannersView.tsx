@@ -2,6 +2,60 @@
 
 import { FormEvent, useEffect, useState } from "react";
 import { AdminShell } from "./AdminShell";
+import { ImagePickerField } from "./ImagePickerField";
+
+type BannerPlacement =
+  | "HERO_CAROUSEL"
+  | "DEAL_STRIP"
+  | "MID_SHOWCASE"
+  | "SPOTLIGHT"
+  | "BOTTOM_PROMO";
+
+const BANNER_LAYERS: Array<{
+  value: BannerPlacement;
+  label: string;
+  sizeLabel: string;
+  aspectLabel: string;
+}> = [
+  {
+    value: "HERO_CAROUSEL",
+    label: "Layer 1 • Hero Carousel (Top)",
+    sizeLabel: "1200 × 540 px",
+    aspectLabel: "20:9 landscape (Hero Carousel)",
+  },
+  {
+    value: "DEAL_STRIP",
+    label: "Layer 2 • Offer Strip (Below Categories)",
+    sizeLabel: "1200 × 260 px",
+    aspectLabel: "Wide slim strip (Below Categories)",
+  },
+  {
+    value: "MID_SHOWCASE",
+    label: "Layer 3 • Mid-Page Showcase",
+    sizeLabel: "1200 × 480 px",
+    aspectLabel: "5:2 landscape (Mid Showcase)",
+  },
+  {
+    value: "SPOTLIGHT",
+    label: "Layer 4 • Spotlight Cards (Slider)",
+    sizeLabel: "880 × 528 px",
+    aspectLabel: "5:3 card (Horizontal Spotlight)",
+  },
+  {
+    value: "BOTTOM_PROMO",
+    label: "Layer 5 • Bottom Promo Banner",
+    sizeLabel: "1200 × 450 px",
+    aspectLabel: "8:3 landscape (Bottom Promo)",
+  },
+];
+
+const LAYER_LABELS: Record<BannerPlacement, string> = {
+  HERO_CAROUSEL: "Layer 1 • Hero",
+  DEAL_STRIP: "Layer 2 • Strip",
+  MID_SHOWCASE: "Layer 3 • Mid Showcase",
+  SPOTLIGHT: "Layer 4 • Spotlight",
+  BOTTOM_PROMO: "Layer 5 • Bottom",
+};
 
 interface BannerRow {
   id: string;
@@ -11,6 +65,7 @@ interface BannerRow {
   imageUrl: string;
   targetType: string | null;
   targetValue: string | null;
+  placement?: BannerPlacement;
   sortOrder: number;
   isActive: boolean;
 }
@@ -33,10 +88,12 @@ export function BannersView() {
   const [imageUrl, setImageUrl] = useState("/icon.png");
   const [targetType, setTargetType] = useState("CATEGORY");
   const [targetValue, setTargetValue] = useState("Displays");
+  const [placement, setPlacement] = useState<BannerPlacement>("HERO_CAROUSEL");
   const [sortOrder, setSortOrder] = useState("1");
 
   const [editTitle, setEditTitle] = useState("");
   const [editTargetValue, setEditTargetValue] = useState("");
+  const [editPlacement, setEditPlacement] = useState<BannerPlacement>("HERO_CAROUSEL");
 
   const loadBanners = async () => {
     const res = await fetch("/api/admin/banners");
@@ -85,6 +142,7 @@ export function BannersView() {
           imageUrl,
           targetType,
           targetValue: targetValue || null,
+          placement,
           sortOrder: Number(sortOrder) || 0,
           isActive: true,
         }),
@@ -127,6 +185,7 @@ export function BannersView() {
         id,
         title: editTitle,
         targetValue: editTargetValue || null,
+        placement: editPlacement,
       }),
     });
     if (res.ok) {
@@ -153,10 +212,10 @@ export function BannersView() {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <h1 className="font-display text-[28px] font-bold leading-tight text-on-surface">
-              Mobile Home Banners
+              Banner Management
             </h1>
             <p className="text-sm text-on-surface-variant">
-              Create, schedule, and target promotional banners synced to the VRShop1 mobile home feed.
+              Create, schedule, and assign promotional banners across all 5 Flipkart-style mobile home layers.
             </p>
           </div>
           <button
@@ -204,61 +263,37 @@ export function BannersView() {
               placeholder="Subtitle / promo text"
               className="rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-xs sm:col-span-2"
             />
-            <div className="sm:col-span-3 space-y-2 rounded-lg border border-dashed border-outline-variant bg-surface-container-low/60 p-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <p className="text-xs font-semibold text-on-surface">
-                    Banner Image (URL or Local Upload)
-                  </p>
-                  <p className="text-[11px] text-on-surface-variant">
-                    Recommended Size: <span className="font-semibold text-on-surface">1200 × 450 px</span> (16:6 landscape, PNG/JPG/WebP, max 800 KB)
-                  </p>
-                </div>
-                <label className="cursor-pointer rounded-lg border border-outline-variant bg-surface px-3 py-1.5 text-xs font-semibold text-on-surface hover:border-primary">
-                  Upload Local Image
-                  <input
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (!file) return;
-                      if (file.size > 800 * 1024) {
-                        setFeedback({
-                          type: "err",
-                          text: "Banner image must be under 800 KB. Please compress or resize to 1200 × 450 px.",
-                        });
-                        return;
-                      }
-                      const reader = new FileReader();
-                      reader.onload = () => {
-                        if (typeof reader.result === "string") {
-                          setImageUrl(reader.result);
-                          setFeedback(null);
-                        }
-                      };
-                      reader.readAsDataURL(file);
-                    }}
-                  />
-                </label>
-              </div>
-              <input
-                required
-                value={imageUrl}
-                onChange={(e) => setImageUrl(e.target.value)}
-                placeholder="Image URL (https://... or upload local image above)"
-                className="w-full rounded-lg border border-outline-variant bg-surface px-3 py-2 text-xs"
-              />
-              {imageUrl ? (
-                <div className="overflow-hidden rounded-lg border border-outline-variant bg-surface">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={imageUrl}
-                    alt="Banner preview"
-                    className="aspect-[8/3] w-full max-h-36 object-cover"
-                  />
-                </div>
-              ) : null}
+            <div className="sm:col-span-3 space-y-1.5">
+              {(() => {
+                const activeLayer =
+                  BANNER_LAYERS.find((l) => l.value === placement) ??
+                  BANNER_LAYERS[0];
+                return (
+                  <>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-xs font-semibold text-on-surface">
+                        Banner Image (Full-Bleed in Mobile App)
+                      </p>
+                      <span className="rounded-full bg-primary-container px-2.5 py-0.5 text-[11px] font-bold text-on-primary-container tabular-nums">
+                        Recommended: {activeLayer.sizeLabel} • {activeLayer.aspectLabel}
+                      </span>
+                    </div>
+                    <ImagePickerField
+                      value={imageUrl}
+                      onChange={(next) => {
+                        setImageUrl(next);
+                        setFeedback(null);
+                      }}
+                      searchQuery={title.trim() || "mobile spare parts banner"}
+                      placeholder="Image URL (https://...) or drag & drop banner image"
+                      recommendedText={`Exact Size for ${activeLayer.label}: ${activeLayer.sizeLabel} (${activeLayer.aspectLabel}, HD WebP max 800 KB)`}
+                      maxKb={800}
+                      previewAspect="banner"
+                      onError={(msg) => setFeedback({ type: "err", text: msg })}
+                    />
+                  </>
+                );
+              })()}
             </div>
             <select
               value={targetType}
@@ -275,6 +310,17 @@ export function BannersView() {
               placeholder="Target (e.g. Displays)"
               className="rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-xs"
             />
+            <select
+              value={placement}
+              onChange={(e) => setPlacement(e.target.value as BannerPlacement)}
+              className="rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-xs font-semibold text-on-surface"
+            >
+              {BANNER_LAYERS.map((layer) => (
+                <option key={layer.value} value={layer.value}>
+                  {layer.label}
+                </option>
+              ))}
+            </select>
             <div className="flex gap-2">
               <input
                 type="number"
@@ -314,9 +360,14 @@ export function BannersView() {
                 >
                   <div className="space-y-2">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="rounded-full bg-primary-container px-2.5 py-0.5 text-[11px] font-semibold text-on-primary-container">
-                        Slot #{banner.sortOrder} {banner.badgeText ? `· ${banner.badgeText}` : ""}
-                      </span>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="rounded-full bg-primary-container px-2.5 py-0.5 text-[11px] font-semibold text-on-primary-container">
+                          Slot #{banner.sortOrder} {banner.badgeText ? `· ${banner.badgeText}` : ""}
+                        </span>
+                        <span className="rounded-full bg-surface-container-high px-2.5 py-0.5 text-[10px] font-semibold text-on-surface-variant">
+                          {LAYER_LABELS[banner.placement ?? "HERO_CAROUSEL"]}
+                        </span>
+                      </div>
                       <button
                         type="button"
                         onClick={() => handleToggleActive(banner)}
@@ -343,6 +394,19 @@ export function BannersView() {
                           placeholder="Target value"
                           className="w-full rounded-lg border border-outline-variant px-3 py-1.5 text-xs"
                         />
+                        <select
+                          value={editPlacement}
+                          onChange={(e) =>
+                            setEditPlacement(e.target.value as BannerPlacement)
+                          }
+                          className="w-full rounded-lg border border-outline-variant bg-surface-container-low px-3 py-1.5 text-xs font-semibold"
+                        >
+                          {BANNER_LAYERS.map((layer) => (
+                            <option key={layer.value} value={layer.value}>
+                              {layer.label}
+                            </option>
+                          ))}
+                        </select>
                       </div>
                     ) : (
                       <>
@@ -398,6 +462,7 @@ export function BannersView() {
                             setEditingId(banner.id);
                             setEditTitle(banner.title);
                             setEditTargetValue(banner.targetValue ?? "");
+                            setEditPlacement(banner.placement ?? "HERO_CAROUSEL");
                           }}
                           className="rounded-lg border border-outline-variant px-3 py-1 text-xs font-semibold hover:border-primary"
                         >

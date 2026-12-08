@@ -71,3 +71,106 @@ export async function isLocallyRegisteredMobile(
     return false;
   }
 }
+
+export interface AccountSettingsState {
+  notifications: {
+    orderUpdates: boolean;
+    promotions: boolean;
+    priceAlerts: boolean;
+    newsletter: boolean;
+  };
+  privacy: {
+    profileVisible: boolean;
+    showPurchaseHistory: boolean;
+  };
+  preferences: {
+    darkMode: boolean;
+    language: string;
+    currency: string;
+  };
+}
+
+export const DEFAULT_ACCOUNT_SETTINGS: AccountSettingsState = {
+  notifications: {
+    orderUpdates: true,
+    promotions: true,
+    priceAlerts: false,
+    newsletter: false,
+  },
+  privacy: {
+    profileVisible: true,
+    showPurchaseHistory: false,
+  },
+  preferences: {
+    darkMode: false,
+    language: "English",
+    currency: "INR",
+  },
+};
+
+const ACCOUNT_SETTINGS_KEY = "vrcell_account_settings_v1";
+
+export async function saveAccountSettings(
+  settings: AccountSettingsState
+): Promise<void> {
+  try {
+    await SecureStore.setItemAsync(ACCOUNT_SETTINGS_KEY, JSON.stringify(settings));
+  } catch {
+    // Ignore storage errors on unsupported platforms
+  }
+}
+
+export async function loadAccountSettings(): Promise<AccountSettingsState> {
+  try {
+    const raw = await SecureStore.getItemAsync(ACCOUNT_SETTINGS_KEY);
+    if (!raw) return DEFAULT_ACCOUNT_SETTINGS;
+    const parsed = JSON.parse(raw) as Partial<AccountSettingsState>;
+    return {
+      notifications: {
+        ...DEFAULT_ACCOUNT_SETTINGS.notifications,
+        ...(parsed.notifications ?? {}),
+      },
+      privacy: {
+        ...DEFAULT_ACCOUNT_SETTINGS.privacy,
+        ...(parsed.privacy ?? {}),
+      },
+      preferences: {
+        ...DEFAULT_ACCOUNT_SETTINGS.preferences,
+        ...(parsed.preferences ?? {}),
+      },
+    };
+  } catch {
+    return DEFAULT_ACCOUNT_SETTINGS;
+  }
+}
+
+export async function refreshMobileAccessToken(
+  apiBase: string
+): Promise<string | null> {
+  if (!apiBase) return null;
+  try {
+    const saved = await loadMobileSession();
+    if (!saved?.refreshToken) return null;
+    const res = await fetch(`${apiBase}/api/auth/refresh`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refreshToken: saved.refreshToken }),
+    });
+    if (!res.ok) return null;
+    const json = (await res.json()) as {
+      accessToken?: string;
+      customerType?: MobileUser["customerType"];
+    };
+    if (!json.accessToken) return null;
+    await saveMobileSession({
+      accessToken: json.accessToken,
+      refreshToken: saved.refreshToken,
+      user: json.customerType
+        ? { ...saved.user, customerType: json.customerType }
+        : saved.user,
+    });
+    return json.accessToken;
+  } catch {
+    return null;
+  }
+}

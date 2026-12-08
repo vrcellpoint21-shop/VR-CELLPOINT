@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Component, ErrorInfo, ReactNode, useEffect, useState } from "react";
 import { StatusBar } from "expo-status-bar";
 import { Alert, BackHandler, Pressable, Text, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
@@ -9,8 +9,13 @@ import { CartItem, OrderConfirmationSummary } from "./src/lib/cart";
 import { SavedAddress } from "./src/lib/catalog";
 import { HomeProductCard } from "./src/lib/home";
 import {
+  AccountSettingsState,
+  DEFAULT_ACCOUNT_SETTINGS,
   clearMobileSession,
+  loadAccountSettings,
   loadMobileSession,
+  refreshMobileAccessToken,
+  saveAccountSettings,
   saveMobileSession,
 } from "./src/lib/session";
 import { AccountSettingsScreen } from "./src/screens/AccountSettingsScreen";
@@ -32,6 +37,8 @@ import { BusinessAddressScreen } from "./src/screens/BusinessAddressScreen";
 import { BusinessProfileScreen } from "./src/screens/BusinessProfileScreen";
 import { CancelOrderScreen } from "./src/screens/CancelOrderScreen";
 import { CartScreen } from "./src/screens/CartScreen";
+import { BottomNavBar, BottomNavTabKey } from "./src/components/BottomNavBar";
+import { CategoriesScreen } from "./src/screens/CategoriesScreen";
 import { CatalogScreen } from "./src/screens/CatalogScreen";
 import { CheckoutScreen } from "./src/screens/CheckoutScreen";
 import { CompatibilityCheckScreen } from "./src/screens/CompatibilityCheckScreen";
@@ -43,7 +50,7 @@ import { FAQScreen } from "./src/screens/FAQScreen";
 import { ForgotPasswordScreen } from "./src/screens/ForgotPasswordScreen";
 import { GSTINDetailsScreen } from "./src/screens/GSTINDetailsScreen";
 import { HelpSupportScreen } from "./src/screens/HelpSupportScreen";
-import { HomeScreen } from "./src/screens/HomeScreen";
+import { HomeScreen, clearHomeCache, prefetchHomeFeed } from "./src/screens/HomeScreen";
 import { LoginScreen } from "./src/screens/LoginScreen";
 import { LogoutConfirmationScreen } from "./src/screens/LogoutConfirmationScreen";
 import {
@@ -73,7 +80,10 @@ import { SavedAddressesScreen } from "./src/screens/SavedAddressesScreen";
 import { SearchByBrandScreen } from "./src/screens/SearchByBrandScreen";
 import { SearchByModelScreen } from "./src/screens/SearchByModelScreen";
 import { SearchBySKUScreen } from "./src/screens/SearchBySKUScreen";
-import { SearchFiltersScreen } from "./src/screens/SearchFiltersScreen";
+import {
+  SearchFilters,
+  SearchFiltersScreen,
+} from "./src/screens/SearchFiltersScreen";
 import { SearchResultsScreen } from "./src/screens/SearchResultsScreen";
 import { SearchScreen } from "./src/screens/SearchScreen";
 import { SearchSuggestionsScreen } from "./src/screens/SearchSuggestionsScreen";
@@ -110,6 +120,7 @@ type ScreenState =
   | "b2b_preview"
   | "b2b_submit_success"
   | "home"
+  | "categories"
   | "catalog"
   | "search"
   | "search_results"
@@ -166,6 +177,73 @@ const SKIP_HISTORY_FROM = new Set<ScreenState>([
   "onboarding",
   "app_init",
 ]);
+
+class AppErrorBoundary extends Component<
+  { children: ReactNode },
+  { hasError: boolean; message: string }
+> {
+  constructor(props: { children: ReactNode }) {
+    super(props);
+    this.state = { hasError: false, message: "" };
+  }
+
+  static getDerivedStateFromError(error: Error) {
+    return { hasError: true, message: error?.message || "Unexpected render error." };
+  }
+
+  componentDidCatch(error: Error, info: ErrorInfo) {
+    console.error("AppErrorBoundary caught:", error, info.componentStack);
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <SafeAreaView
+          style={{
+            flex: 1,
+            backgroundColor: "#FFFFFF",
+            justifyContent: "center",
+            alignItems: "center",
+            padding: 24,
+          }}
+        >
+          <View
+            style={{
+              backgroundColor: "#FFFFFF",
+              borderRadius: 20,
+              padding: 22,
+              alignItems: "center",
+              gap: 12,
+              width: "100%",
+              maxWidth: 340,
+            }}
+          >
+            <Text style={{ fontSize: 17, fontWeight: "700", color: "#0F172A" }}>
+              Screen Recovery
+            </Text>
+            <Text style={{ fontSize: 13, color: "#64748B", textAlign: "center" }}>
+              {this.state.message}
+            </Text>
+            <Pressable
+              onPress={() => this.setState({ hasError: false, message: "" })}
+              style={{
+                backgroundColor: "#0038D8",
+                paddingHorizontal: 20,
+                paddingVertical: 12,
+                borderRadius: 12,
+              }}
+            >
+              <Text style={{ color: "#FFFFFF", fontWeight: "700", fontSize: 14 }}>
+                Reload Screen
+              </Text>
+            </Pressable>
+          </View>
+        </SafeAreaView>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 export default function App() {
   const [nav, setNav] = useState<{
@@ -227,6 +305,10 @@ export default function App() {
   const [cartItems, setCartItems] = useState<CartItem[]>([]);
   const [wishlistItems, setWishlistItems] = useState<HomeProductCard[]>([]);
   const [selectedProduct, setSelectedProduct] = useState<HomeProductCard | null>(null);
+  const [selectedCatalogCategory, setSelectedCatalogCategory] = useState<{
+    id?: string;
+    name: string;
+  } | null>(null);
   const [addresses, setAddresses] = useState<SavedAddress[]>([]);
   const [lastOrder, setLastOrder] = useState<OrderConfirmationSummary | null>(null);
   const [selectedOrder, setSelectedOrder] = useState<OrderConfirmationSummary | null>(null);
@@ -234,6 +316,13 @@ export default function App() {
   const [notifications, setNotifications] = useState<MobileNotificationItem[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [searchResults, setSearchResults] = useState<HomeProductCard[]>([]);
+  const [searchFilters, setSearchFilters] = useState<SearchFilters>({
+    brands: [],
+    categories: [],
+    grades: [],
+    inStockOnly: false,
+    sortBy: "relevance",
+  });
   const [searchLoading, setSearchLoading] = useState(false);
   const [recentSearches, setRecentSearches] = useState<string[]>([
     "iPhone 15 Pro OLED",
@@ -241,8 +330,97 @@ export default function App() {
   ]);
   const [appliedCoupon, setAppliedCoupon] = useState<string | undefined>(undefined);
   const [walletBalance, setWalletBalance] = useState<number>(2500);
+  const [recentlyViewed, setRecentlyViewed] = useState<HomeProductCard[]>([]);
+  const [accountSettings, setAccountSettings] = useState<AccountSettingsState>(
+    DEFAULT_ACCOUNT_SETTINGS
+  );
+
+  useEffect(() => {
+    void loadAccountSettings().then((loaded) => {
+      setAccountSettings(loaded);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!accessToken) return;
+    const waitingOnB2B =
+      (screen === "b2b_status" && b2bSummary?.status !== "APPROVED") ||
+      (screen === "home" && currentUser?.customerType === "B2B_APPLICANT");
+    if (!waitingOnB2B) return;
+
+    const interval = setInterval(() => {
+      void hydrateAuthenticatedState(accessToken);
+    }, 4000);
+    return () => clearInterval(interval);
+  }, [screen, accessToken, b2bSummary?.status, currentUser?.customerType]);
+
+  useEffect(() => {
+    if (!selectedProduct) return;
+    setRecentlyViewed((prev) =>
+      [selectedProduct, ...prev.filter((x) => x.id !== selectedProduct.id)].slice(0, 10)
+    );
+  }, [selectedProduct]);
 
   const apiBase = getApiBaseUrl();
+
+  const saveNewAddressToDb = (addr: SavedAddress) => {
+    setAddresses((prev) =>
+      addr.isDefault
+        ? [...prev.map((a) => ({ ...a, isDefault: false })), addr]
+        : [...prev, addr]
+    );
+    if (apiBase && accessToken) {
+      void fetch(`${apiBase}/api/mobile/profile`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify(addr),
+      })
+        .then(async (res) => {
+          if (!res.ok) return;
+          const json = (await res.json()) as { address?: { id?: string } };
+          if (json.address?.id) {
+            setAddresses((prev) =>
+              prev.map((a) =>
+                a.id === addr.id ? { ...a, id: json.address!.id! } : a
+              )
+            );
+          }
+        })
+        .catch(() => undefined);
+    }
+  };
+
+  const setDefaultAddressInDb = (addressId: string) => {
+    setAddresses((prev) =>
+      prev.map((a) => ({ ...a, isDefault: a.id === addressId }))
+    );
+    if (apiBase && accessToken && !addressId.startsWith("addr-")) {
+      void fetch(`${apiBase}/api/mobile/profile`, {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${accessToken}`,
+        },
+        body: JSON.stringify({ addressId, isDefault: true }),
+      }).catch(() => undefined);
+    }
+  };
+
+  const deleteAddressFromDb = (addressId: string) => {
+    setAddresses((prev) => prev.filter((a) => a.id !== addressId));
+    if (apiBase && accessToken && !addressId.startsWith("addr-")) {
+      void fetch(
+        `${apiBase}/api/mobile/profile?addressId=${encodeURIComponent(addressId)}`,
+        {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${accessToken}` },
+        }
+      ).catch(() => undefined);
+    }
+  };
 
   const hydrateAuthenticatedState = async (token: string) => {
     if (!apiBase || !token) return;
@@ -271,30 +449,83 @@ export default function App() {
       };
       if (json.notifications) setNotifications(json.notifications);
     }
+    let nextCustomerType: MobileUser["customerType"] | undefined;
+    let nextBusinessName: string | undefined;
+
     if (profRes.status === "fulfilled" && profRes.value.ok) {
       const json = (await profRes.value.json()) as {
-        profile?: { addresses?: SavedAddress[] };
+        profile?: {
+          customerType?: MobileUser["customerType"];
+          fullName?: string;
+          email?: string;
+          addresses?: SavedAddress[];
+          b2bApplication?: { businessName?: string; status?: string } | null;
+        };
         addresses?: SavedAddress[];
       };
       const loadedAddresses = json.profile?.addresses ?? json.addresses;
       if (loadedAddresses) setAddresses(loadedAddresses);
+      if (json.profile?.customerType) {
+        nextCustomerType = json.profile.customerType;
+      }
+      if (json.profile?.b2bApplication?.businessName) {
+        nextBusinessName = json.profile.b2bApplication.businessName;
+      }
     }
     if (b2bRes.status === "fulfilled" && b2bRes.value.ok) {
       const json = (await b2bRes.value.json()) as {
         application?: B2BApplicationSummary | null;
       };
-      if (json.application !== undefined) setB2bSummary(json.application);
+      if (json.application !== undefined) {
+        setB2bSummary(json.application);
+        if (json.application?.status === "APPROVED") {
+          nextCustomerType = "APPROVED_B2B";
+        }
+        if (json.application?.businessName) {
+          nextBusinessName = json.application.businessName;
+        }
+      }
+    }
+
+    if (nextCustomerType || nextBusinessName) {
+      setCurrentUser((prev) => {
+        if (!prev) return prev;
+        const resolvedType = nextCustomerType ?? prev.customerType;
+        const resolvedBiz = nextBusinessName ?? prev.businessName;
+        if (
+          resolvedType === prev.customerType &&
+          resolvedBiz === prev.businessName
+        ) {
+          return prev;
+        }
+        clearHomeCache();
+        prefetchHomeFeed(token);
+        const updatedUser: MobileUser = {
+          ...prev,
+          customerType: resolvedType,
+          businessName: resolvedBiz,
+        };
+        void loadMobileSession().then((saved) => {
+          if (saved) {
+            void saveMobileSession({ ...saved, user: updatedUser });
+          }
+        });
+        return updatedUser;
+      });
     }
     if (ordersRes.status === "fulfilled" && ordersRes.value.ok) {
       const json = (await ordersRes.value.json()) as {
         orders?: Array<{
           orderNumber: string;
+          status?: string;
           paymentStatus: string;
           paymentMethod?: string;
           shippingAddress?: OrderConfirmationSummary["shippingAddress"];
           itemCount: number;
           totalAmount?: number;
           totals?: OrderConfirmationSummary["totals"];
+          createdAt?: string;
+          statusHistory?: OrderConfirmationSummary["statusHistory"];
         }>;
       };
       if (json.orders) {
@@ -303,6 +534,7 @@ export default function App() {
             const totalAmount = o.totals?.totalAmount ?? o.totalAmount ?? 0;
             return {
               orderNumber: o.orderNumber,
+              status: o.status,
               paymentStatus: o.paymentStatus,
               paymentMethod: o.paymentMethod ?? "CASHFREE",
               shippingAddress: o.shippingAddress ?? {
@@ -314,6 +546,10 @@ export default function App() {
                 postalCode: "",
               },
               itemCount: o.itemCount,
+              previewImageUrl: (o as { previewImageUrl?: string }).previewImageUrl,
+              previewTitle: (o as { previewTitle?: string }).previewTitle,
+              createdAt: o.createdAt,
+              statusHistory: o.statusHistory,
               totals: o.totals ?? {
                 subtotal: totalAmount,
                 discountAmount: 0,
@@ -351,22 +587,30 @@ export default function App() {
   useEffect(() => {
     if (screen !== "splash") return;
     let active = true;
-    const timer = setTimeout(async () => {
+    void (async () => {
       const saved = await loadMobileSession();
       if (!active) return;
       if (saved?.user) {
         setCurrentUser(saved.user);
         const token = saved.accessToken ?? "";
         setAccessToken(token);
+        prefetchHomeFeed(token);
         void hydrateAuthenticatedState(token);
+        if (apiBase) {
+          void refreshMobileAccessToken(apiBase).then((fresh) => {
+            if (fresh && active) {
+              setAccessToken(fresh);
+              void hydrateAuthenticatedState(fresh);
+            }
+          });
+        }
         resetScreen("home");
       } else {
         resetScreen("onboarding");
       }
-    }, 1500);
+    })();
     return () => {
       active = false;
-      clearTimeout(timer);
     };
   }, [screen]);
 
@@ -378,6 +622,7 @@ export default function App() {
     const nextAccess = tokens?.accessToken ?? "";
     const nextRefresh = tokens?.refreshToken ?? "";
     setAccessToken(nextAccess);
+    prefetchHomeFeed(nextAccess);
     void saveMobileSession({
       accessToken: nextAccess,
       refreshToken: nextRefresh,
@@ -484,9 +729,94 @@ export default function App() {
     }
   };
 
+  const HIDE_BOTTOM_NAV_SCREENS = new Set<ScreenState>([
+    "splash",
+    "app_init",
+    "app_permissions",
+    "onboarding",
+    "select_account_type",
+    "login",
+    "forgot_password",
+    "register",
+    "b2b_register",
+    "product_details",
+    "cart",
+    "checkout",
+    "payment_processing",
+    "payment_status",
+    "order_confirmation",
+    "cancel_order",
+    "return_request",
+    "empty_states",
+    "offline_maintenance",
+  ]);
+
+  const showBottomNav = Boolean(currentUser) && !HIDE_BOTTOM_NAV_SCREENS.has(screen);
+
+  const activeBottomTab: BottomNavTabKey =
+    screen === "categories" || screen === "catalog" || screen === "product_listing"
+      ? "categories"
+      : screen === "search" ||
+        screen === "search_results" ||
+        screen === "search_suggestions" ||
+        screen === "search_filters" ||
+        screen === "search_by_brand" ||
+        screen === "search_by_model" ||
+        screen === "search_by_sku" ||
+        screen === "recent_searches" ||
+        screen === "compatibility_check"
+      ? "search"
+      : screen === "orders" ||
+        screen === "order_tracking" ||
+        screen === "return_status" ||
+        screen === "refund_status"
+      ? "orders"
+      : screen === "profile" ||
+        screen === "wishlist" ||
+        screen === "edit_profile" ||
+        screen === "account_settings" ||
+        screen === "saved_addresses" ||
+        screen === "add_edit_address" ||
+        screen === "delivery_location" ||
+        screen === "wallet_credits" ||
+        screen === "coupon_promos" ||
+        screen === "help_support" ||
+        screen === "faq" ||
+        screen === "terms_warranty" ||
+        screen === "preferences" ||
+        screen === "notifications" ||
+        screen.startsWith("b2b_")
+      ? "profile"
+      : "home";
+
+  const handleBottomTabPress = (tab: BottomNavTabKey) => {
+    if (tab === "home") {
+      resetScreen("home");
+      return;
+    }
+    if (tab === "categories") {
+      setScreen("categories");
+      return;
+    }
+    if (tab === "search") {
+      setScreen("search");
+      return;
+    }
+    if (tab === "orders") {
+      setScreen("orders");
+      return;
+    }
+    if (tab === "profile") {
+      setScreen("profile");
+    }
+  };
+
   return (
-    <SafeAreaProvider>
+    <SafeAreaProvider style={{ flex: 1, backgroundColor: "#FFFFFF" }}>
+      <AppErrorBoundary>
       <StatusBar style="dark" />
+      <View style={{ flex: 1 }}>
+      <View style={{ flex: 1 }}>
       {screen === "splash" && <SplashScreen />}
       {screen === "onboarding" && (
         <OnboardingScreen onFinish={() => resetScreen("login")} />
@@ -520,14 +850,22 @@ export default function App() {
           onBack={goBack}
           onSubmitted={(summary) => {
             setB2bSummary(summary);
-            setCurrentUser({
-              id: "b2b-applicant-session",
-              fullName: summary.businessName,
-              email: "",
-              mobileNumber: "",
-              customerType: "B2B_APPLICANT",
-              businessName: summary.businessName,
-            });
+            setCurrentUser((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    customerType: "B2B_APPLICANT",
+                    businessName: summary.businessName,
+                  }
+                : {
+                    id: `b2b-${summary.referenceCode}`,
+                    fullName: summary.businessName,
+                    email: "",
+                    mobileNumber: "",
+                    customerType: "B2B_APPLICANT",
+                    businessName: summary.businessName,
+                  }
+            );
             resetScreen("b2b_status");
           }}
         />
@@ -546,9 +884,32 @@ export default function App() {
           onLogout={handleLogout}
           onOpenCart={() => setScreen("cart")}
           onOpenOrders={() => setScreen("orders")}
-          onOpenCatalog={() => setScreen("catalog")}
+          onOpenCatalog={() => {
+            setSelectedCatalogCategory(null);
+            setScreen("catalog");
+          }}
+          onOpenCategories={() => setScreen("categories")}
+          onOpenCategory={(cat) => {
+            setSelectedCatalogCategory({ id: cat.id, name: cat.name });
+            setScreen("catalog");
+          }}
           onOpenWishlist={() => setScreen("wishlist")}
           onOpenProfile={() => setScreen("profile")}
+          onOpenSearch={(q) => {
+            if (q && q.trim()) {
+              const trimmed = q.trim();
+              void runProductSearch(trimmed);
+              setRecentSearches((prev) =>
+                [trimmed, ...prev.filter((x) => x !== trimmed)].slice(0, 8)
+              );
+              setScreen("search_results");
+            } else {
+              setScreen("search");
+            }
+          }}
+          onAddToCart={(p) => handleAddToCart(p, 1)}
+          onToggleWishlist={handleToggleWishlist}
+          wishlistedIds={wishlistItems.map((i) => i.id)}
           onSelectProduct={(p) => {
             setSelectedProduct(p);
             setScreen("product_details");
@@ -557,10 +918,21 @@ export default function App() {
           wishlistCountOverride={wishlistItems.length}
         />
       )}
+      {screen === "categories" && (
+        <CategoriesScreen
+          onBack={goBack}
+          onSelectCategory={(cat) => {
+            setSelectedCatalogCategory({ id: cat.id, name: cat.name });
+            setScreen("catalog");
+          }}
+        />
+      )}
       {screen === "catalog" && currentUser && (
         <CatalogScreen
           customerType={currentUser.customerType}
           accessToken={accessToken}
+          initialCategory={selectedCatalogCategory?.name ?? "All Parts"}
+          initialCategoryId={selectedCatalogCategory?.id}
           onBack={goBack}
           onSelectProduct={(p) => {
             setSelectedProduct(p);
@@ -587,6 +959,10 @@ export default function App() {
           items={wishlistItems}
           customerType={currentUser.customerType}
           onBack={goBack}
+          onSelectProduct={(p) => {
+            setSelectedProduct(p);
+            setScreen("product_details");
+          }}
           onRemove={(id) => {
             setWishlistItems((prev) => prev.filter((i) => i.id !== id));
             if (apiBase && accessToken) {
@@ -613,7 +989,14 @@ export default function App() {
         <ProfileScreen
           user={currentUser}
           addresses={addresses}
+          recentlyViewedItems={recentlyViewed}
           onBack={goBack}
+          onOpenOrders={() => setScreen("orders")}
+          onOpenWishlist={() => setScreen("wishlist")}
+          onSelectProduct={(p) => {
+            setSelectedProduct(p);
+            setScreen("product_details");
+          }}
           onAddAddress={(addr) => setAddresses((prev) => [...prev, addr])}
           onOpenB2BStatus={() => {
             if (b2bSummary) {
@@ -622,16 +1005,13 @@ export default function App() {
               setScreen("b2b_register");
             }
           }}
-          onOpenNotifications={() => setScreen("notifications")}
           onOpenQuickOrder={() => setScreen("b2b_quick_order")}
           onOpenCreditLedger={() => setScreen("b2b_credit_ledger")}
           onOpenSavedAddresses={() => setScreen("saved_addresses")}
           onOpenEditProfile={() => setScreen("edit_profile")}
           onOpenHelpSupport={() => setScreen("help_support")}
-          onOpenPreferences={() => setScreen("preferences")}
           onOpenSearch={() => setScreen("search")}
           onOpenCompatibility={() => setScreen("compatibility_check")}
-          onOpenWallet={() => setScreen("wallet_credits")}
           onOpenCoupons={() => setScreen("coupon_promos")}
           onOpenGSTInvoices={() => setScreen("b2b_gst_invoices")}
           onOpenBulkQuote={() => setScreen("b2b_bulk_quote")}
@@ -669,20 +1049,12 @@ export default function App() {
       {screen === "saved_addresses" && currentUser && (
         <SavedAddressesScreen
           addresses={addresses}
+          defaultRecipientName={currentUser.fullName}
+          defaultPhone={currentUser.mobileNumber}
           onBack={goBack}
-          onAddAddress={(addr) => {
-            setAddresses((prev) => [...prev, addr]);
-            if (apiBase && accessToken) {
-              void fetch(`${apiBase}/api/mobile/profile`, {
-                method: "POST",
-                headers: {
-                  "Content-Type": "application/json",
-                  Authorization: `Bearer ${accessToken}`,
-                },
-                body: JSON.stringify(addr),
-              });
-            }
-          }}
+          onSelectDefaultAddress={setDefaultAddressInDb}
+          onDeleteAddress={deleteAddressFromDb}
+          onAddAddress={saveNewAddressToDb}
         />
       )}
       {screen === "notifications" && (
@@ -703,14 +1075,41 @@ export default function App() {
       {screen === "b2b_quick_order" && currentUser && (
         <B2BQuickOrderScreen
           customerType={currentUser.customerType}
+          businessName={
+            b2bSummary?.businessName || currentUser.businessName || currentUser.fullName
+          }
+          accessToken={accessToken}
           onBack={goBack}
-          onSubmitLines={() => setScreen("cart")}
+          onSubmitLines={async (lines) => {
+            for (const line of lines) {
+              if (line.productId) {
+                handleAddToCart(
+                  {
+                    id: line.productId,
+                    name: line.name ?? line.sku,
+                    sku: line.sku,
+                    retailPrice: line.retailPrice ?? line.unitPrice ?? 0,
+                    wholesalePrice: line.unitPrice ?? 0,
+                    stockQty: Math.max(line.quantity, 50),
+                    category: "Wholesale",
+                    brand: "VRShop1",
+                    compatibility: "",
+                  },
+                  line.quantity
+                );
+              }
+            }
+            setScreen("cart");
+          }}
         />
       )}
       {screen === "b2b_credit_ledger" && currentUser && (
         <B2BCreditLedgerScreen
-          businessName={currentUser.fullName}
+          businessName={
+            b2bSummary?.businessName || currentUser.businessName || currentUser.fullName
+          }
           b2bSummary={b2bSummary}
+          accessToken={accessToken}
           onBack={goBack}
         />
       )}
@@ -763,7 +1162,14 @@ export default function App() {
           customerType={currentUser.customerType}
           accessToken={accessToken}
           initialCouponCode={appliedCoupon}
+          savedAddresses={addresses}
+          defaultRecipientName={currentUser.fullName}
+          defaultPhone={currentUser.mobileNumber}
           onBack={goBack}
+          onSetDefaultAddress={setDefaultAddressInDb}
+          onSaveNewAddress={saveNewAddressToDb}
+          onOpenCoupons={() => setScreen("coupon_promos")}
+          onAccessTokenRefreshed={setAccessToken}
           onOrderPlaced={(summary) => {
             setLastOrder(summary);
             setOrders((prev) => [summary, ...prev]);
@@ -803,6 +1209,8 @@ export default function App() {
           orderNumber={(selectedOrder ?? lastOrder)!.orderNumber}
           itemCount={(selectedOrder ?? lastOrder)!.itemCount}
           totalAmount={(selectedOrder ?? lastOrder)!.totals.totalAmount}
+          paymentMethod={(selectedOrder ?? lastOrder)!.paymentMethod}
+          accessToken={accessToken}
           onBack={goBack}
           onConfirmCancel={() => {
             const targetNum = (selectedOrder ?? lastOrder)!.orderNumber;
@@ -844,6 +1252,9 @@ export default function App() {
       )}
       {screen === "search" && (
         <SearchScreen
+          initialQuery={searchQuery}
+          accessToken={accessToken}
+          customerType={currentUser?.customerType}
           recentSearches={recentSearches}
           onBack={goBack}
           onSearch={(q) => {
@@ -851,6 +1262,26 @@ export default function App() {
             setRecentSearches((prev) => [q, ...prev.filter((x) => x !== q)].slice(0, 8));
             setScreen("search_results");
           }}
+          onSelectProduct={(p) => {
+            setSelectedProduct({
+              id: p.id,
+              sku: p.sku,
+              name: p.name,
+              brand: p.brand,
+              category: p.category,
+              compatibility: p.compatibility ?? "",
+              retailPrice: p.retailPrice,
+              wholesalePrice: p.wholesalePrice ?? p.retailPrice,
+              stockQty: p.stockQty,
+              imageUrl: p.imageUrl,
+            });
+            setScreen("product_details");
+          }}
+          onClearRecentSearches={() => setRecentSearches([])}
+          onRemoveRecentSearch={(q) =>
+            setRecentSearches((prev) => prev.filter((x) => x !== q))
+          }
+          onOpenFilters={() => setScreen("search_filters")}
           onSearchBySKU={() => setScreen("search_by_sku")}
           onSearchByBrand={() => setScreen("search_by_brand")}
           onSearchByModel={() => setScreen("search_by_model")}
@@ -859,14 +1290,59 @@ export default function App() {
       {screen === "search_results" && currentUser && (
         <SearchResultsScreen
           query={searchQuery}
-          results={searchResults.map((p) => ({
-            ...p,
-            mrp: p.mrp ?? p.retailPrice,
-            wholesalePrice: p.wholesalePrice ?? p.retailPrice,
-          }))}
+          results={searchResults
+            .filter((p) => {
+              if (
+                searchFilters.brands.length > 0 &&
+                !searchFilters.brands.some((b) =>
+                  (p.brand || "").toLowerCase().includes(b.toLowerCase())
+                )
+              ) {
+                return false;
+              }
+              if (
+                searchFilters.categories.length > 0 &&
+                !searchFilters.categories.some((c) =>
+                  (p.category || "")
+                    .toLowerCase()
+                    .includes(c.split(" ")[0].toLowerCase())
+                )
+              ) {
+                return false;
+              }
+              const price =
+                currentUser.customerType === "APPROVED_B2B"
+                  ? p.wholesalePrice ?? p.retailPrice
+                  : p.retailPrice;
+              if (
+                searchFilters.priceMin !== undefined &&
+                price < searchFilters.priceMin
+              ) {
+                return false;
+              }
+              if (
+                searchFilters.priceMax !== undefined &&
+                price > searchFilters.priceMax
+              ) {
+                return false;
+              }
+              if (searchFilters.inStockOnly && p.stockQty <= 0) {
+                return false;
+              }
+              return true;
+            })
+            .map((p) => ({
+              ...p,
+              mrp: p.mrp ?? p.retailPrice,
+              wholesalePrice: p.wholesalePrice ?? p.retailPrice,
+            }))}
           loading={searchLoading}
           customerType={currentUser.customerType}
+          cartCount={cartItems.reduce((s, i) => s + i.quantity, 0)}
+          wishlistedIds={wishlistItems.map((i) => i.id)}
           onBack={goBack}
+          onOpenCart={() => setScreen("cart")}
+          onToggleWishlist={handleToggleWishlist}
           onProductPress={(p) => {
             setSelectedProduct({
               id: p.id,
@@ -874,10 +1350,11 @@ export default function App() {
               name: p.name,
               brand: p.brand,
               category: p.category,
-              compatibility: "",
+              compatibility: p.compatibility ?? "",
               retailPrice: p.retailPrice,
               wholesalePrice: p.wholesalePrice,
               stockQty: p.stockQty,
+              imageUrl: p.imageUrl,
             });
             setScreen("product_details");
           }}
@@ -900,13 +1377,30 @@ export default function App() {
       )}
       {screen === "search_filters" && (
         <SearchFiltersScreen
+          initialQuery={searchQuery}
+          initialFilters={searchFilters}
           onBack={goBack}
-          onApplyFilters={() => setScreen("search_results")}
-          onResetFilters={() => setSearchQuery("")}
+          onApplyFilters={(filters) => {
+            setSearchFilters(filters);
+            const nextQ = filters.query ?? searchQuery;
+            void runProductSearch(nextQ);
+            setScreen("search_results");
+          }}
+          onResetFilters={() => {
+            setSearchQuery("");
+            setSearchFilters({
+              brands: [],
+              categories: [],
+              grades: [],
+              inStockOnly: false,
+              sortBy: "relevance",
+            });
+          }}
         />
       )}
       {screen === "search_by_brand" && (
         <SearchByBrandScreen
+          accessToken={accessToken}
           onBack={goBack}
           onSelectBrand={(brand) => {
             void runProductSearch(brand);
@@ -952,8 +1446,13 @@ export default function App() {
       )}
       {screen === "product_listing" && currentUser && (
         <ProductListingScreen
-          products={[]}
+          products={searchResults.map((p) => ({
+            ...p,
+            mrp: p.mrp ?? p.retailPrice,
+            wholesalePrice: p.wholesalePrice ?? p.retailPrice,
+          }))}
           customerType={currentUser.customerType}
+          loading={searchLoading}
           onBack={goBack}
           onProductPress={(p) => {
             if (p) {
@@ -969,7 +1468,55 @@ export default function App() {
           customerType={currentUser.customerType}
           accessToken={accessToken}
           onBack={goBack}
-          onViewProduct={(id, sku, name) => {
+          onViewProduct={async (id, sku, name) => {
+            if (apiBase) {
+              try {
+                const res = await fetch(
+                  `${apiBase}/api/mobile/products?q=${encodeURIComponent(sku)}&limit=10`,
+                  {
+                    headers: accessToken
+                      ? { Authorization: `Bearer ${accessToken}` }
+                      : undefined,
+                  }
+                );
+                if (res.ok) {
+                  const data = (await res.json()) as {
+                    items?: Array<{
+                      id: string;
+                      sku: string;
+                      name: string;
+                      brandName?: string;
+                      categoryName?: string;
+                      compatibility?: string;
+                      retailPrice: number;
+                      wholesalePrice: number;
+                      stockQty: number;
+                      moq?: number;
+                    }>;
+                  };
+                  const matched =
+                    data.items?.find((item) => item.id === id) ??
+                    data.items?.[0];
+                  if (matched) {
+                    setSelectedProduct({
+                      id: matched.id,
+                      sku: matched.sku,
+                      name: matched.name,
+                      brand: matched.brandName ?? "OEM",
+                      category: matched.categoryName ?? "Spare Parts",
+                      compatibility: matched.compatibility ?? "",
+                      retailPrice: Number(matched.retailPrice),
+                      wholesalePrice: Number(matched.wholesalePrice),
+                      stockQty: Number(matched.stockQty ?? 1),
+                    });
+                    setScreen("product_details");
+                    return;
+                  }
+                }
+              } catch {
+                // fallback below
+              }
+            }
             setSelectedProduct({
               id,
               sku,
@@ -1003,11 +1550,24 @@ export default function App() {
       )}
       {screen === "account_settings" && (
         <AccountSettingsScreen
+          initialSettings={accountSettings}
           onBack={goBack}
-          onSave={() => {
+          onChange={(next) => {
+            setAccountSettings(next);
+            void saveAccountSettings(next);
+          }}
+          onSave={(next) => {
+            setAccountSettings(next);
+            void saveAccountSettings(next);
             Alert.alert("Saved", "Account settings updated.");
             setScreen("profile");
           }}
+          onClearCache={() => {
+            setRecentlyViewed([]);
+            setRecentSearches([]);
+            Alert.alert("Cache Cleared", "Temporary search and view cache cleared.");
+          }}
+          onOpenTerms={() => setScreen("terms_warranty")}
         />
       )}
       {screen === "add_edit_address" && (
@@ -1065,12 +1625,13 @@ export default function App() {
             (sum, item) => sum + item.product.retailPrice * item.quantity,
             0
           )}
+          accessToken={accessToken}
           appliedCouponCode={appliedCoupon}
           onBack={goBack}
           onApplyCoupon={(code) => {
             setAppliedCoupon(code);
-            Alert.alert("Coupon Applied", `${code} applied to cart.`);
-            setScreen("cart");
+            Alert.alert("Coupon Applied", `${code} applied.`);
+            goBack();
           }}
           onRemoveCoupon={() => setAppliedCoupon(undefined)}
         />
@@ -1087,29 +1648,72 @@ export default function App() {
       {screen === "order_tracking" && (selectedOrder || lastOrder) && (() => {
         const ord = (selectedOrder ?? lastOrder)!;
         const isCancelled =
+          ord.status === "CANCELLED" ||
           ord.paymentStatus === "CANCELLED" ||
           ord.paymentStatus === "CANCELLATION_PENDING";
         const isPaid = ord.paymentStatus === "SUCCESS";
+        const statusMap: Record<
+          string,
+          "placed" | "confirmed" | "packed" | "shipped" | "out_for_delivery" | "delivered" | "cancelled"
+        > = {
+          PENDING_PAYMENT: "placed",
+          PLACED: "placed",
+          CONFIRMED: "confirmed",
+          PACKED: "packed",
+          PROCESSING: "packed",
+          SHIPPED: "shipped",
+          DISPATCHED: "shipped",
+          OUT_FOR_DELIVERY: "out_for_delivery",
+          DELIVERED: "delivered",
+          CANCELLED: "cancelled",
+          REFUNDED: "cancelled",
+        };
+        const mappedStatus =
+          (ord.status && statusMap[ord.status.toUpperCase()]) ||
+          (isCancelled ? "cancelled" : isPaid ? "confirmed" : "placed");
+        const liveEvents =
+          ord.statusHistory && ord.statusHistory.length > 0
+            ? [...ord.statusHistory].reverse().map((h) => ({
+                status: h.status
+                  .replace(/_/g, " ")
+                  .toLowerCase()
+                  .replace(/\b\w/g, (c) => c.toUpperCase()),
+                timestamp: new Date(h.createdAt).toLocaleString("en-IN", {
+                  day: "2-digit",
+                  month: "short",
+                  hour: "2-digit",
+                  minute: "2-digit",
+                }),
+                description: h.note || `Order status updated to ${h.status.replace(/_/g, " ").toLowerCase()}.`,
+              }))
+            : [
+                {
+                  status: "Order Placed",
+                  timestamp: ord.createdAt
+                    ? new Date(ord.createdAt).toLocaleString("en-IN", {
+                        day: "2-digit",
+                        month: "short",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })
+                    : "Confirmed",
+                  description: `Order #${ord.orderNumber} (${ord.itemCount} units) received.`,
+                },
+                ...(isPaid
+                  ? [
+                      {
+                        status: "Payment Confirmed",
+                        timestamp: "Verified",
+                        description: "Payment settled. Warehouse packing queued.",
+                      },
+                    ]
+                  : []),
+              ];
         return (
           <OrderTrackingScreen
             orderNumber={ord.orderNumber}
-            currentStatus={isCancelled ? "cancelled" : isPaid ? "confirmed" : "placed"}
-            trackingEvents={[
-              {
-                status: "Order Placed",
-                timestamp: "Confirmed",
-                description: `Order #${ord.orderNumber} (${ord.itemCount} units) received.`,
-              },
-              ...(isPaid
-                ? [
-                    {
-                      status: "Payment Confirmed",
-                      timestamp: "Verified",
-                      description: "Payment settled. Warehouse packing queued.",
-                    },
-                  ]
-                : []),
-            ]}
+            currentStatus={mappedStatus}
+            trackingEvents={liveEvents}
             onBack={goBack}
             onContactSupport={() => setScreen("help_support")}
           />
@@ -1163,23 +1767,55 @@ export default function App() {
       )}
       {screen === "b2b_gst_invoices" && currentUser && (
         <B2BGSTInvoicesScreen
-          gstNumber="27AABCU9603R1ZM"
-          businessName={b2bSummary?.businessName || currentUser.fullName}
+          gstNumber={b2bSummary?.gstNumber || "GSTIN Pending"}
+          businessName={b2bSummary?.businessName || currentUser.businessName || currentUser.fullName}
+          invoices={orders
+            .filter((o) => o.status !== "CANCELLED" && o.paymentStatus !== "CANCELLED")
+            .map((o) => {
+              const taxable = Math.max(0, o.totals.subtotal - o.totals.discountAmount);
+              const halfTax = Math.round(o.totals.taxAmount / 2);
+              return {
+                id: o.orderNumber,
+                invoiceNumber: `INV-${o.orderNumber.replace(/^ORD-?/i, "")}`,
+                orderNumber: o.orderNumber,
+                date: (o.createdAt ?? new Date().toISOString()).slice(0, 10),
+                amount: taxable,
+                cgst: halfTax,
+                sgst: o.totals.taxAmount - halfTax,
+                igst: 0,
+                totalAmount: o.totals.totalAmount,
+                status: o.paymentStatus === "SUCCESS" ? "paid" : "pending",
+              };
+            })}
           onBack={goBack}
           onDownloadInvoice={(id) =>
-            Alert.alert("Invoice", `Downloading GST invoice ${id}.`)
+            Alert.alert("Invoice", `GST invoice ${id} summary ready for order.`)
           }
-          onViewInvoice={(id) =>
-            Alert.alert("Invoice Preview", `Viewing GST invoice ${id}.`)
-          }
+          onViewInvoice={(id) => {
+            const matched = orders.find((o) => o.orderNumber === id);
+            if (matched) {
+              setSelectedOrder(matched);
+              setScreen("order_tracking");
+            } else {
+              Alert.alert("Invoice Preview", `GST invoice ${id}`);
+            }
+          }}
         />
       )}
       {screen === "b2b_bulk_quote" && currentUser && (
         <B2BBulkQuoteRequestScreen
-          businessName={b2bSummary?.businessName || currentUser.fullName}
+          businessName={
+            b2bSummary?.businessName || currentUser.businessName || currentUser.fullName
+          }
+          accessToken={accessToken}
           onBack={goBack}
-          onSubmitQuote={(items) => {
-            Alert.alert("Quote Requested", `Submitted ${items.length} SKU lines.`);
+          onSubmitQuote={(items, _notes, quoteId) => {
+            Alert.alert(
+              "Quote Requested",
+              quoteId
+                ? `Submitted ${items.length} SKU line(s). Reference: ${quoteId}`
+                : `Submitted ${items.length} SKU line(s).`
+            );
             setScreen("profile");
           }}
         />
@@ -1331,7 +1967,7 @@ export default function App() {
         (["order_confirmation", "payment_status", "payment_processing"].includes(screen) && !lastOrder) ||
         (["return_request", "cancel_order", "order_tracking", "return_status", "refund_status"].includes(screen) && !(selectedOrder || lastOrder))
       ) && (
-        <SafeAreaView style={{ flex: 1, backgroundColor: "#F2F6FE", justifyContent: "center", alignItems: "center", padding: 24 }}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: "#FFFFFF", justifyContent: "center", alignItems: "center", padding: 24 }}>
           <View style={{ backgroundColor: "#FFFFFF", borderRadius: 20, padding: 22, alignItems: "center", gap: 12, width: "100%", maxWidth: 340 }}>
             <Text style={{ fontSize: 17, fontWeight: "700", color: "#0F172A", textAlign: "center" }}>
               Unable to open this screen
@@ -1350,6 +1986,15 @@ export default function App() {
           </View>
         </SafeAreaView>
       )}
+      </View>
+      {showBottomNav ? (
+        <BottomNavBar
+          activeTab={activeBottomTab}
+          onSelectTab={handleBottomTabPress}
+        />
+      ) : null}
+      </View>
+      </AppErrorBoundary>
     </SafeAreaProvider>
   );
 }

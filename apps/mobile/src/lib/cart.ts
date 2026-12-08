@@ -23,13 +23,24 @@ export interface CheckoutTotals {
   totalAmount: number;
 }
 
+export interface OrderStatusHistoryItem {
+  status: string;
+  note?: string | null;
+  createdAt: string;
+}
+
 export interface OrderConfirmationSummary {
   orderNumber: string;
+  status?: string;
   paymentStatus: string;
   paymentMethod: string;
   itemCount: number;
   totals: CheckoutTotals;
   shippingAddress: DeliveryAddress;
+  previewImageUrl?: string;
+  previewTitle?: string;
+  createdAt?: string;
+  statusHistory?: OrderStatusHistoryItem[];
 }
 
 export function calculateCartTotals(params: {

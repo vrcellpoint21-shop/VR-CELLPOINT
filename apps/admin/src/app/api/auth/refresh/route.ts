@@ -47,7 +47,7 @@ export async function POST(request: Request) {
 
     const accessToken = await signCustomerAccessToken({
       sub: customer.id,
-      email: customer.email,
+      email: customer.email ?? "",
       customerType: customer.customerType,
     });
 

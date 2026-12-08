@@ -11,7 +11,7 @@ export const COLORS = {
   secondaryContainer: "#D6E3FF",
   onSecondaryContainer: "#001B3D",
 
-  background: "#F4F7FF",
+  background: "#FFFFFF",
   onBackground: "#121C2C",
   mainText: "#121C2C",
   white: "#FFFFFF",

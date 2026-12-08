@@ -12,6 +12,7 @@ const b2bRegisterBodySchema = z.object({
   gstNumber: z.string().trim().nullable().optional(),
   panNumber: z.string().trim().nullable().optional(),
   businessAddress: z.string().trim().min(6),
+  googleMapLink: z.string().trim().optional().nullable(),
   documents: z
     .array(
       z.object({
@@ -102,6 +103,10 @@ export async function POST(request: Request) {
         }
       }
 
+      const combinedAddress = input.googleMapLink
+        ? `${input.businessAddress}\nGoogle Maps: ${input.googleMapLink}`
+        : input.businessAddress;
+
       const app = await tx.b2BApplication.upsert({
         where: { customerId },
         update: {
@@ -112,7 +117,7 @@ export async function POST(request: Request) {
           businessType: input.businessType,
           gstNumber: input.gstNumber ?? null,
           panNumber: input.panNumber ?? null,
-          businessAddress: input.businessAddress,
+          businessAddress: combinedAddress,
           status: "PENDING",
         },
         create: {
@@ -124,7 +129,7 @@ export async function POST(request: Request) {
           businessType: input.businessType,
           gstNumber: input.gstNumber ?? null,
           panNumber: input.panNumber ?? null,
-          businessAddress: input.businessAddress,
+          businessAddress: combinedAddress,
           status: "PENDING",
         },
       });

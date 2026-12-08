@@ -1,3 +1,4 @@
+import FontAwesome5 from "@expo/vector-icons/FontAwesome5";
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -290,7 +291,7 @@ export function ForgotPasswordScreen({ onBack, onDone }: ForgotPasswordScreenPro
           style={styles.backBtn}
           accessibilityLabel="Back"
         >
-          <Text style={styles.backGlyph}>←</Text>
+          <FontAwesome5 name="arrow-left" size={16} color={COLORS.onSurface} />
         </Pressable>
         <View>
           <Text style={styles.headerTitle}>Reset Password</Text>

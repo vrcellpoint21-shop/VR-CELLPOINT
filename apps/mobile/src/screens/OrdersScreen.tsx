@@ -1,5 +1,7 @@
+import FontAwesome5 from "@expo/vector-icons/FontAwesome5";
 import React, { useState } from "react";
 import {
+  Image,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -52,7 +54,7 @@ export function OrdersScreen({
     <SafeAreaView style={styles.safeArea}>
       <View style={styles.header}>
         <Pressable onPress={onBack} style={styles.backBtn} accessibilityLabel="Back">
-          <Text style={styles.backGlyph}>←</Text>
+          <FontAwesome5 name="arrow-left" size={16} color={COLORS.onSurface} />
         </Pressable>
         <View>
           <Text style={styles.headerTitle}>My Orders &amp; Tracking</Text>
@@ -90,11 +92,34 @@ export function OrdersScreen({
           orders.map((order) => (
             <View key={order.orderNumber} style={styles.orderCard}>
               <View style={styles.orderHeader}>
-                <View>
-                  <Text style={styles.orderNum}>#{order.orderNumber}</Text>
-                  <Text style={styles.orderMeta}>
-                    {order.itemCount} units · {formatINR(order.totals.totalAmount)}
-                  </Text>
+                <View style={styles.orderHeaderLeft}>
+                  <View style={styles.orderThumbBox}>
+                    {order.previewImageUrl ? (
+                      <Image
+                        source={{ uri: order.previewImageUrl }}
+                        style={styles.orderThumb}
+                        resizeMode="contain"
+                        accessibilityLabel={order.previewTitle ?? order.orderNumber}
+                      />
+                    ) : (
+                      <FontAwesome5
+                        name="box-open"
+                        size={18}
+                        color={COLORS.primary}
+                      />
+                    )}
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.orderNum}>#{order.orderNumber}</Text>
+                    {order.previewTitle ? (
+                      <Text style={styles.orderProductTitle} numberOfLines={1}>
+                        {order.previewTitle}
+                      </Text>
+                    ) : null}
+                    <Text style={styles.orderMeta}>
+                      {order.itemCount} units · {formatINR(order.totals.totalAmount)}
+                    </Text>
+                  </View>
                 </View>
                 <View
                   style={[
@@ -280,6 +305,33 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
+    gap: 10,
+  },
+  orderHeaderLeft: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+    flex: 1,
+  },
+  orderThumbBox: {
+    width: 52,
+    height: 52,
+    borderRadius: 10,
+    backgroundColor: "#FFFFFF",
+    borderWidth: 1,
+    borderColor: COLORS.outlineVariant,
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 4,
+  },
+  orderThumb: {
+    width: "100%",
+    height: "100%",
+  },
+  orderProductTitle: {
+    fontSize: 12.5,
+    fontWeight: "600",
+    color: COLORS.onSurface,
   },
   orderNum: { fontSize: 15, fontWeight: "800", color: COLORS.primary },
   orderMeta: { fontSize: 12, color: COLORS.onSurfaceVariant, marginTop: 2 },

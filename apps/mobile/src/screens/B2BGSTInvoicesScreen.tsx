@@ -1,3 +1,4 @@
+import FontAwesome5 from "@expo/vector-icons/FontAwesome5";
 import React, { useState } from "react";
 import {
   Pressable,
@@ -10,7 +11,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { COLORS } from "../theme/colors";
 
-interface GSTInvoice {
+export interface GSTInvoice {
   id: string;
   invoiceNumber: string;
   orderNumber: string;
@@ -26,53 +27,15 @@ interface GSTInvoice {
 interface B2BGSTInvoicesScreenProps {
   gstNumber: string;
   businessName: string;
+  invoices?: GSTInvoice[];
   onBack: () => void;
   onDownloadInvoice: (invoiceId: string) => void;
   onViewInvoice: (invoiceId: string) => void;
 }
-
-const SAMPLE_INVOICES: GSTInvoice[] = [
-  {
-    id: "1",
-    invoiceNumber: "INV-2024-001234",
-    orderNumber: "ORD-2024-005678",
-    date: "2024-01-15",
-    amount: 450000,
-    cgst: 20250,
-    sgst: 20250,
-    igst: 0,
-    totalAmount: 490500,
-    status: "paid",
-  },
-  {
-    id: "2",
-    invoiceNumber: "INV-2024-001156",
-    orderNumber: "ORD-2024-005234",
-    date: "2024-01-10",
-    amount: 280000,
-    cgst: 12600,
-    sgst: 12600,
-    igst: 0,
-    totalAmount: 305200,
-    status: "paid",
-  },
-  {
-    id: "3",
-    invoiceNumber: "INV-2024-001089",
-    orderNumber: "ORD-2024-004987",
-    date: "2024-01-05",
-    amount: 125000,
-    cgst: 0,
-    sgst: 0,
-    igst: 11250,
-    totalAmount: 136250,
-    status: "pending",
-  },
-];
-
 export function B2BGSTInvoicesScreen({
-  gstNumber = "29ABCDE1234F1Z5",
-  businessName = "ABC Traders Pvt Ltd",
+  gstNumber = "GSTIN Pending",
+  businessName = "B2B Partner",
+  invoices = [],
   onBack,
   onDownloadInvoice,
   onViewInvoice,
@@ -80,7 +43,7 @@ export function B2BGSTInvoicesScreen({
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedFilter, setSelectedFilter] = useState<"all" | "paid" | "pending" | "overdue">("all");
 
-  const filteredInvoices = SAMPLE_INVOICES.filter((invoice) => {
+  const filteredInvoices = invoices.filter((invoice) => {
     const matchesSearch =
       !searchQuery ||
       invoice.invoiceNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -97,7 +60,7 @@ export function B2BGSTInvoicesScreen({
     <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
       <View style={styles.header}>
         <Pressable onPress={onBack} style={styles.backBtn} accessibilityLabel="Back">
-          <Text style={styles.backGlyph}>←</Text>
+          <FontAwesome5 name="arrow-left" size={16} color={COLORS.onSurface} />
         </Pressable>
         <View style={styles.headerContent}>
           <Text style={styles.headerTitle}>GST Invoices</Text>

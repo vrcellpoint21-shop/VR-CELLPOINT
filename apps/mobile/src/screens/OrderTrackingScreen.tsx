@@ -1,3 +1,4 @@
+import FontAwesome5 from "@expo/vector-icons/FontAwesome5";
 import React from "react";
 import {
   Pressable,
@@ -45,51 +46,13 @@ const STATUS_STEPS: { key: OrderStatus; label: string }[] = [
   { key: "delivered", label: "Delivered" },
 ];
 
-const SAMPLE_EVENTS: TrackingEvent[] = [
-  {
-    status: "Out for Delivery",
-    timestamp: "2024-01-18 09:30 AM",
-    location: "Delhi Hub",
-    description: "Your order is out for delivery. Expected delivery by 6 PM today.",
-  },
-  {
-    status: "In Transit",
-    timestamp: "2024-01-17 08:15 PM",
-    location: "Gurgaon Sorting Facility",
-    description: "Package has left the facility and is on the way to Delhi.",
-  },
-  {
-    status: "Shipped",
-    timestamp: "2024-01-17 02:30 PM",
-    location: "Mumbai Warehouse",
-    description: "Order has been shipped via BlueDart. Tracking ID: BD123456789",
-  },
-  {
-    status: "Packed",
-    timestamp: "2024-01-17 11:00 AM",
-    location: "Mumbai Warehouse",
-    description: "Your order has been packed and ready for dispatch.",
-  },
-  {
-    status: "Confirmed",
-    timestamp: "2024-01-16 06:45 PM",
-    location: "Mumbai Warehouse",
-    description: "Order confirmed by VRShop1. Processing started.",
-  },
-  {
-    status: "Placed",
-    timestamp: "2024-01-16 05:30 PM",
-    description: "Order successfully placed. Payment received.",
-  },
-];
-
 export function OrderTrackingScreen({
   orderNumber,
   currentStatus,
-  estimatedDelivery = "2024-01-18 by 6 PM",
-  trackingNumber = "BD123456789",
-  courierName = "BlueDart",
-  trackingEvents = SAMPLE_EVENTS,
+  estimatedDelivery,
+  trackingNumber,
+  courierName,
+  trackingEvents = [],
   onBack,
   onContactSupport,
 }: OrderTrackingScreenProps) {
@@ -103,7 +66,7 @@ export function OrderTrackingScreen({
     <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
       <View style={styles.header}>
         <Pressable onPress={onBack} style={styles.backBtn} accessibilityLabel="Back">
-          <Text style={styles.backGlyph}>←</Text>
+          <FontAwesome5 name="arrow-left" size={16} color={COLORS.onSurface} />
         </Pressable>
         <View style={styles.headerContent}>
           <Text style={styles.headerTitle}>Track Order</Text>

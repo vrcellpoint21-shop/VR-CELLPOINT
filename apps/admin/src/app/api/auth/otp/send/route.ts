@@ -8,6 +8,7 @@ const sendOtpSchema = z.object({
     .string()
     .trim()
     .regex(/^\d{10}$/, "Enter a valid 10-digit mobile number."),
+  purpose: z.enum(["login", "register"]).optional().default("login"),
 });
 
 export async function POST(request: Request) {
@@ -21,11 +22,30 @@ export async function POST(request: Request) {
       );
     }
 
-    const { mobileNumber } = parsed.data;
+    const { mobileNumber, purpose } = parsed.data;
     const customer = await prisma.customer.findUnique({
       where: { mobileNumber },
       select: { id: true, isActive: true, customerType: true },
     });
+
+    if (purpose === "register") {
+      if (customer) {
+        return NextResponse.json(
+          {
+            registered: true,
+            error: "This mobile number is already registered. Please sign in.",
+          },
+          { status: 409 }
+        );
+      }
+      const otp = generateSixDigitOtp();
+      const otpToken = await signOtpChallenge(mobileNumber, otp);
+      return NextResponse.json({
+        registered: false,
+        otpToken,
+        ...(process.env.NODE_ENV !== "production" ? { devOtp: otp } : {}),
+      });
+    }
 
     if (!customer) {
       return NextResponse.json({

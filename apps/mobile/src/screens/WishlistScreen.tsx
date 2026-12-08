@@ -1,5 +1,14 @@
+import FontAwesome5 from "@expo/vector-icons/FontAwesome5";
 import React from "react";
-import { Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  Image,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { CustomerType } from "../lib/auth";
 import { HomeProductCard, formatINR, getApplicablePrice } from "../lib/home";
@@ -11,6 +20,7 @@ interface WishlistScreenProps {
   onBack: () => void;
   onRemove: (productId: string) => void;
   onMoveToCart: (product: HomeProductCard) => void;
+  onSelectProduct?: (product: HomeProductCard) => void;
 }
 
 export function WishlistScreen({
@@ -19,12 +29,16 @@ export function WishlistScreen({
   onBack,
   onRemove,
   onMoveToCart,
+  onSelectProduct,
 }: WishlistScreenProps) {
+  const { width: windowWidth } = useWindowDimensions();
+  const cardWidth = Math.floor((windowWidth - 32 - 12) / 2);
+
   return (
-    <SafeAreaView style={styles.safeArea} edges={["top", "left", "right", "bottom"]}>
+    <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
       <View style={styles.header}>
         <Pressable onPress={onBack} style={styles.backBtn} accessibilityLabel="Back">
-          <Text style={styles.backGlyph}>←</Text>
+          <FontAwesome5 name="arrow-left" size={16} color={COLORS.onSurface} />
         </Pressable>
         <View>
           <Text style={styles.headerTitle}>Wishlist</Text>
@@ -49,28 +63,74 @@ export function WishlistScreen({
             </Pressable>
           </View>
         ) : (
-          items.map((item) => (
-            <View key={item.id} style={styles.card}>
-              <View style={styles.cardTop}>
-                <View style={styles.info}>
-                  <Text style={styles.sku}>{item.sku}</Text>
-                  <Text style={styles.name}>{item.name}</Text>
-                  <Text style={styles.price}>
-                    {formatINR(getApplicablePrice(item, customerType))}
+          <View style={styles.cardsGrid}>
+            {items.map((item) => {
+              const price = getApplicablePrice(item, customerType);
+              return (
+                <Pressable
+                  key={item.id}
+                  onPress={() => onSelectProduct?.(item)}
+                  style={[styles.card, { width: cardWidth }]}
+                >
+                  <View style={styles.imageBox}>
+                    {item.imageUrl ? (
+                      <Image
+                        source={{ uri: item.imageUrl }}
+                        style={styles.productImage}
+                        resizeMode="contain"
+                        accessibilityLabel={item.name}
+                      />
+                    ) : (
+                      <FontAwesome5
+                        name="microchip"
+                        size={28}
+                        color={COLORS.onSurfaceVariant}
+                      />
+                    )}
+                    <Pressable
+                      onPress={(e) => {
+                        e.stopPropagation();
+                        onRemove(item.id);
+                      }}
+                      hitSlop={8}
+                      style={styles.removeBadge}
+                      accessibilityLabel={`Remove ${item.name} from wishlist`}
+                    >
+                      <FontAwesome5
+                        name="trash-alt"
+                        size={12}
+                        color={COLORS.error}
+                      />
+                    </Pressable>
+                  </View>
+
+                  <Text style={styles.brandText} numberOfLines={1}>
+                    {item.brand}
                   </Text>
-                </View>
-                <Pressable onPress={() => onRemove(item.id)}>
-                  <Text style={styles.removeText}>Remove</Text>
+                  <Text style={styles.name} numberOfLines={2}>
+                    {item.name}
+                  </Text>
+
+                  <View style={styles.priceRow}>
+                    <Text style={styles.price}>{formatINR(price)}</Text>
+                    {item.mrp && item.mrp > price ? (
+                      <Text style={styles.mrp}>{formatINR(item.mrp)}</Text>
+                    ) : null}
+                  </View>
+
+                  <Pressable
+                    onPress={(e) => {
+                      e.stopPropagation();
+                      onMoveToCart(item);
+                    }}
+                    style={styles.moveBtn}
+                  >
+                    <Text style={styles.moveBtnText}>Move to Cart</Text>
+                  </Pressable>
                 </Pressable>
-              </View>
-              <Pressable
-                onPress={() => onMoveToCart(item)}
-                style={styles.moveBtn}
-              >
-                <Text style={styles.moveBtnText}>Move to Cart</Text>
-              </Pressable>
-            </View>
-          ))
+              );
+            })}
+          </View>
         )}
       </ScrollView>
     </SafeAreaView>
@@ -97,7 +157,6 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  backGlyph: { fontSize: 18, fontWeight: "700", color: COLORS.onSurface },
   headerTitle: { fontSize: 17, fontWeight: "700", color: COLORS.onSurface },
   headerSub: { fontSize: 12, color: COLORS.onSurfaceVariant },
   scroll: { flex: 1 },
@@ -126,29 +185,81 @@ const styles = StyleSheet.create({
     borderRadius: 10,
   },
   browseBtnText: { color: COLORS.onPrimary, fontSize: 13, fontWeight: "700" },
+  cardsGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 12,
+  },
   card: {
-    backgroundColor: COLORS.surface,
+    backgroundColor: "#FFFFFF",
     borderRadius: 14,
-    padding: 14,
+    padding: 10,
     borderWidth: 1,
     borderColor: COLORS.outlineVariant,
-    gap: 10,
+    gap: 6,
   },
-  cardTop: { flexDirection: "row", justifyContent: "space-between", gap: 10 },
-  info: { flex: 1, gap: 3 },
-  sku: { fontSize: 11, fontWeight: "700", color: COLORS.primary },
-  name: { fontSize: 14, fontWeight: "700", color: COLORS.onSurface },
-  price: { fontSize: 15, fontWeight: "800", color: COLORS.onSurface },
-  removeText: { fontSize: 12, fontWeight: "700", color: COLORS.error },
-  moveBtn: {
-    backgroundColor: COLORS.primaryContainer,
-    paddingVertical: 9,
+  imageBox: {
+    width: "100%",
+    height: 104,
     borderRadius: 10,
+    backgroundColor: "#FFFFFF",
+    alignItems: "center",
+    justifyContent: "center",
+    padding: 6,
+    position: "relative",
+  },
+  productImage: {
+    width: "90%",
+    height: "100%",
+  },
+  removeBadge: {
+    position: "absolute",
+    top: 2,
+    right: 2,
+    width: 26,
+    height: 26,
+    borderRadius: 13,
+    backgroundColor: COLORS.surfaceContainerLow,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  brandText: {
+    fontSize: 10.5,
+    fontWeight: "700",
+    color: COLORS.primary,
+    textTransform: "uppercase",
+  },
+  name: {
+    fontSize: 12.5,
+    fontWeight: "700",
+    color: COLORS.onSurface,
+    minHeight: 34,
+  },
+  priceRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  price: {
+    fontSize: 14,
+    fontWeight: "800",
+    color: COLORS.onSurface,
+  },
+  mrp: {
+    fontSize: 11,
+    color: COLORS.onSurfaceVariant,
+    textDecorationLine: "line-through",
+  },
+  moveBtn: {
+    marginTop: 2,
+    backgroundColor: COLORS.primary,
+    paddingVertical: 8,
+    borderRadius: 9,
     alignItems: "center",
   },
   moveBtnText: {
-    fontSize: 13,
+    fontSize: 12,
     fontWeight: "700",
-    color: COLORS.onPrimaryContainer,
+    color: COLORS.onPrimary,
   },
 });

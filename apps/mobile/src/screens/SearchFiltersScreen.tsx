@@ -1,5 +1,8 @@
+import FontAwesome5 from "@expo/vector-icons/FontAwesome5";
 import React, { useState } from "react";
 import {
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -7,81 +10,121 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
+import { getBottomBarPadding } from "../lib/safe-area";
+import { useKeyboardVisible } from "../lib/useKeyboardVisible";
 import { COLORS } from "../theme/colors";
 
-interface SearchFilters {
+export interface SearchFilters {
+  query?: string;
   priceMin?: number;
   priceMax?: number;
   brands: string[];
   categories: string[];
+  grades: string[];
   inStockOnly: boolean;
   sortBy: "relevance" | "price-low" | "price-high" | "newest";
 }
 
 interface SearchFiltersScreenProps {
-  initialFilters?: SearchFilters;
+  initialQuery?: string;
+  initialFilters?: Partial<SearchFilters>;
   onBack: () => void;
   onApplyFilters: (filters: SearchFilters) => void;
   onResetFilters: () => void;
 }
 
-const BRANDS = [
-  "Apple", "Samsung", "Xiaomi", "Oppo", "Vivo", "Realme", 
-  "OnePlus", "Motorola", "Nokia", "Google"
+const TRENDING_MODELS = [
+  "Galaxy S23 Ultra",
+  "iPhone 15 Pro",
+  "OnePlus 11R",
+  "Redmi Note 13",
 ];
 
+const BRANDS = ["Samsung", "Apple", "OnePlus", "Xiaomi", "Vivo", "Realme"];
+
 const CATEGORIES = [
-  "Displays", "Batteries", "Charging Ports", "Back Panels",
-  "Cameras", "Speakers", "Microphones", "Flex Cables"
+  "Displays & Touch",
+  "Batteries",
+  "Charging Ports",
+  "Back Glass",
+  "Camera Modules",
+];
+
+const QUALITY_GRADES = [
+  "OEM Service Pack",
+  "Aftermarket OLED",
+  "Pulled Original",
 ];
 
 export function SearchFiltersScreen({
+  initialQuery = "",
   initialFilters,
   onBack,
   onApplyFilters,
   onResetFilters,
 }: SearchFiltersScreenProps) {
-  const [priceMin, setPriceMin] = useState(initialFilters?.priceMin?.toString() || "");
-  const [priceMax, setPriceMax] = useState(initialFilters?.priceMax?.toString() || "");
-  const [selectedBrands, setSelectedBrands] = useState<string[]>(initialFilters?.brands || []);
+  const insets = useSafeAreaInsets();
+  const keyboardVisible = useKeyboardVisible();
+
+  const [query, setQuery] = useState(initialFilters?.query ?? initialQuery);
+  const [priceMin, setPriceMin] = useState(
+    initialFilters?.priceMin?.toString() || ""
+  );
+  const [priceMax, setPriceMax] = useState(
+    initialFilters?.priceMax?.toString() || ""
+  );
+  const [selectedBrands, setSelectedBrands] = useState<string[]>(
+    initialFilters?.brands || []
+  );
   const [selectedCategories, setSelectedCategories] = useState<string[]>(
     initialFilters?.categories || []
   );
-  const [inStockOnly, setInStockOnly] = useState(initialFilters?.inStockOnly || false);
+  const [selectedGrades, setSelectedGrades] = useState<string[]>(
+    initialFilters?.grades || []
+  );
+  const [inStockOnly, setInStockOnly] = useState(
+    initialFilters?.inStockOnly ?? false
+  );
   const [sortBy, setSortBy] = useState<SearchFilters["sortBy"]>(
     initialFilters?.sortBy || "relevance"
   );
 
-  const toggleBrand = (brand: string) => {
-    setSelectedBrands((prev) =>
-      prev.includes(brand) ? prev.filter((b) => b !== brand) : [...prev, brand]
+  const toggleItem = (
+    list: string[],
+    setList: React.Dispatch<React.SetStateAction<string[]>>,
+    value: string
+  ) => {
+    setList(
+      list.includes(value) ? list.filter((i) => i !== value) : [...list, value]
     );
   };
 
-  const toggleCategory = (category: string) => {
-    setSelectedCategories((prev) =>
-      prev.includes(category) ? prev.filter((c) => c !== category) : [...prev, category]
-    );
+  const applyPricePreset = (min?: number, max?: number) => {
+    setPriceMin(min !== undefined ? String(min) : "");
+    setPriceMax(max !== undefined ? String(max) : "");
   };
 
   const handleApply = () => {
-    const filters: SearchFilters = {
+    onApplyFilters({
+      query: query.trim() || undefined,
       priceMin: priceMin ? parseInt(priceMin, 10) : undefined,
       priceMax: priceMax ? parseInt(priceMax, 10) : undefined,
       brands: selectedBrands,
       categories: selectedCategories,
+      grades: selectedGrades,
       inStockOnly,
       sortBy,
-    };
-    onApplyFilters(filters);
+    });
   };
 
   const handleReset = () => {
+    setQuery("");
     setPriceMin("");
     setPriceMax("");
     setSelectedBrands([]);
     setSelectedCategories([]);
+    setSelectedGrades([]);
     setInStockOnly(false);
     setSortBy("relevance");
     onResetFilters();
@@ -91,198 +134,313 @@ export function SearchFiltersScreen({
     (priceMin || priceMax ? 1 : 0) +
     selectedBrands.length +
     selectedCategories.length +
+    selectedGrades.length +
     (inStockOnly ? 1 : 0) +
     (sortBy !== "relevance" ? 1 : 0);
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
+      {/* Sticky Search Header */}
       <View style={styles.header}>
-        <Pressable onPress={onBack} style={styles.backBtn} accessibilityLabel="Back">
-          <Text style={styles.backGlyph}>←</Text>
+        <Pressable
+          onPress={onBack}
+          style={styles.backBtn}
+          accessibilityLabel="Back to Home"
+        >
+          <FontAwesome5 name="arrow-left" size={16} color={COLORS.onSurface} />
         </Pressable>
-        <Text style={styles.headerTitle}>Filters & Sort</Text>
-        {activeFiltersCount > 0 && (
-          <View style={styles.countBadge}>
-            <Text style={styles.countBadgeText}>{activeFiltersCount}</Text>
-          </View>
-        )}
+        <View style={styles.searchWrap}>
+          <FontAwesome5 name="search" size={14} color={COLORS.onSurfaceVariant} />
+          <TextInput
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Search model, part, or SKU..."
+            placeholderTextColor={COLORS.onSurfaceVariant}
+            returnKeyType="search"
+            onSubmitEditing={handleApply}
+            style={styles.searchInput}
+          />
+        </View>
       </View>
 
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
-        showsVerticalScrollIndicator={false}
+      <KeyboardAvoidingView
+        style={styles.flex}
+        behavior={Platform.OS === "ios" ? "padding" : "height"}
       >
-        {/* Sort By */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Sort By</Text>
-          <View style={styles.optionsGrid}>
-            {[
-              { value: "relevance", label: "Relevance" },
-              { value: "price-low", label: "Price: Low to High" },
-              { value: "price-high", label: "Price: High to Low" },
-              { value: "newest", label: "Newest First" },
-            ].map((option) => {
-              const selected = sortBy === option.value;
-              return (
-                <Pressable
-                  key={option.value}
-                  onPress={() => setSortBy(option.value as SearchFilters["sortBy"])}
-                  style={[styles.optionChip, selected && styles.optionChipSelected]}
-                >
-                  <Text
+        <ScrollView
+          style={styles.scroll}
+          contentContainerStyle={styles.scrollContent}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Trending Models */}
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <Text style={styles.sectionTitle}>Trending Models</Text>
+              <Pressable onPress={() => setQuery("")}>
+                <Text style={styles.clearLink}>Clear</Text>
+              </Pressable>
+            </View>
+            <View style={styles.chipWrap}>
+              {TRENDING_MODELS.map((model) => {
+                const active =
+                  query.trim().toLowerCase() === model.toLowerCase();
+                return (
+                  <Pressable
+                    key={model}
+                    onPress={() => setQuery(model)}
+                    style={[styles.pillChip, active && styles.pillChipActive]}
+                  >
+                    <Text
+                      style={[
+                        styles.pillChipText,
+                        active && styles.pillChipTextActive,
+                      ]}
+                    >
+                      {model}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+
+          {/* Device Brand */}
+          <View style={styles.card}>
+            <Text style={styles.sectionTitle}>Device Brand</Text>
+            <View style={styles.brandGrid}>
+              {BRANDS.map((brand) => {
+                const selected = selectedBrands.includes(brand);
+                return (
+                  <Pressable
+                    key={brand}
+                    onPress={() =>
+                      toggleItem(selectedBrands, setSelectedBrands, brand)
+                    }
                     style={[
-                      styles.optionChipText,
-                      selected && styles.optionChipTextSelected,
+                      styles.brandChip,
+                      selected && styles.brandChipActive,
                     ]}
                   >
-                    {option.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
-
-        <View style={styles.divider} />
-
-        {/* Price Range */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>Price Range</Text>
-          <View style={styles.priceRow}>
-            <View style={styles.priceField}>
-              <Text style={styles.fieldLabel}>Min Price</Text>
-              <View style={styles.inputContainer}>
-                <Text style={styles.currencyPrefix}>₹</Text>
-                <TextInput
-                  value={priceMin}
-                  onChangeText={(text) => setPriceMin(text.replace(/[^0-9]/g, ""))}
-                  placeholder="0"
-                  placeholderTextColor={COLORS.onSurfaceVariant}
-                  style={styles.input}
-                  keyboardType="number-pad"
-                />
-              </View>
-            </View>
-            <View style={styles.priceField}>
-              <Text style={styles.fieldLabel}>Max Price</Text>
-              <View style={styles.inputContainer}>
-                <Text style={styles.currencyPrefix}>₹</Text>
-                <TextInput
-                  value={priceMax}
-                  onChangeText={(text) => setPriceMax(text.replace(/[^0-9]/g, ""))}
-                  placeholder="Any"
-                  placeholderTextColor={COLORS.onSurfaceVariant}
-                  style={styles.input}
-                  keyboardType="number-pad"
-                />
-              </View>
+                    <Text
+                      style={[
+                        styles.brandChipText,
+                        selected && styles.brandChipTextActive,
+                      ]}
+                    >
+                      {brand}
+                    </Text>
+                  </Pressable>
+                );
+              })}
             </View>
           </View>
-        </View>
 
-        <View style={styles.divider} />
+          {/* Part Category */}
+          <View style={styles.card}>
+            <Text style={styles.sectionTitle}>Part Category</Text>
+            <View style={styles.chipWrap}>
+              {CATEGORIES.map((category) => {
+                const selected = selectedCategories.includes(category);
+                return (
+                  <Pressable
+                    key={category}
+                    onPress={() =>
+                      toggleItem(
+                        selectedCategories,
+                        setSelectedCategories,
+                        category
+                      )
+                    }
+                    style={[styles.pillChip, selected && styles.pillChipActive]}
+                  >
+                    <Text
+                      style={[
+                        styles.pillChipText,
+                        selected && styles.pillChipTextActive,
+                      ]}
+                    >
+                      {category}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
 
-        {/* Availability */}
-        <View style={styles.section}>
-          <Pressable
-            onPress={() => setInStockOnly(!inStockOnly)}
-            style={styles.checkboxRow}
+          {/* Quality Grade */}
+          <View style={styles.card}>
+            <Text style={styles.sectionTitle}>Quality Grade</Text>
+            <View style={styles.gradeStack}>
+              {QUALITY_GRADES.map((grade) => {
+                const selected = selectedGrades.includes(grade);
+                return (
+                  <Pressable
+                    key={grade}
+                    onPress={() =>
+                      toggleItem(selectedGrades, setSelectedGrades, grade)
+                    }
+                    style={[
+                      styles.gradeRow,
+                      selected && styles.gradeRowActive,
+                    ]}
+                  >
+                    <View style={styles.gradeLeft}>
+                      <View
+                        style={[
+                          styles.checkbox,
+                          selected && styles.checkboxActive,
+                        ]}
+                      >
+                        {selected ? (
+                          <Text style={styles.checkGlyph}>✓</Text>
+                        ) : null}
+                      </View>
+                      <Text
+                        style={[
+                          styles.gradeTitle,
+                          selected && styles.gradeTitleActive,
+                        ]}
+                      >
+                        {grade}
+                      </Text>
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+          </View>
+
+          {/* Availability & Price */}
+          <View style={styles.card}>
+            <Text style={styles.sectionTitle}>Availability &amp; Price</Text>
+            <View style={styles.chipWrap}>
+              <Pressable
+                onPress={() => applyPricePreset(undefined, 1500)}
+                style={[
+                  styles.pillChip,
+                  priceMin === "" && priceMax === "1500" && styles.pillChipActive,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.pillChipText,
+                    priceMin === "" &&
+                      priceMax === "1500" &&
+                      styles.pillChipTextActive,
+                  ]}
+                >
+                  Under ₹1,500
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={() => applyPricePreset(1500, 10000)}
+                style={[
+                  styles.pillChip,
+                  priceMin === "1500" &&
+                    priceMax === "10000" &&
+                    styles.pillChipActive,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.pillChipText,
+                    priceMin === "1500" &&
+                      priceMax === "10000" &&
+                      styles.pillChipTextActive,
+                  ]}
+                >
+                  ₹1,500 – ₹10,000
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={() => applyPricePreset(10000, undefined)}
+                style={[
+                  styles.pillChip,
+                  priceMin === "10000" &&
+                    priceMax === "" &&
+                    styles.pillChipActive,
+                ]}
+              >
+                <Text
+                  style={[
+                    styles.pillChipText,
+                    priceMin === "10000" &&
+                      priceMax === "" &&
+                      styles.pillChipTextActive,
+                  ]}
+                >
+                  ₹10,000+
+                </Text>
+              </Pressable>
+            </View>
+
+            <View style={styles.priceInputRow}>
+              <TextInput
+                value={priceMin}
+                onChangeText={(t) => setPriceMin(t.replace(/\D/g, ""))}
+                placeholder="Min ₹"
+                placeholderTextColor={COLORS.onSurfaceVariant}
+                keyboardType="number-pad"
+                style={styles.priceInput}
+              />
+              <Text style={styles.priceDash}>–</Text>
+              <TextInput
+                value={priceMax}
+                onChangeText={(t) => setPriceMax(t.replace(/\D/g, ""))}
+                placeholder="Max ₹"
+                placeholderTextColor={COLORS.onSurfaceVariant}
+                keyboardType="number-pad"
+                style={styles.priceInput}
+              />
+            </View>
+
+            <Pressable
+              onPress={() => setInStockOnly((v) => !v)}
+              style={styles.stockRow}
+            >
+              <Text style={styles.stockLabel}>
+                In Stock &amp; Same-Day Dispatch
+              </Text>
+              <View
+                style={[styles.checkbox, inStockOnly && styles.checkboxActive]}
+              >
+                {inStockOnly ? <Text style={styles.checkGlyph}>✓</Text> : null}
+              </View>
+            </Pressable>
+          </View>
+        </ScrollView>
+
+        {!keyboardVisible ? (
+          <View
+            style={[
+              styles.bottomBar,
+              { paddingBottom: getBottomBarPadding(insets.bottom, 12) },
+            ]}
           >
-            <View style={[styles.checkbox, inStockOnly && styles.checkboxChecked]}>
-              {inStockOnly && <Text style={styles.checkmark}>✓</Text>}
-            </View>
-            <Text style={styles.checkboxLabel}>In Stock Only</Text>
-          </Pressable>
-        </View>
-
-        <View style={styles.divider} />
-
-        {/* Categories */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>
-            Categories {selectedCategories.length > 0 && `(${selectedCategories.length})`}
-          </Text>
-          <View style={styles.optionsGrid}>
-            {CATEGORIES.map((category) => {
-              const selected = selectedCategories.includes(category);
-              return (
-                <Pressable
-                  key={category}
-                  onPress={() => toggleCategory(category)}
-                  style={[styles.optionChip, selected && styles.optionChipSelected]}
-                >
-                  <Text
-                    style={[
-                      styles.optionChipText,
-                      selected && styles.optionChipTextSelected,
-                    ]}
-                  >
-                    {category}
-                  </Text>
-                </Pressable>
-              );
-            })}
+            <Pressable onPress={handleReset} style={styles.resetBtn}>
+              <Text style={styles.resetBtnText}>
+                Reset ({activeFiltersCount})
+              </Text>
+            </Pressable>
+            <Pressable onPress={handleApply} style={styles.applyBtn}>
+              <Text style={styles.applyBtnText}>Show Matching Parts</Text>
+            </Pressable>
           </View>
-        </View>
-
-        <View style={styles.divider} />
-
-        {/* Brands */}
-        <View style={styles.section}>
-          <Text style={styles.sectionTitle}>
-            Brands {selectedBrands.length > 0 && `(${selectedBrands.length})`}
-          </Text>
-          <View style={styles.optionsGrid}>
-            {BRANDS.map((brand) => {
-              const selected = selectedBrands.includes(brand);
-              return (
-                <Pressable
-                  key={brand}
-                  onPress={() => toggleBrand(brand)}
-                  style={[styles.optionChip, selected && styles.optionChipSelected]}
-                >
-                  <Text
-                    style={[
-                      styles.optionChipText,
-                      selected && styles.optionChipTextSelected,
-                    ]}
-                  >
-                    {brand}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
-        </View>
-      </ScrollView>
-
-      {/* Fixed Bottom Actions */}
-      <View style={styles.footer}>
-        <Pressable onPress={handleReset} style={styles.resetButton}>
-          <Text style={styles.resetButtonText}>Reset All</Text>
-        </Pressable>
-        <Pressable onPress={handleApply} style={styles.applyButton}>
-          <Text style={styles.applyButtonText}>
-            Apply Filters {activeFiltersCount > 0 && `(${activeFiltersCount})`}
-          </Text>
-        </Pressable>
-      </View>
+        ) : null}
+      </KeyboardAvoidingView>
     </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: {
-    flex: 1,
-    backgroundColor: COLORS.background,
-  },
+  safeArea: { flex: 1, backgroundColor: COLORS.background },
+  flex: { flex: 1 },
   header: {
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
+    gap: 10,
     paddingHorizontal: 16,
     paddingVertical: 12,
     backgroundColor: COLORS.surface,
@@ -292,174 +450,165 @@ const styles = StyleSheet.create({
   backBtn: {
     width: 36,
     height: 36,
-    borderRadius: 10,
+    borderRadius: 18,
     backgroundColor: COLORS.surfaceContainerLow,
     alignItems: "center",
     justifyContent: "center",
   },
-  backGlyph: {
-    fontSize: 20,
-    color: COLORS.onSurface,
-  },
-  headerTitle: {
+  backGlyph: { fontSize: 18, fontWeight: "700", color: COLORS.onSurface },
+  searchWrap: {
     flex: 1,
-    fontSize: 16,
-    fontWeight: "700",
-    color: COLORS.onSurface,
-  },
-  countBadge: {
-    minWidth: 24,
-    height: 24,
-    borderRadius: 12,
-    backgroundColor: COLORS.primary,
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    paddingHorizontal: 8,
+    height: 40,
+    borderRadius: 10,
+    borderWidth: 1.5,
+    borderColor: COLORS.primary,
+    backgroundColor: COLORS.surfaceContainerLow,
+    paddingHorizontal: 10,
+    gap: 8,
   },
-  countBadgeText: {
-    color: COLORS.onPrimary,
-    fontSize: 12,
-    fontWeight: "700",
+  searchIcon: { fontSize: 14 },
+  searchInput: { flex: 1, fontSize: 13, color: COLORS.onSurface },
+  scroll: { flex: 1 },
+  scrollContent: { padding: 16, gap: 16, paddingBottom: 28 },
+  section: { gap: 10 },
+  sectionHeader: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "center",
   },
-  scroll: {
-    flex: 1,
-  },
-  scrollContent: {
+  sectionTitle: { fontSize: 15, fontWeight: "700", color: COLORS.onSurface },
+  clearLink: { fontSize: 13, fontWeight: "700", color: COLORS.primary },
+  card: {
+    backgroundColor: COLORS.surface,
+    borderRadius: 14,
     padding: 16,
-    gap: 20,
-  },
-  section: {
+    borderWidth: 1,
+    borderColor: COLORS.outlineVariant,
     gap: 12,
   },
-  sectionTitle: {
-    fontSize: 15,
-    fontWeight: "700",
-    color: COLORS.onSurface,
+  chipWrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  pillChip: {
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderColor: COLORS.outlineVariant,
+    backgroundColor: COLORS.surfaceContainerLow,
   },
-  divider: {
-    height: 1,
-    backgroundColor: COLORS.outlineVariant,
+  pillChipActive: {
+    backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary,
   },
-  optionsGrid: {
+  pillChipText: { fontSize: 12, fontWeight: "600", color: COLORS.onSurface },
+  pillChipTextActive: { color: COLORS.onPrimary },
+  brandGrid: {
     flexDirection: "row",
     flexWrap: "wrap",
-    gap: 10,
+    gap: 8,
   },
-  optionChip: {
-    paddingHorizontal: 14,
-    paddingVertical: 10,
+  brandChip: {
+    width: "31%",
+    paddingVertical: 9,
     borderRadius: 10,
-    backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.outlineVariant,
+    backgroundColor: COLORS.surfaceContainerLow,
+    alignItems: "center",
   },
-  optionChipSelected: {
-    backgroundColor: COLORS.primary,
+  brandChipActive: {
+    backgroundColor: COLORS.primaryContainer,
     borderColor: COLORS.primary,
   },
-  optionChipText: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: COLORS.onSurface,
-  },
-  optionChipTextSelected: {
-    color: COLORS.onPrimary,
-  },
-  priceRow: {
-    flexDirection: "row",
-    gap: 12,
-  },
-  priceField: {
-    flex: 1,
-    gap: 6,
-  },
-  fieldLabel: {
-    fontSize: 12,
-    fontWeight: "600",
-    color: COLORS.onSurfaceVariant,
-  },
-  inputContainer: {
+  brandChipText: { fontSize: 12, fontWeight: "600", color: COLORS.onSurface },
+  brandChipTextActive: { color: COLORS.onPrimaryContainer },
+  gradeStack: { gap: 8 },
+  gradeRow: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: COLORS.surface,
+    justifyContent: "space-between",
+    padding: 12,
     borderRadius: 10,
     borderWidth: 1,
     borderColor: COLORS.outlineVariant,
-    paddingHorizontal: 12,
+    backgroundColor: COLORS.surfaceContainerLow,
   },
-  currencyPrefix: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: COLORS.onSurface,
-    marginRight: 4,
+  gradeRowActive: {
+    backgroundColor: COLORS.primaryContainer,
+    borderColor: COLORS.primary,
   },
-  input: {
-    flex: 1,
-    paddingVertical: 12,
-    fontSize: 14,
-    color: COLORS.onSurface,
-  },
-  checkboxRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    paddingVertical: 4,
-  },
+  gradeLeft: { flexDirection: "row", alignItems: "center", gap: 10 },
   checkbox: {
-    width: 24,
-    height: 24,
-    borderRadius: 6,
-    borderWidth: 2,
-    borderColor: COLORS.outline,
+    width: 18,
+    height: 18,
+    borderRadius: 4,
+    borderWidth: 1.5,
+    borderColor: COLORS.outlineVariant,
+    backgroundColor: COLORS.surface,
     alignItems: "center",
     justifyContent: "center",
   },
-  checkboxChecked: {
+  checkboxActive: {
     backgroundColor: COLORS.primary,
     borderColor: COLORS.primary,
   },
-  checkmark: {
-    color: COLORS.onPrimary,
-    fontSize: 14,
-    fontWeight: "700",
+  checkGlyph: { fontSize: 11, fontWeight: "700", color: COLORS.onPrimary },
+  gradeTitle: { fontSize: 13, fontWeight: "700", color: COLORS.onSurface },
+  gradeTitleActive: { color: COLORS.onPrimaryContainer },
+  priceInputRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
   },
-  checkboxLabel: {
-    fontSize: 14,
-    fontWeight: "600",
+  priceInput: {
+    flex: 1,
+    height: 40,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: COLORS.outlineVariant,
+    backgroundColor: COLORS.surfaceContainerLow,
+    paddingHorizontal: 10,
+    fontSize: 13,
     color: COLORS.onSurface,
   },
-  footer: {
+  priceDash: { fontSize: 14, color: COLORS.onSurfaceVariant },
+  stockRow: {
     flexDirection: "row",
-    gap: 12,
-    padding: 16,
-    backgroundColor: COLORS.surface,
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingTop: 10,
     borderTopWidth: 1,
     borderTopColor: COLORS.outlineVariant,
   },
-  resetButton: {
-    flex: 1,
-    backgroundColor: COLORS.surfaceContainerLow,
-    paddingVertical: 14,
+  stockLabel: { fontSize: 13, color: COLORS.onSurface },
+  bottomBar: {
+    flexDirection: "row",
+    gap: 10,
+    backgroundColor: COLORS.surface,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.outlineVariant,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+  },
+  resetBtn: {
+    paddingHorizontal: 16,
+    height: 46,
     borderRadius: 12,
-    alignItems: "center",
     borderWidth: 1,
     borderColor: COLORS.outlineVariant,
-  },
-  resetButtonText: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: COLORS.primary,
-  },
-  applyButton: {
-    flex: 2,
-    backgroundColor: COLORS.primary,
-    paddingVertical: 14,
-    borderRadius: 12,
+    backgroundColor: COLORS.surface,
     alignItems: "center",
+    justifyContent: "center",
   },
-  applyButtonText: {
-    fontSize: 14,
-    fontWeight: "700",
-    color: COLORS.onPrimary,
+  resetBtnText: { fontSize: 13, fontWeight: "700", color: COLORS.onSurface },
+  applyBtn: {
+    flex: 1,
+    height: 46,
+    borderRadius: 12,
+    backgroundColor: COLORS.primary,
+    alignItems: "center",
+    justifyContent: "center",
   },
+  applyBtnText: { fontSize: 14, fontWeight: "700", color: COLORS.onPrimary },
 });

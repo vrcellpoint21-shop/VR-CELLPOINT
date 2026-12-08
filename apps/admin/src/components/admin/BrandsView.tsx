@@ -2,11 +2,13 @@
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { AdminShell } from "./AdminShell";
+import { ImagePickerField } from "./ImagePickerField";
 
 interface BrandRow {
   id: string;
   name: string;
   slug: string;
+  logoUrl: string | null;
   isFeatured: boolean;
   isActive: boolean;
   productCount: number;
@@ -18,6 +20,9 @@ export function BrandsView() {
   const [searchQuery, setSearchQuery] = useState("");
   const [showAdd, setShowAdd] = useState(false);
   const [brandName, setBrandName] = useState("");
+  const [brandLogoUrl, setBrandLogoUrl] = useState("");
+  const [editingBrandId, setEditingBrandId] = useState<string | null>(null);
+  const [editingBrandLogo, setEditingBrandLogo] = useState("");
   const [isFeatured, setIsFeatured] = useState(true);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(
@@ -75,6 +80,7 @@ export function BrandsView() {
         body: JSON.stringify({
           name: brandName.trim(),
           isFeatured,
+          logoUrl: brandLogoUrl.trim() || null,
         }),
       });
       const json = (await res.json()) as { error?: string };
@@ -83,6 +89,7 @@ export function BrandsView() {
         return;
       }
       setBrandName("");
+      setBrandLogoUrl("");
       setShowAdd(false);
       setFeedback({ type: "ok", text: "Brand added successfully." });
       await loadBrands();
@@ -164,35 +171,46 @@ export function BrandsView() {
         {showAdd ? (
           <form
             onSubmit={(e) => void handleCreateBrand(e)}
-            className="rounded-xl border border-primary/30 bg-surface p-5 shadow-sm flex flex-wrap items-end gap-4"
+            className="rounded-xl border border-primary/30 bg-surface p-5 shadow-sm flex flex-col gap-4"
           >
-            <label className="flex flex-1 min-w-[220px] flex-col gap-1 text-xs font-semibold text-on-surface">
-              Brand / Supplier Name
-              <input
-                type="text"
-                required
-                value={brandName}
-                onChange={(e) => setBrandName(e.target.value)}
-                placeholder="e.g. Samsung Service Pack"
-                className="rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-sm"
-              />
-            </label>
-            <label className="flex items-center gap-2 text-xs font-semibold text-on-surface py-2">
-              <input
-                type="checkbox"
-                checked={isFeatured}
-                onChange={(e) => setIsFeatured(e.target.checked)}
-                className="rounded border-outline-variant text-primary"
-              />
-              Featured OEM Supplier
-            </label>
-            <button
-              type="submit"
-              disabled={saving}
-              className="rounded-lg bg-primary px-5 py-2 text-xs font-semibold text-on-primary hover:bg-secondary disabled:opacity-60"
-            >
-              {saving ? "Saving..." : "Save Brand"}
-            </button>
+            <div className="flex flex-wrap items-end gap-4">
+              <label className="flex flex-1 min-w-[220px] flex-col gap-1 text-xs font-semibold text-on-surface">
+                Brand / Supplier Name
+                <input
+                  type="text"
+                  required
+                  value={brandName}
+                  onChange={(e) => setBrandName(e.target.value)}
+                  placeholder="e.g. Samsung Service Pack"
+                  className="rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-sm"
+                />
+              </label>
+              <label className="flex items-center gap-2 text-xs font-semibold text-on-surface py-2">
+                <input
+                  type="checkbox"
+                  checked={isFeatured}
+                  onChange={(e) => setIsFeatured(e.target.checked)}
+                  className="rounded border-outline-variant text-primary"
+                />
+                Featured OEM Supplier
+              </label>
+              <button
+                type="submit"
+                disabled={saving}
+                className="rounded-lg bg-primary px-5 py-2 text-xs font-semibold text-on-primary hover:bg-secondary disabled:opacity-60"
+              >
+                {saving ? "Saving..." : "Save Brand"}
+              </button>
+            </div>
+            <ImagePickerField
+              value={brandLogoUrl}
+              onChange={setBrandLogoUrl}
+              searchQuery={brandName ? `${brandName} logo` : "mobile brand logo"}
+              placeholder="Brand logo URL, drag & drop, or upload"
+              recommendedText="Recommended: 200 × 200 px (1:1 square, max 512 KB) • Drag & drop or Search Google"
+              maxKb={512}
+              onError={(msg) => setFeedback({ type: "err", text: msg })}
+            />
           </form>
         ) : null}
 
@@ -226,14 +244,66 @@ export function BrandsView() {
                   <tr key={b.id} className="hover:bg-surface-container-low">
                     <td className="px-4 py-3">
                       <div className="flex items-center gap-3">
-                        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary-container font-headline text-xs font-bold text-on-primary-container">
-                          {b.name.slice(0, 2).toUpperCase()}
-                        </div>
+                        {b.logoUrl ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img
+                            src={b.logoUrl}
+                            alt={b.name}
+                            className="h-9 w-9 rounded-lg border border-outline-variant bg-surface object-contain p-0.5"
+                          />
+                        ) : (
+                          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary-container font-headline text-xs font-bold text-on-primary-container">
+                            {b.name.slice(0, 2).toUpperCase()}
+                          </div>
+                        )}
                         <div>
                           <p className="text-sm font-semibold text-on-surface">{b.name}</p>
                           <p className="font-mono text-xs text-on-surface-variant">{b.slug}</p>
                         </div>
                       </div>
+                      {editingBrandId === b.id ? (
+                        <div className="mt-2 space-y-2">
+                          <ImagePickerField
+                            compact
+                            value={editingBrandLogo}
+                            onChange={setEditingBrandLogo}
+                            searchQuery={`${b.name} logo`}
+                            placeholder={`Logo URL or drag & drop for ${b.name}...`}
+                            maxKb={512}
+                            onError={(msg) => setFeedback({ type: "err", text: msg })}
+                          />
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setEditingBrandId(null)}
+                              className="rounded-md border border-outline-variant px-2.5 py-1 text-[11px] font-semibold"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                const res = await fetch("/api/admin/brands", {
+                                  method: "PATCH",
+                                  headers: { "Content-Type": "application/json" },
+                                  body: JSON.stringify({
+                                    id: b.id,
+                                    logoUrl: editingBrandLogo.trim() || null,
+                                  }),
+                                });
+                                if (res.ok) {
+                                  setEditingBrandId(null);
+                                  setFeedback({ type: "ok", text: `Updated logo for ${b.name}.` });
+                                  await loadBrands();
+                                }
+                              }}
+                              className="rounded-md bg-primary px-2.5 py-1 text-[11px] font-semibold text-on-primary"
+                            >
+                              Save Logo
+                            </button>
+                          </div>
+                        </div>
+                      ) : null}
                     </td>
                     <td className="px-4 py-3 text-xs font-medium text-on-surface">
                       {b.isFeatured ? "OEM / Featured" : "Certified Aftermarket"}
@@ -253,17 +323,29 @@ export function BrandsView() {
                       </span>
                     </td>
                     <td className="px-4 py-3 text-right">
-                      {b.isActive ? (
+                      <div className="flex items-center justify-end gap-3">
                         <button
                           type="button"
-                          onClick={() => void handleDeactivate(b)}
-                          className="text-xs font-semibold text-error hover:underline"
+                          onClick={() => {
+                            setEditingBrandId(editingBrandId === b.id ? null : b.id);
+                            setEditingBrandLogo(b.logoUrl ?? "");
+                          }}
+                          className="text-xs font-semibold text-primary hover:underline"
                         >
-                          Deactivate
+                          {b.logoUrl ? "Edit Logo" : "+ Add Logo"}
                         </button>
-                      ) : (
-                        <span className="text-xs text-on-surface-variant">Archived</span>
-                      )}
+                        {b.isActive ? (
+                          <button
+                            type="button"
+                            onClick={() => void handleDeactivate(b)}
+                            className="text-xs font-semibold text-error hover:underline"
+                          >
+                            Deactivate
+                          </button>
+                        ) : (
+                          <span className="text-xs text-on-surface-variant">Archived</span>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))}

@@ -20,7 +20,7 @@ export const checkoutRequestSchema = z.object({
     postalCode: z.string().trim().regex(/^\d{6}$/),
   }),
   couponCode: z.string().trim().optional().nullable(),
-  paymentMethod: z.enum(["CASHFREE_UPI", "CASHFREE_CARD", "CASHFREE_NETBANKING"]).default("CASHFREE_UPI"),
+  paymentMethod: z.enum(["CASHFREE_UPI", "CASHFREE_CARD", "CASHFREE_NETBANKING", "COD"]).default("CASHFREE_UPI"),
 });
 
 /**
