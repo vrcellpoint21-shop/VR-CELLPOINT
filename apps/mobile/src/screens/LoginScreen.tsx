@@ -10,6 +10,7 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
@@ -34,6 +35,9 @@ export function LoginScreen({
   onLoginSuccess,
   onPressRegister,
 }: LoginScreenProps) {
+  const { width, height } = useWindowDimensions();
+  const isCompact = height < 760 || width < 365;
+
   const [mobileNumber, setMobileNumber] = useState("");
   const [otp, setOtp] = useState("");
   const [otpToken, setOtpToken] = useState<string | null>(null);
@@ -42,6 +46,9 @@ export function LoginScreen({
   const [devOtpHint, setDevOtpHint] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  const logoSize = isCompact ? 72 : 84;
+  const illustrationWidth = Math.min(width * 0.74, isCompact ? 248 : 288);
 
   const handleSendOtp = async () => {
     setErrorMessage(null);
@@ -86,8 +93,6 @@ export function LoginScreen({
         return;
       }
 
-      // Preview/test mode when backend API URL is not configured:
-      // 9876543210 or any previously registered number is treated as registered (OTP: 123456).
       const locallyRegistered = await isLocallyRegisteredMobile(
         validation.normalized
       );
@@ -175,187 +180,296 @@ export function LoginScreen({
   };
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={["top", "left", "right", "bottom"]}>
-      <KeyboardAvoidingView
-        style={styles.flex}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-      >
-        <ScrollView
-          contentContainerStyle={styles.scrollContent}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
+    <View style={styles.root}>
+      {/* Top & Bottom Decorative Wave Shapes */}
+      <Image
+        source={require("../../assets/login-wave-top.png")}
+        style={[styles.waveTop, { width, height: Math.round(width * 0.4) }]}
+        resizeMode="cover"
+        pointerEvents="none"
+      />
+      <Image
+        source={require("../../assets/login-wave-bottom.png")}
+        style={[styles.waveBottom, { width, height: Math.round(width * 0.24) }]}
+        resizeMode="cover"
+        pointerEvents="none"
+      />
+
+      <SafeAreaView style={styles.safeArea} edges={["top", "left", "right", "bottom"]}>
+        <KeyboardAvoidingView
+          style={styles.flex}
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
         >
-          <View style={styles.brandHeader}>
-            <View style={styles.logoFrame}>
-              <Image
-                source={require("../../assets/logo.png")}
-                style={styles.logoImage}
-                resizeMode="contain"
-                accessibilityLabel="VRShop1 Logo"
-              />
-            </View>
-            <Text style={styles.brandTitle}>VRShop1</Text>
-            <Text style={styles.brandSubtitle}>Mobile Spare Parts</Text>
-          </View>
-
-          <View style={styles.card}>
-
-            {errorMessage ? (
-              <View style={styles.errorBanner} accessibilityRole="alert">
-                <Text style={styles.errorText}>{errorMessage}</Text>
-              </View>
-            ) : null}
-
-            {unregisteredPrompt ? (
-              <View style={styles.unregisteredCard}>
-                <Text style={styles.unregisteredTitle}>
-                  Mobile Number Not Registered
-                </Text>
-                <Text style={styles.unregisteredText}>
-                  We couldn&apos;t find an account for {mobileNumber}. Register now as a Customer or Business Partner.
-                </Text>
-                <View style={styles.unregisteredActions}>
-                  <Pressable
-                    onPress={() => onPressRegister?.("B2C")}
-                    style={styles.unregBtnPrimary}
-                  >
-                    <Text style={styles.unregBtnPrimaryText}>
-                      Register as Customer
-                    </Text>
-                  </Pressable>
-                  <Pressable
-                    onPress={() => onPressRegister?.("B2B")}
-                    style={styles.unregBtnSecondary}
-                  >
-                    <Text style={styles.unregBtnSecondaryText}>
-                      Register as Business Partner
-                    </Text>
-                  </Pressable>
-                </View>
-              </View>
-            ) : null}
-
-            <View style={styles.fieldGroup}>
-              <Text style={styles.label}>Mobile Number</Text>
-              <TextInput
-                value={mobileNumber}
-                onChangeText={(text) => {
-                  setMobileNumber(text.replace(/[^0-9]/g, ""));
-                  if (errorMessage) setErrorMessage(null);
-                  if (unregisteredPrompt) setUnregisteredPrompt(false);
-                }}
-                placeholder="Enter 10-digit mobile number"
-                placeholderTextColor={COLORS.onSurfaceVariant}
-                keyboardType="phone-pad"
-                maxLength={10}
-                editable={!otpSent}
-                style={[styles.input, otpSent && styles.inputDisabled]}
-                accessibilityLabel="Mobile Number"
-              />
-            </View>
-
-            {otpSent ? (
-              <View style={styles.fieldGroup}>
-                <View style={styles.labelRow}>
-                  <Text style={styles.label}>Enter 6-Digit OTP</Text>
-                  <Pressable
-                    onPress={() => {
-                      setOtpSent(false);
-                      setOtp("");
-                      setOtpToken(null);
-                      setDevOtpHint(null);
-                    }}
-                    hitSlop={8}
-                  >
-                    <Text style={styles.linkText}>Change Number</Text>
-                  </Pressable>
-                </View>
-                <TextInput
-                  value={otp}
-                  onChangeText={(text) => {
-                    setOtp(text.replace(/[^0-9]/g, ""));
-                    if (errorMessage) setErrorMessage(null);
+          <ScrollView
+            contentContainerStyle={[
+              styles.scrollContent,
+              isCompact && styles.scrollContentCompact,
+            ]}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
+            {/* Branding Section */}
+            <View style={styles.brandHeader}>
+              <View
+                style={[
+                  styles.logoFrame,
+                  {
+                    width: logoSize,
+                    height: logoSize,
+                    borderRadius: Math.round(logoSize * 0.28),
+                  },
+                ]}
+              >
+                <Image
+                  source={require("../../assets/logo.png")}
+                  style={{
+                    width: Math.round(logoSize * 0.72),
+                    height: Math.round(logoSize * 0.72),
                   }}
-                  placeholder="6-digit OTP"
-                  placeholderTextColor={COLORS.onSurfaceVariant}
-                  keyboardType="number-pad"
-                  maxLength={6}
-                  style={styles.input}
-                  accessibilityLabel="OTP Verification Code"
+                  resizeMode="contain"
+                  accessibilityLabel="VRShop1 Logo"
                 />
-                {devOtpHint ? (
-                  <Text style={styles.devHint}>Dev OTP: {devOtpHint}</Text>
-                ) : null}
               </View>
-            ) : null}
-
-            <Pressable
-              onPress={otpSent ? handleVerifyOtp : handleSendOtp}
-              disabled={submitting}
-              style={({ pressed }) => [
-                styles.primaryButton,
-                pressed && styles.primaryButtonPressed,
-                submitting && styles.primaryButtonDisabled,
-              ]}
-              accessibilityRole="button"
-              accessibilityLabel={otpSent ? "Verify & Sign In" : "Send OTP"}
-            >
-              {submitting ? (
-                <ActivityIndicator color={COLORS.onPrimary} />
-              ) : (
-                <Text style={styles.primaryButtonText}>
-                  {otpSent ? "Verify & Sign In" : "Send OTP"}
-                </Text>
-              )}
-            </Pressable>
-
-            {otpSent ? (
-              <Pressable
-                onPress={handleSendOtp}
-                disabled={submitting}
-                style={styles.resendBtn}
-              >
-                <Text style={styles.linkText}>Resend OTP</Text>
-              </Pressable>
-            ) : null}
-            {!getApiBaseUrl() ? (
-              <Text style={styles.testHint}>
-                Test Registered: 9876543210 (OTP: 123456) · Any other number shows registration options
+              <Text style={[styles.brandTitle, isCompact && styles.brandTitleCompact]}>
+                VRShop1
               </Text>
-            ) : null}
-          </View>
-
-          <View style={styles.footer}>
-            <Text style={styles.footerPrompt}>New to VRShop1?</Text>
-            <View style={styles.registerRow}>
-              <Pressable
-                onPress={() => onPressRegister?.("B2C")}
-                style={styles.secondaryChip}
-              >
-                <Text style={styles.secondaryChipText}>
-                  Register as Customer
-                </Text>
-              </Pressable>
-              <Pressable
-                onPress={() => onPressRegister?.("B2B")}
-                style={styles.secondaryChip}
-              >
-                <Text style={styles.secondaryChipText}>
-                  Register as Business Partner
-                </Text>
-              </Pressable>
+              <Text style={styles.brandSubtitle}>Mobile Spare Parts</Text>
+              <View style={styles.brandUnderline} />
             </View>
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+
+            {/* Mobile Spare Parts Illustration */}
+            <View style={styles.illustrationWrap}>
+              <Image
+                source={require("../../assets/login-spare-parts.png")}
+                style={{
+                  width: illustrationWidth,
+                  height: Math.round(illustrationWidth * (168 / 385)),
+                }}
+                resizeMode="contain"
+                accessibilityLabel="Mobile spare parts illustration"
+              />
+            </View>
+
+            {/* White Login Card */}
+            <View style={styles.card}>
+              {errorMessage ? (
+                <View style={styles.errorBanner} accessibilityRole="alert">
+                  <Text style={styles.errorText}>{errorMessage}</Text>
+                </View>
+              ) : null}
+
+              {unregisteredPrompt ? (
+                <View style={styles.unregisteredCard}>
+                  <Text style={styles.unregisteredTitle}>
+                    Mobile Number Not Registered
+                  </Text>
+                  <Text style={styles.unregisteredText}>
+                    We couldn&apos;t find an account for {mobileNumber}. Register now as a Customer or Business Partner.
+                  </Text>
+                  <View style={styles.unregisteredActions}>
+                    <Pressable
+                      onPress={() => onPressRegister?.("B2C")}
+                      style={styles.unregBtnPrimary}
+                    >
+                      <Text style={styles.unregBtnPrimaryText}>
+                        Register as Customer
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => onPressRegister?.("B2B")}
+                      style={styles.unregBtnSecondary}
+                    >
+                      <Text style={styles.unregBtnSecondaryText}>
+                        Register as Business Partner
+                      </Text>
+                    </Pressable>
+                  </View>
+                </View>
+              ) : null}
+
+              <View style={styles.fieldGroup}>
+                <View style={styles.phoneLabelRow}>
+                  <Image
+                    source={require("../../assets/icon-phone.png")}
+                    style={styles.labelIcon}
+                    resizeMode="contain"
+                  />
+                  <Text style={styles.label}>Mobile Number</Text>
+                </View>
+
+                <View style={[styles.phoneInputBox, otpSent && styles.inputDisabled]}>
+                  <View style={styles.countryPicker}>
+                    <Text style={styles.countryCode}>+91</Text>
+                    <Image
+                      source={require("../../assets/icon-chevron-down.png")}
+                      style={styles.chevronIcon}
+                      resizeMode="contain"
+                    />
+                  </View>
+                  <View style={styles.inputDivider} />
+                  <TextInput
+                    value={mobileNumber}
+                    onChangeText={(text) => {
+                      setMobileNumber(text.replace(/[^0-9]/g, ""));
+                      if (errorMessage) setErrorMessage(null);
+                      if (unregisteredPrompt) setUnregisteredPrompt(false);
+                    }}
+                    placeholder="Enter 10-digit mobile number"
+                    placeholderTextColor="#64748B"
+                    keyboardType="phone-pad"
+                    maxLength={10}
+                    editable={!otpSent}
+                    style={styles.phoneTextInput}
+                    accessibilityLabel="Mobile Number"
+                  />
+                </View>
+              </View>
+
+              {otpSent ? (
+                <View style={styles.fieldGroup}>
+                  <View style={styles.labelRow}>
+                    <Text style={styles.label}>Enter 6-Digit OTP</Text>
+                    <Pressable
+                      onPress={() => {
+                        setOtpSent(false);
+                        setOtp("");
+                        setOtpToken(null);
+                        setDevOtpHint(null);
+                      }}
+                      hitSlop={8}
+                    >
+                      <Text style={styles.linkText}>Change Number</Text>
+                    </Pressable>
+                  </View>
+                  <TextInput
+                    value={otp}
+                    onChangeText={(text) => {
+                      setOtp(text.replace(/[^0-9]/g, ""));
+                      if (errorMessage) setErrorMessage(null);
+                    }}
+                    placeholder="6-digit OTP"
+                    placeholderTextColor="#64748B"
+                    keyboardType="number-pad"
+                    maxLength={6}
+                    style={styles.otpInput}
+                    accessibilityLabel="OTP Verification Code"
+                  />
+                  {devOtpHint ? (
+                    <Text style={styles.devHint}>Dev OTP: {devOtpHint}</Text>
+                  ) : null}
+                </View>
+              ) : null}
+
+              <Pressable
+                onPress={otpSent ? handleVerifyOtp : handleSendOtp}
+                disabled={submitting}
+                style={({ pressed }) => [
+                  styles.primaryButton,
+                  pressed && styles.primaryButtonPressed,
+                  submitting && styles.primaryButtonDisabled,
+                ]}
+                accessibilityRole="button"
+                accessibilityLabel={otpSent ? "Verify & Sign In" : "Send OTP"}
+              >
+                {submitting ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <View style={styles.primaryBtnContent}>
+                    <Image
+                      source={require("../../assets/icon-send.png")}
+                      style={styles.sendIcon}
+                      resizeMode="contain"
+                    />
+                    <Text style={styles.primaryButtonText}>
+                      {otpSent ? "Verify & Sign In" : "Send OTP"}
+                    </Text>
+                  </View>
+                )}
+              </Pressable>
+
+              {otpSent ? (
+                <Pressable
+                  onPress={handleSendOtp}
+                  disabled={submitting}
+                  style={styles.resendBtn}
+                >
+                  <Text style={styles.linkText}>Resend OTP</Text>
+                </Pressable>
+              ) : null}
+            </View>
+
+            {/* Registration Section */}
+            <View style={styles.footer}>
+              <View style={styles.dividerRow}>
+                <View style={styles.dividerLine} />
+                <Text style={styles.footerPrompt}>New to VRShop1?</Text>
+                <View style={styles.dividerLine} />
+              </View>
+
+              <View style={styles.registerRow}>
+                <Pressable
+                  onPress={() => onPressRegister?.("B2C")}
+                  style={({ pressed }) => [
+                    styles.registerBtn,
+                    pressed && styles.registerBtnPressed,
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Register as Customer"
+                >
+                  <Image
+                    source={require("../../assets/icon-user.png")}
+                    style={styles.registerIcon}
+                    resizeMode="contain"
+                  />
+                  <Text style={styles.registerBtnText} numberOfLines={2}>
+                    {"Register as\nCustomer"}
+                  </Text>
+                </Pressable>
+
+                <Pressable
+                  onPress={() => onPressRegister?.("B2B")}
+                  style={({ pressed }) => [
+                    styles.registerBtn,
+                    pressed && styles.registerBtnPressed,
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Register as Business Partner"
+                >
+                  <Image
+                    source={require("../../assets/icon-store.png")}
+                    style={styles.registerIcon}
+                    resizeMode="contain"
+                  />
+                  <Text style={styles.registerBtnText} numberOfLines={2}>
+                    {"Register as\nBusiness Partner"}
+                  </Text>
+                </Pressable>
+              </View>
+            </View>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  root: {
+    flex: 1,
+    backgroundColor: "#F2F6FE",
+  },
+  waveTop: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+  },
+  waveBottom: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+  },
   safeArea: {
     flex: 1,
-    backgroundColor: COLORS.background,
   },
   flex: {
     flex: 1,
@@ -363,75 +477,79 @@ const styles = StyleSheet.create({
   scrollContent: {
     flexGrow: 1,
     justifyContent: "center",
-    paddingHorizontal: 20,
-    paddingVertical: 28,
+    paddingHorizontal: 18,
+    paddingTop: 12,
+    paddingBottom: 20,
+  },
+  scrollContentCompact: {
+    paddingTop: 6,
+    paddingBottom: 14,
   },
   brandHeader: {
     alignItems: "center",
-    marginBottom: 24,
   },
   logoFrame: {
-    width: 82,
-    height: 82,
-    borderRadius: 24,
-    backgroundColor: COLORS.surface,
+    backgroundColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
-    marginBottom: 12,
+    marginBottom: 10,
     borderWidth: 1,
-    borderColor: COLORS.outlineVariant,
-    shadowColor: COLORS.primary,
-    shadowOffset: { width: 0, height: 6 },
+    borderColor: "#E8EFFB",
+    shadowColor: "#1E56D9",
+    shadowOffset: { width: 0, height: 8 },
     shadowOpacity: 0.12,
-    shadowRadius: 14,
-    elevation: 4,
-  },
-  logoImage: {
-    width: 64,
-    height: 64,
+    shadowRadius: 16,
+    elevation: 5,
   },
   brandTitle: {
-    fontSize: 22,
+    fontSize: 28,
     fontWeight: "800",
-    color: COLORS.onSurface,
-    letterSpacing: 0.8,
+    color: "#0F172A",
+    letterSpacing: -0.3,
+  },
+  brandTitleCompact: {
+    fontSize: 24,
   },
   brandSubtitle: {
-    marginTop: 4,
-    fontSize: 13,
-    fontWeight: "600",
-    color: COLORS.onSurfaceVariant,
+    marginTop: 2,
+    fontSize: 15,
+    fontWeight: "500",
+    color: "#475569",
+  },
+  brandUnderline: {
+    marginTop: 8,
+    width: 36,
+    height: 4,
+    borderRadius: 2,
+    backgroundColor: "#1453D6",
+  },
+  illustrationWrap: {
+    alignItems: "center",
+    justifyContent: "flex-end",
+    marginTop: 10,
+    marginBottom: -4,
+    zIndex: 1,
   },
   card: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 22,
-    padding: 20,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 24,
+    paddingHorizontal: 18,
+    paddingVertical: 20,
     borderWidth: 1,
-    borderColor: COLORS.outlineVariant,
-    shadowColor: COLORS.onSurface,
-    shadowOffset: { width: 0, height: 4 },
-    shadowOpacity: 0.05,
-    shadowRadius: 12,
-    elevation: 2,
-  },
-  cardTitle: {
-    fontSize: 20,
-    fontWeight: "700",
-    color: COLORS.onSurface,
-  },
-  cardSubtitle: {
-    marginTop: 4,
-    marginBottom: 18,
-    fontSize: 13,
-    color: COLORS.onSurfaceVariant,
-    lineHeight: 18,
+    borderColor: "#E6EEFA",
+    shadowColor: "#1D4ED8",
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.09,
+    shadowRadius: 20,
+    elevation: 5,
+    zIndex: 2,
   },
   errorBanner: {
     backgroundColor: COLORS.errorContainer,
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    marginBottom: 14,
+    marginBottom: 12,
   },
   errorText: {
     color: COLORS.onErrorContainer,
@@ -462,31 +580,41 @@ const styles = StyleSheet.create({
     marginTop: 4,
   },
   unregBtnPrimary: {
-    backgroundColor: COLORS.primary,
+    backgroundColor: "#0B4EDB",
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 10,
   },
   unregBtnPrimaryText: {
-    color: COLORS.onPrimary,
+    color: "#FFFFFF",
     fontSize: 12,
     fontWeight: "700",
   },
   unregBtnSecondary: {
-    backgroundColor: COLORS.surface,
+    backgroundColor: "#FFFFFF",
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: COLORS.outlineVariant,
+    borderColor: "#CBD5E1",
   },
   unregBtnSecondaryText: {
-    color: COLORS.onSurface,
+    color: "#0F172A",
     fontSize: 12,
     fontWeight: "700",
   },
   fieldGroup: {
     marginBottom: 14,
+  },
+  phoneLabelRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    marginBottom: 10,
+  },
+  labelIcon: {
+    width: 18,
+    height: 18,
   },
   labelRow: {
     flexDirection: "row",
@@ -495,25 +623,60 @@ const styles = StyleSheet.create({
     marginBottom: 6,
   },
   label: {
-    fontSize: 13,
-    fontWeight: "600",
-    color: COLORS.onSurface,
-    marginBottom: 6,
+    fontSize: 15,
+    fontWeight: "700",
+    color: "#0F172A",
   },
   linkText: {
     fontSize: 12,
     fontWeight: "700",
-    color: COLORS.primary,
+    color: "#0B4EDB",
   },
-  input: {
-    height: 48,
-    borderRadius: 12,
+  phoneInputBox: {
+    height: 52,
+    borderRadius: 14,
     borderWidth: 1,
-    borderColor: COLORS.outlineVariant,
-    backgroundColor: COLORS.surfaceContainerLow,
+    borderColor: "#CBD5E1",
+    backgroundColor: "#F8FAFC",
+    flexDirection: "row",
+    alignItems: "center",
     paddingHorizontal: 14,
-    fontSize: 14,
-    color: COLORS.onSurface,
+  },
+  countryPicker: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 5,
+  },
+  countryCode: {
+    fontSize: 15,
+    fontWeight: "600",
+    color: "#0F172A",
+  },
+  chevronIcon: {
+    width: 12,
+    height: 12,
+  },
+  inputDivider: {
+    width: 1,
+    height: 24,
+    backgroundColor: "#CBD5E1",
+    marginHorizontal: 12,
+  },
+  phoneTextInput: {
+    flex: 1,
+    fontSize: 15,
+    color: "#0F172A",
+    paddingVertical: 0,
+  },
+  otpInput: {
+    height: 48,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: "#CBD5E1",
+    backgroundColor: "#F8FAFC",
+    paddingHorizontal: 14,
+    fontSize: 15,
+    color: "#0F172A",
   },
   inputDisabled: {
     opacity: 0.7,
@@ -522,61 +685,95 @@ const styles = StyleSheet.create({
     marginTop: 6,
     fontSize: 12,
     fontWeight: "700",
-    color: COLORS.primary,
+    color: "#0B4EDB",
   },
   primaryButton: {
-    marginTop: 6,
-    height: 50,
+    marginTop: 4,
+    height: 52,
     borderRadius: 14,
-    backgroundColor: COLORS.primary,
+    backgroundColor: "#0B4EDB",
     alignItems: "center",
     justifyContent: "center",
+    shadowColor: "#0B4EDB",
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.22,
+    shadowRadius: 12,
+    elevation: 4,
   },
   primaryButtonPressed: {
-    opacity: 0.9,
+    opacity: 0.92,
   },
   primaryButtonDisabled: {
     opacity: 0.65,
   },
+  primaryBtnContent: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+  },
+  sendIcon: {
+    width: 18,
+    height: 18,
+  },
   primaryButtonText: {
-    color: COLORS.onPrimary,
-    fontSize: 15,
+    color: "#FFFFFF",
+    fontSize: 16,
     fontWeight: "700",
   },
   resendBtn: {
     marginTop: 12,
     alignItems: "center",
   },
-  testHint: {
-    marginTop: 12,
-    fontSize: 11,
-    color: COLORS.onSurfaceVariant,
-    textAlign: "center",
-  },
   footer: {
-    marginTop: 20,
+    marginTop: 22,
     alignItems: "center",
   },
+  dividerRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    marginBottom: 14,
+    paddingHorizontal: 14,
+  },
+  dividerLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: "#CBD5E1",
+  },
   footerPrompt: {
-    fontSize: 13,
-    color: COLORS.onSurfaceVariant,
-    marginBottom: 10,
+    fontSize: 14,
+    fontWeight: "500",
+    color: "#334155",
   },
   registerRow: {
     flexDirection: "row",
-    flexWrap: "wrap",
-    justifyContent: "center",
+    gap: 12,
+    width: "100%",
+  },
+  registerBtn: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
     gap: 10,
-  },
-  secondaryChip: {
+    backgroundColor: "#E3EEFF",
+    borderRadius: 14,
+    paddingVertical: 12,
     paddingHorizontal: 14,
-    paddingVertical: 10,
-    borderRadius: 12,
-    backgroundColor: COLORS.primaryContainer,
+    minHeight: 58,
   },
-  secondaryChipText: {
-    fontSize: 12,
+  registerBtnPressed: {
+    opacity: 0.88,
+  },
+  registerIcon: {
+    width: 22,
+    height: 22,
+  },
+  registerBtnText: {
+    flex: 1,
+    fontSize: 13,
     fontWeight: "700",
-    color: COLORS.onPrimaryContainer,
+    color: "#0F294A",
+    lineHeight: 17,
   },
 });
