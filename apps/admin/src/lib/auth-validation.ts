@@ -14,6 +14,15 @@ export const customerRegisterSchema = z.object({
     .regex(/^\d{10}$/, "10-digit mobile number is required"),
   password: z.string().min(6, "Password must be at least 6 characters").optional(),
   accountType: z.enum(["B2C", "B2B"]).default("B2C"),
+  addressDetails: z
+    .object({
+      postalCode: z.string().trim().regex(/^\d{6}$/, "Valid 6-digit pincode is required"),
+      city: z.string().trim().min(2, "City / Town is required"),
+      state: z.string().trim().min(2, "State is required"),
+      district: z.string().trim().optional(),
+      line1: z.string().trim().min(5, "Complete address is required").max(250),
+    })
+    .optional(),
   b2bDetails: z
     .object({
       businessName: z.string().trim().min(2),

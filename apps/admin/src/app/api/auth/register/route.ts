@@ -60,6 +60,23 @@ export async function POST(request: Request) {
         },
       });
 
+      if (input.addressDetails) {
+        await tx.customerAddress.create({
+          data: {
+            customerId: created.id,
+            label: "Home",
+            recipientName: input.fullName,
+            phone: input.mobileNumber,
+            line1: input.addressDetails.line1,
+            line2: input.addressDetails.district || null,
+            city: input.addressDetails.city,
+            state: input.addressDetails.state,
+            postalCode: input.addressDetails.postalCode,
+            isDefault: true,
+          },
+        });
+      }
+
       if (input.accountType === "B2B" && input.b2bDetails) {
         await tx.b2BApplication.create({
           data: {

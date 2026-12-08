@@ -1,12 +1,16 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Image,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { MobileUser } from "../lib/auth";
@@ -24,13 +28,11 @@ interface RegisterScreenProps {
   onSwitchToB2B: () => void;
 }
 
-type AccountTab = "B2C" | "B2B";
 type Step = "form" | "otp";
 
 const OTP_LENGTH = 6;
 const RESEND_SECONDS = 60;
 
-// ─── OTP digit-box sub-component ────────────────────────────────────────────
 interface OtpBoxesProps {
   value: string;
   onChange: (val: string) => void;
@@ -41,7 +43,6 @@ function OtpBoxes({ value, onChange, disabled }: OtpBoxesProps) {
   const inputs = useRef<Array<React.ComponentRef<typeof TextInput> | null>>([]);
 
   const handleKey = (index: number, char: string) => {
-    // Accept only digits
     if (!/^\d$/.test(char)) return;
     const next = value.slice(0, index) + char + value.slice(index + 1);
     onChange(next);
@@ -51,7 +52,7 @@ function OtpBoxes({ value, onChange, disabled }: OtpBoxesProps) {
   };
 
   const handleDelete = (index: number) => {
-    if (value[index]) {
+    if (value[index]?.trim()) {
       onChange(value.slice(0, index) + " " + value.slice(index + 1));
     } else if (index > 0) {
       inputs.current[index - 1]?.focus();
@@ -92,27 +93,26 @@ function OtpBoxes({ value, onChange, disabled }: OtpBoxesProps) {
 }
 
 const otpStyles = StyleSheet.create({
-  row: { flexDirection: "row", gap: 10, justifyContent: "center" },
+  row: { flexDirection: "row", gap: 8, justifyContent: "center" },
   box: {
-    width: 46,
-    height: 54,
+    width: 44,
+    height: 52,
     borderRadius: 10,
     borderWidth: 1.5,
-    borderColor: COLORS.outlineVariant,
-    backgroundColor: COLORS.surfaceContainerLow,
+    borderColor: "#CBD5E1",
+    backgroundColor: "#F8FAFC",
     textAlign: "center",
     fontSize: 20,
     fontWeight: "700",
-    color: COLORS.onSurface,
+    color: "#0F172A",
   },
   boxFilled: {
-    borderColor: COLORS.primary,
-    backgroundColor: COLORS.primaryContainer,
-    color: COLORS.onPrimaryContainer,
+    borderColor: "#0B4EDB",
+    backgroundColor: "#E4EEFF",
+    color: "#0B4EDB",
   },
 });
 
-// ─── Countdown timer hook ────────────────────────────────────────────────────
 function useCountdown(initialSeconds: number, active: boolean) {
   const [seconds, setSeconds] = useState(initialSeconds);
   useEffect(() => {
@@ -132,23 +132,28 @@ function useCountdown(initialSeconds: number, active: boolean) {
   return seconds;
 }
 
-// ─── Main screen ─────────────────────────────────────────────────────────────
 export function RegisterScreen({
   onBack,
   onRegistered,
   onSwitchToB2B,
 }: RegisterScreenProps) {
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
 
-  // Step 1 — form fields (passwordless: mobile + OTP)
-  const [tab, setTab] = useState<AccountTab>("B2C");
+  // Step 1 — Customer registration fields
   const [fullName, setFullName] = useState("");
   const [mobileNumber, setMobileNumber] = useState("");
   const [email, setEmail] = useState("");
+  const [pincode, setPincode] = useState("");
+  const [city, setCity] = useState("");
+  const [stateName, setStateName] = useState("");
+  const [district, setDistrict] = useState("");
+  const [addressLine, setAddressLine] = useState("");
+  const [lookingUpPin, setLookingUpPin] = useState(false);
 
   // Step 2 — OTP
   const [step, setStep] = useState<Step>("form");
-  const [otp, setOtp] = useState("      "); // 6 spaces = empty boxes
+  const [otp, setOtp] = useState("      ");
   const [otpToken, setOtpToken] = useState<string | null>(null);
   const [resendActive, setResendActive] = useState(false);
   const countdown = useCountdown(RESEND_SECONDS, resendActive);
@@ -159,28 +164,77 @@ export function RegisterScreen({
 
   const apiBase = getApiBaseUrl();
 
-  // ── Validate form before sending OTP ────────────────────────────────────
+  // Auto-fill City / State / District when 6-digit pincode is entered
+  useEffect(() => {
+    if (!/^\d{6}$/.test(pincode)) return;
+    let cancelled = false;
+    setLookingUpPin(true);
+    fetch(`https://api.postalpincode.in/pincode/${pincode}`)
+      .then(async (res) => {
+        const data = (await res.json()) as Array<{
+          Status?: string;
+          PostOffice?: Array<{
+            Name?: string;
+            Block?: string;
+            District?: string;
+            State?: string;
+          }>;
+        }>;
+        if (cancelled) return;
+        const first = data?.[0];
+        if (first?.Status === "Success" && first.PostOffice?.[0]) {
+          const po = first.PostOffice[0];
+          const town =
+            po.Block && po.Block !== "NA"
+              ? po.Block
+              : po.District || po.Name || "";
+          setCity((prev) => prev || town);
+          setStateName((prev) => prev || po.State || "");
+          setDistrict((prev) => prev || po.District || "");
+        }
+      })
+      .catch(() => {
+        // Offline or network failure — user can still enter manually
+      })
+      .finally(() => {
+        if (!cancelled) setLookingUpPin(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [pincode]);
+
   const validateForm = (): string | null => {
     if (fullName.trim().length < 2) return "Enter your full name.";
-    if (!/^\d{10}$/.test(mobileNumber.trim())) return "Enter a valid 10-digit mobile number.";
+    if (!/^\d{10}$/.test(mobileNumber.trim())) {
+      return "Enter a valid 10-digit mobile number.";
+    }
     if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
       return "Enter a valid email address.";
+    }
+    if (!/^\d{6}$/.test(pincode.trim())) {
+      return "Enter a valid 6-digit pincode.";
+    }
+    if (city.trim().length < 2 || stateName.trim().length < 2) {
+      return "Enter your City / Town and State.";
+    }
+    if (addressLine.trim().length < 5) {
+      return "Enter your complete address.";
     }
     return null;
   };
 
-  // ── Send OTP ─────────────────────────────────────────────────────────────
   const handleSendOtp = useCallback(async () => {
     setError(null);
     const formError = validateForm();
-    if (formError) { setError(formError); return; }
+    if (formError) {
+      setError(formError);
+      return;
+    }
 
     setSending(true);
     try {
       if (apiBase) {
-        // For registration, the mobile may not be in the DB yet —
-        // we still call the OTP send endpoint; if the number is unregistered
-        // the API returns registered:false and we proceed to register directly.
         const res = await fetch(`${apiBase}/api/auth/otp/send`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -189,13 +243,12 @@ export function RegisterScreen({
         const json = (await res.json()) as {
           registered?: boolean;
           otpToken?: string;
-          devOtp?: string;
           error?: string;
         };
-        if (!res.ok && json.error) { setError(json.error); return; }
-        // registered:false means new account — we still move to OTP step
-        // (server will sign an OTP token even for new numbers in a real impl;
-        // here we show the OTP step and register on verify)
+        if (!res.ok && json.error) {
+          setError(json.error);
+          return;
+        }
         if (json.otpToken) setOtpToken(json.otpToken);
       }
       setStep("otp");
@@ -206,10 +259,9 @@ export function RegisterScreen({
     } finally {
       setSending(false);
     }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [apiBase, fullName, mobileNumber, email]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [apiBase, fullName, mobileNumber, email, pincode, city, stateName, addressLine]);
 
-  // ── Resend OTP ───────────────────────────────────────────────────────────
   const handleResend = useCallback(async () => {
     if (countdown > 0) return;
     setError(null);
@@ -225,7 +277,7 @@ export function RegisterScreen({
         const json = (await res.json()) as { otpToken?: string; error?: string };
         if (json.otpToken) setOtpToken(json.otpToken);
       }
-      setResendActive((v) => !v); // toggle to re-trigger countdown
+      setResendActive((v) => !v);
     } catch {
       setError("Network error while resending OTP.");
     } finally {
@@ -233,7 +285,6 @@ export function RegisterScreen({
     }
   }, [apiBase, countdown, mobileNumber]);
 
-  // ── Verify OTP + Register ────────────────────────────────────────────────
   const handleVerifyAndRegister = useCallback(async () => {
     setError(null);
     const digits = otp.replace(/ /g, "");
@@ -245,7 +296,6 @@ export function RegisterScreen({
     setSubmitting(true);
     try {
       if (apiBase) {
-        // If we have an otpToken, verify it first
         if (otpToken) {
           const verifyRes = await fetch(`${apiBase}/api/auth/otp/verify`, {
             method: "POST",
@@ -266,7 +316,6 @@ export function RegisterScreen({
           }
         }
 
-        // Register the account
         const regRes = await fetch(`${apiBase}/api/auth/register`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -274,7 +323,14 @@ export function RegisterScreen({
             fullName: fullName.trim(),
             mobileNumber: mobileNumber.trim(),
             ...(email.trim() ? { email: email.trim().toLowerCase() } : {}),
-            accountType: tab,
+            accountType: "B2C",
+            addressDetails: {
+              postalCode: pincode.trim(),
+              city: city.trim(),
+              state: stateName.trim(),
+              district: district.trim() || undefined,
+              line1: addressLine.trim(),
+            },
           }),
         });
         const regJson = (await regRes.json()) as {
@@ -299,288 +355,799 @@ export function RegisterScreen({
         }
       }
 
-      // Offline / no API — proceed directly
       await saveRegisteredMobile(mobileNumber.trim());
       onRegistered({
-        id: `new-${tab.toLowerCase()}`,
+        id: "new-b2c",
         fullName: fullName.trim(),
         email: email.trim().toLowerCase(),
         mobileNumber: mobileNumber.trim(),
-        customerType: tab === "B2B" ? "B2B_APPLICANT" : "B2C",
+        customerType: "B2C",
       });
     } catch {
       setError("Network error. Please try again.");
     } finally {
       setSubmitting(false);
     }
-  }, [apiBase, otp, otpToken, mobileNumber, fullName, email, tab, onRegistered]);
-
-  // ── Tab switch redirects B2B to the dedicated screen ────────────────────
-  const handleTabPress = (t: AccountTab) => {
-    if (t === "B2B") { onSwitchToB2B(); return; }
-    setTab(t);
-  };
+  }, [
+    apiBase,
+    otp,
+    otpToken,
+    mobileNumber,
+    fullName,
+    email,
+    pincode,
+    city,
+    stateName,
+    district,
+    addressLine,
+    onRegistered,
+  ]);
 
   const mm = String(Math.floor(countdown / 60)).padStart(2, "0");
   const ss = String(countdown % 60).padStart(2, "0");
+  const otpDigitsCount = otp.replace(/ /g, "").length;
 
   return (
-    <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
-      {/* Header */}
-      <View style={styles.header}>
-        <Pressable
-          onPress={step === "otp" ? () => setStep("form") : onBack}
-          style={styles.backBtn}
-          accessibilityLabel="Back"
+    <View style={styles.root}>
+      {/* Top & Bottom Decorative Wave Shapes */}
+      <Image
+        source={require("../../assets/login-wave-top.png")}
+        style={[
+          styles.waveTop,
+          { width, height: Math.round(width * 0.38), transform: [{ scaleX: -1 }] },
+        ]}
+        resizeMode="cover"
+        pointerEvents="none"
+      />
+      <Image
+        source={require("../../assets/login-wave-bottom.png")}
+        style={[styles.waveBottom, { width, height: Math.round(width * 0.22) }]}
+        resizeMode="cover"
+        pointerEvents="none"
+      />
+
+      <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
+        <KeyboardAvoidingView
+          style={styles.flex}
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
         >
-          <Text style={styles.backGlyph}>←</Text>
-        </Pressable>
-        <View>
-          <Text style={styles.headerTitle}>Create Account</Text>
-          <Text style={styles.headerSub}>Register &amp; verify mobile OTP</Text>
-        </View>
-      </View>
+          <ScrollView
+            style={styles.scroll}
+            contentContainerStyle={styles.scrollContent}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
+            {/* Top Bar + Branding */}
+            <View style={styles.topSection}>
+              <Pressable
+                onPress={step === "otp" ? () => setStep("form") : onBack}
+                style={styles.backBtn}
+                accessibilityLabel="Back"
+                accessibilityRole="button"
+              >
+                <Text style={styles.backGlyph}>←</Text>
+              </Pressable>
 
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
-        keyboardShouldPersistTaps="handled"
-      >
-        {/* Account-type tabs */}
-        <View style={styles.tabRow}>
-          {(["B2C", "B2B"] as AccountTab[]).map((t) => (
-            <Pressable
-              key={t}
-              onPress={() => handleTabPress(t)}
-              style={[styles.tab, tab === t && styles.tabActive]}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: tab === t }}
-            >
-              <Text style={[styles.tabText, tab === t && styles.tabTextActive]}>
-                {t === "B2C" ? "Customer" : "Business Partner"}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-
-        {/* Error banner */}
-        {error ? (
-          <View style={styles.errorBanner}>
-            <Text style={styles.errorText}>{error}</Text>
-          </View>
-        ) : null}
-
-        {step === "form" ? (
-          /* ── Step 1: Registration form ─────────────────────────────── */
-          <View style={styles.card}>
-            <Text style={styles.label}>Full Name</Text>
-            <TextInput
-              value={fullName}
-              onChangeText={setFullName}
-              placeholder="e.g. Ravi Kumar"
-              style={styles.input}
-              returnKeyType="next"
-            />
-
-            <Text style={styles.label}>Mobile Number</Text>
-            <TextInput
-              value={mobileNumber}
-              onChangeText={(v) => setMobileNumber(v.replace(/\D/g, "").slice(0, 10))}
-              placeholder="9876543210"
-              keyboardType="phone-pad"
-              maxLength={10}
-              style={styles.input}
-              returnKeyType="next"
-            />
-
-            <Text style={styles.label}>Email Address (Optional)</Text>
-            <TextInput
-              value={email}
-              onChangeText={setEmail}
-              placeholder="ravi@example.com"
-              keyboardType="email-address"
-              autoCapitalize="none"
-              style={styles.input}
-              returnKeyType="done"
-              onSubmitEditing={handleSendOtp}
-            />
-          </View>
-        ) : (
-          /* ── Step 2: OTP verification ─────────────────────────────── */
-          <View style={styles.card}>
-            <View style={styles.otpHeader}>
-              <Text style={styles.otpTitle}>6-Digit OTP Verification</Text>
-              <Text style={[styles.countdown, countdown === 0 && styles.countdownExpired]}>
-                {countdown > 0 ? `${mm}:${ss}` : "Expired"}
-              </Text>
+              <View style={styles.brandBlock}>
+                <Image
+                  source={require("../../assets/logo.png")}
+                  style={styles.logoImage}
+                  resizeMode="contain"
+                  accessibilityLabel="VRShop1 Logo"
+                />
+                <Text style={styles.brandTitle}>VRShop1</Text>
+                <Text style={styles.brandSubtitle}>Mobile Spare Parts</Text>
+                <View style={styles.brandUnderline} />
+                <Text style={styles.screenTitle}>Create Customer Account</Text>
+                <Text style={styles.screenSub}>
+                  Register &amp; verify with mobile OTP
+                </Text>
+              </View>
             </View>
 
-            <OtpBoxes value={otp} onChange={setOtp} disabled={submitting} />
+            {/* Error banner */}
+            {error ? (
+              <View style={styles.errorBanner} accessibilityRole="alert">
+                <Text style={styles.errorText}>{error}</Text>
+              </View>
+            ) : null}
 
-            <Pressable
-              onPress={handleResend}
-              disabled={countdown > 0 || sending}
-              style={styles.resendRow}
-              accessibilityRole="button"
-            >
-              <Text
-                style={[
-                  styles.resendText,
-                  countdown > 0 && styles.resendTextDisabled,
-                ]}
-              >
-                {sending ? "Sending…" : "Didn't receive code? Resend OTP"}
+            {step === "form" ? (
+              <View style={styles.card}>
+                {/* Full Name */}
+                <View style={styles.fieldRow}>
+                  <View style={styles.iconBadge}>
+                    <Image
+                      source={require("../../assets/icon-user.png")}
+                      style={styles.badgeIcon}
+                      resizeMode="contain"
+                    />
+                  </View>
+                  <View style={styles.fieldCol}>
+                    <Text style={styles.label}>
+                      Full Name <Text style={styles.req}>*</Text>
+                    </Text>
+                    <TextInput
+                      value={fullName}
+                      onChangeText={setFullName}
+                      placeholder="Enter your full name"
+                      placeholderTextColor="#64748B"
+                      style={styles.input}
+                      returnKeyType="next"
+                    />
+                  </View>
+                </View>
+
+                {/* Mobile Number */}
+                <View style={styles.fieldRow}>
+                  <View style={styles.iconBadge}>
+                    <Image
+                      source={require("../../assets/icon-phone.png")}
+                      style={styles.badgeIcon}
+                      resizeMode="contain"
+                    />
+                  </View>
+                  <View style={styles.fieldCol}>
+                    <Text style={styles.label}>
+                      Mobile Number <Text style={styles.req}>*</Text>
+                    </Text>
+                    <View style={styles.phoneInputBox}>
+                      <View style={styles.countryPicker}>
+                        <Text style={styles.countryCode}>+91</Text>
+                        <Image
+                          source={require("../../assets/icon-chevron-down.png")}
+                          style={styles.chevronIcon}
+                          resizeMode="contain"
+                        />
+                      </View>
+                      <View style={styles.inputDivider} />
+                      <TextInput
+                        value={mobileNumber}
+                        onChangeText={(v) =>
+                          setMobileNumber(v.replace(/\D/g, "").slice(0, 10))
+                        }
+                        placeholder="Enter 10-digit mobile number"
+                        placeholderTextColor="#64748B"
+                        keyboardType="phone-pad"
+                        maxLength={10}
+                        style={styles.phoneTextInput}
+                        returnKeyType="next"
+                      />
+                    </View>
+                  </View>
+                </View>
+
+                {/* Email Address (Optional) */}
+                <View style={styles.fieldRow}>
+                  <View style={styles.iconBadge}>
+                    <Image
+                      source={require("../../assets/icon-mail.png")}
+                      style={styles.badgeIcon}
+                      resizeMode="contain"
+                    />
+                  </View>
+                  <View style={styles.fieldCol}>
+                    <Text style={styles.label}>Email Address (Optional)</Text>
+                    <TextInput
+                      value={email}
+                      onChangeText={setEmail}
+                      placeholder="Enter your email address"
+                      placeholderTextColor="#64748B"
+                      keyboardType="email-address"
+                      autoCapitalize="none"
+                      style={styles.input}
+                      returnKeyType="next"
+                    />
+                  </View>
+                </View>
+
+                {/* Pincode */}
+                <View style={styles.fieldRow}>
+                  <View style={styles.iconBadge}>
+                    <Image
+                      source={require("../../assets/icon-pin.png")}
+                      style={styles.badgeIcon}
+                      resizeMode="contain"
+                    />
+                  </View>
+                  <View style={styles.fieldCol}>
+                    <View style={styles.pinLabelRow}>
+                      <Text style={styles.label}>
+                        Pincode <Text style={styles.req}>*</Text>
+                      </Text>
+                      {lookingUpPin ? (
+                        <ActivityIndicator size="small" color="#0B4EDB" />
+                      ) : null}
+                    </View>
+                    <TextInput
+                      value={pincode}
+                      onChangeText={(v) => {
+                        const clean = v.replace(/\D/g, "").slice(0, 6);
+                        setPincode(clean);
+                        if (clean.length < 6) {
+                          setCity("");
+                          setStateName("");
+                          setDistrict("");
+                        }
+                      }}
+                      placeholder="e.g. 530017"
+                      placeholderTextColor="#64748B"
+                      keyboardType="number-pad"
+                      maxLength={6}
+                      style={styles.input}
+                      returnKeyType="next"
+                    />
+                  </View>
+                </View>
+
+                {/* Location Details (Auto-filled from Pincode) */}
+                <View style={styles.locationBox}>
+                  <View style={styles.locationHeader}>
+                    <Image
+                      source={require("../../assets/icon-check-green.png")}
+                      style={styles.checkIcon}
+                      resizeMode="contain"
+                    />
+                    <Text style={styles.locationTitle}>Location Details </Text>
+                    <Text style={styles.locationSub}>(Auto-filled from Pincode)</Text>
+                  </View>
+
+                  <View style={styles.locationCols}>
+                    <View style={styles.locCol}>
+                      <Text style={styles.locLabel}>
+                        City / Town <Text style={styles.req}>*</Text>
+                      </Text>
+                      <View style={styles.locInputWrap}>
+                        <TextInput
+                          value={city}
+                          onChangeText={setCity}
+                          placeholder="City"
+                          placeholderTextColor="#94A3B8"
+                          style={styles.locInput}
+                        />
+                        <Image
+                          source={require("../../assets/icon-chevron-down.png")}
+                          style={styles.locChevron}
+                          resizeMode="contain"
+                        />
+                      </View>
+                    </View>
+
+                    <View style={styles.locCol}>
+                      <Text style={styles.locLabel}>
+                        State <Text style={styles.req}>*</Text>
+                      </Text>
+                      <View style={styles.locInputWrap}>
+                        <TextInput
+                          value={stateName}
+                          onChangeText={setStateName}
+                          placeholder="State"
+                          placeholderTextColor="#94A3B8"
+                          style={styles.locInput}
+                        />
+                        <Image
+                          source={require("../../assets/icon-chevron-down.png")}
+                          style={styles.locChevron}
+                          resizeMode="contain"
+                        />
+                      </View>
+                    </View>
+
+                    <View style={styles.locCol}>
+                      <Text style={styles.locLabel}>
+                        District <Text style={styles.req}>*</Text>
+                      </Text>
+                      <View style={styles.locInputWrap}>
+                        <TextInput
+                          value={district}
+                          onChangeText={setDistrict}
+                          placeholder="District"
+                          placeholderTextColor="#94A3B8"
+                          style={styles.locInput}
+                        />
+                        <Image
+                          source={require("../../assets/icon-chevron-down.png")}
+                          style={styles.locChevron}
+                          resizeMode="contain"
+                        />
+                      </View>
+                    </View>
+                  </View>
+                </View>
+
+                {/* Complete Address */}
+                <View style={[styles.fieldRow, { marginBottom: 0 }]}>
+                  <View style={styles.iconBadge}>
+                    <Image
+                      source={require("../../assets/icon-home.png")}
+                      style={styles.badgeIcon}
+                      resizeMode="contain"
+                    />
+                  </View>
+                  <View style={styles.fieldCol}>
+                    <Text style={styles.label}>
+                      Address <Text style={styles.req}>*</Text>
+                    </Text>
+                    <View style={styles.addressBox}>
+                      <TextInput
+                        value={addressLine}
+                        onChangeText={(t) => setAddressLine(t.slice(0, 250))}
+                        placeholder="Enter your complete address"
+                        placeholderTextColor="#64748B"
+                        multiline
+                        maxLength={250}
+                        textAlignVertical="top"
+                        style={styles.addressInput}
+                      />
+                      <Text style={styles.charCount}>
+                        {addressLine.length}/250
+                      </Text>
+                    </View>
+                  </View>
+                </View>
+              </View>
+            ) : (
+              /* Step 2: OTP verification */
+              <View style={styles.card}>
+                <View style={styles.otpHeader}>
+                  <Text style={styles.otpTitle}>6-Digit OTP Verification</Text>
+                  <Text
+                    style={[
+                      styles.countdown,
+                      countdown === 0 && styles.countdownExpired,
+                    ]}
+                  >
+                    {countdown > 0 ? `${mm}:${ss}` : "Expired"}
+                  </Text>
+                </View>
+
+                <OtpBoxes value={otp} onChange={setOtp} disabled={submitting} />
+
+                <Pressable
+                  onPress={handleResend}
+                  disabled={countdown > 0 || sending}
+                  style={styles.resendRow}
+                  accessibilityRole="button"
+                >
+                  <Text
+                    style={[
+                      styles.resendText,
+                      countdown > 0 && styles.resendTextDisabled,
+                    ]}
+                  >
+                    {sending ? "Sending…" : "Didn't receive code? Resend OTP"}
+                  </Text>
+                </Pressable>
+              </View>
+            )}
+
+            <Pressable onPress={onSwitchToB2B} style={styles.b2bLink}>
+              <Text style={styles.b2bLinkText}>
+                Are you a mobile repair shop or wholesaler? Apply for B2B →
               </Text>
             </Pressable>
-          </View>
-        )}
+          </ScrollView>
 
-        <Pressable onPress={onSwitchToB2B} style={styles.b2bLink}>
-          <Text style={styles.b2bLinkText}>
-            Are you a mobile repair shop or wholesaler? Apply for B2B →
-          </Text>
-        </Pressable>
-      </ScrollView>
-
-      {/* Bottom CTA */}
-      <View
-        style={[
-          styles.bottomBar,
-          { paddingBottom: getBottomBarPadding(insets.bottom, 12) },
-        ]}
-      >
-        {step === "form" ? (
-          <Pressable
-            onPress={handleSendOtp}
-            disabled={sending}
-            style={styles.primaryBtn}
-            accessibilityRole="button"
-          >
-            {sending ? (
-              <ActivityIndicator color={COLORS.onPrimary} />
-            ) : (
-              <Text style={styles.primaryBtnText}>Send OTP to Mobile</Text>
-            )}
-          </Pressable>
-        ) : (
-          <Pressable
-            onPress={handleVerifyAndRegister}
-            disabled={submitting}
+          {/* Bottom Fixed CTA */}
+          <View
             style={[
-              styles.primaryBtn,
-              otp.trim().length < OTP_LENGTH && styles.primaryBtnDim,
+              styles.bottomBar,
+              { paddingBottom: getBottomBarPadding(insets.bottom, 10) },
             ]}
-            accessibilityRole="button"
           >
-            {submitting ? (
-              <ActivityIndicator color={COLORS.onPrimary} />
+            {step === "form" ? (
+              <Pressable
+                onPress={handleSendOtp}
+                disabled={sending}
+                style={({ pressed }) => [
+                  styles.primaryBtn,
+                  pressed && styles.primaryBtnPressed,
+                  sending && styles.primaryBtnDisabled,
+                ]}
+                accessibilityRole="button"
+              >
+                {sending ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <View style={styles.btnContent}>
+                    <Image
+                      source={require("../../assets/icon-send.png")}
+                      style={styles.sendIcon}
+                      resizeMode="contain"
+                    />
+                    <Text style={styles.primaryBtnText}>Send OTP to Mobile</Text>
+                  </View>
+                )}
+              </Pressable>
             ) : (
-              <Text style={styles.primaryBtnText}>Verify &amp; Create Account</Text>
+              <Pressable
+                onPress={handleVerifyAndRegister}
+                disabled={submitting}
+                style={({ pressed }) => [
+                  styles.primaryBtn,
+                  pressed && styles.primaryBtnPressed,
+                  (submitting || otpDigitsCount < OTP_LENGTH) &&
+                    styles.primaryBtnDisabled,
+                ]}
+                accessibilityRole="button"
+              >
+                {submitting ? (
+                  <ActivityIndicator color="#FFFFFF" />
+                ) : (
+                  <Text style={styles.primaryBtnText}>
+                    Verify &amp; Create Account
+                  </Text>
+                )}
+              </Pressable>
             )}
-          </Pressable>
-        )}
-      </View>
-    </SafeAreaView>
+          </View>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: COLORS.background },
-  header: {
-    flexDirection: "row",
+  root: {
+    flex: 1,
+    backgroundColor: "#F2F6FE",
+  },
+  waveTop: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+  },
+  waveBottom: {
+    position: "absolute",
+    bottom: 0,
+    left: 0,
+  },
+  safe: {
+    flex: 1,
+  },
+  flex: {
+    flex: 1,
+  },
+  scroll: {
+    flex: 1,
+  },
+  scrollContent: {
+    paddingHorizontal: 14,
+    paddingTop: 8,
+    paddingBottom: 14,
+  },
+  topSection: {
+    position: "relative",
     alignItems: "center",
-    gap: 12,
-    backgroundColor: COLORS.surface,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.outlineVariant,
+    marginBottom: 12,
   },
   backBtn: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    backgroundColor: COLORS.surfaceContainerLow,
+    position: "absolute",
+    left: 2,
+    top: 4,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: "#FFFFFF",
     alignItems: "center",
     justifyContent: "center",
+    shadowColor: "#0F172A",
+    shadowOffset: { width: 0, height: 3 },
+    shadowOpacity: 0.08,
+    shadowRadius: 8,
+    elevation: 3,
+    zIndex: 2,
   },
-  backGlyph: { fontSize: 18, fontWeight: "700", color: COLORS.onSurface },
-  headerTitle: { fontSize: 17, fontWeight: "700", color: COLORS.onSurface },
-  headerSub: { fontSize: 12, color: COLORS.onSurfaceVariant },
-  scroll: { flex: 1 },
-  scrollContent: { padding: 16, gap: 14 },
-  tabRow: { flexDirection: "row", gap: 10 },
-  tab: {
-    flex: 1,
-    paddingHorizontal: 10,
-    paddingVertical: 10,
-    borderRadius: 10,
-    borderWidth: 1.5,
-    borderColor: COLORS.outlineVariant,
-    backgroundColor: COLORS.surface,
+  backGlyph: {
+    fontSize: 18,
+    fontWeight: "700",
+    color: "#0F172A",
+  },
+  brandBlock: {
     alignItems: "center",
-    justifyContent: "center",
   },
-  tabActive: { backgroundColor: COLORS.primary, borderColor: COLORS.primary },
-  tabText: {
-    fontSize: 11,
-    fontWeight: "600",
-    color: COLORS.onSurfaceVariant,
-    textAlign: "center",
+  logoImage: {
+    width: 56,
+    height: 38,
+    marginBottom: 2,
   },
-  tabTextActive: { color: COLORS.onPrimary },
+  brandTitle: {
+    fontSize: 23,
+    fontWeight: "800",
+    color: "#0F172A",
+    letterSpacing: -0.3,
+  },
+  brandSubtitle: {
+    fontSize: 12,
+    fontWeight: "500",
+    color: "#64748B",
+    marginTop: 1,
+  },
+  brandUnderline: {
+    marginTop: 6,
+    width: 34,
+    height: 3.5,
+    borderRadius: 2,
+    backgroundColor: "#1453D6",
+  },
+  screenTitle: {
+    marginTop: 8,
+    fontSize: 20,
+    fontWeight: "800",
+    color: "#0F172A",
+  },
+  screenSub: {
+    marginTop: 2,
+    fontSize: 13,
+    color: "#64748B",
+  },
   errorBanner: {
     backgroundColor: COLORS.errorContainer,
     borderRadius: 12,
-    padding: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    marginBottom: 10,
   },
-  errorText: { color: COLORS.onErrorContainer, fontSize: 13, fontWeight: "600" },
+  errorText: {
+    color: COLORS.onErrorContainer,
+    fontSize: 13,
+    fontWeight: "600",
+  },
   card: {
-    backgroundColor: COLORS.surface,
-    borderRadius: 14,
-    padding: 16,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 22,
+    padding: 14,
     borderWidth: 1,
-    borderColor: COLORS.outlineVariant,
-    gap: 10,
+    borderColor: "#E6EEFA",
+    shadowColor: "#1D4ED8",
+    shadowOffset: { width: 0, height: 8 },
+    shadowOpacity: 0.08,
+    shadowRadius: 16,
+    elevation: 4,
   },
-  label: { fontSize: 12, fontWeight: "600", color: COLORS.onSurface },
+  fieldRow: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 10,
+    marginBottom: 12,
+  },
+  iconBadge: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: "#EEF4FF",
+    alignItems: "center",
+    justifyContent: "center",
+    marginTop: 18,
+  },
+  badgeIcon: {
+    width: 18,
+    height: 18,
+  },
+  fieldCol: {
+    flex: 1,
+  },
+  pinLabelRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+  },
+  label: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: "#0F172A",
+    marginBottom: 4,
+  },
+  req: {
+    color: "#EF4444",
+  },
   input: {
-    height: 44,
+    height: 42,
     borderRadius: 10,
     borderWidth: 1,
-    borderColor: COLORS.outlineVariant,
-    backgroundColor: COLORS.surfaceContainerLow,
+    borderColor: "#CBD5E1",
+    backgroundColor: "#FFFFFF",
     paddingHorizontal: 12,
     fontSize: 14,
-    color: COLORS.onSurface,
+    color: "#0F172A",
+  },
+  phoneInputBox: {
+    height: 42,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "#CBD5E1",
+    backgroundColor: "#FFFFFF",
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 10,
+  },
+  countryPicker: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+  },
+  countryCode: {
+    fontSize: 14,
+    fontWeight: "600",
+    color: "#0F172A",
+  },
+  chevronIcon: {
+    width: 10,
+    height: 10,
+  },
+  inputDivider: {
+    width: 1,
+    height: 20,
+    backgroundColor: "#CBD5E1",
+    marginHorizontal: 10,
+  },
+  phoneTextInput: {
+    flex: 1,
+    fontSize: 14,
+    color: "#0F172A",
+    paddingVertical: 0,
+  },
+  locationBox: {
+    backgroundColor: "#EEF8F1",
+    borderWidth: 1,
+    borderColor: "#BBF7D0",
+    borderRadius: 12,
+    padding: 10,
+    marginBottom: 12,
+  },
+  locationHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    marginBottom: 8,
+    flexWrap: "wrap",
+  },
+  checkIcon: {
+    width: 15,
+    height: 15,
+    marginRight: 6,
+  },
+  locationTitle: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#15803D",
+  },
+  locationSub: {
+    fontSize: 11,
+    color: "#475569",
+  },
+  locationCols: {
+    flexDirection: "row",
+    gap: 6,
+  },
+  locCol: {
+    flex: 1,
+  },
+  locLabel: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#0F172A",
+    marginBottom: 4,
+  },
+  locInputWrap: {
+    height: 36,
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: "#CBD5E1",
+    backgroundColor: "#FFFFFF",
+    flexDirection: "row",
+    alignItems: "center",
+    paddingHorizontal: 6,
+  },
+  locInput: {
+    flex: 1,
+    fontSize: 11,
+    color: "#0F172A",
+    paddingVertical: 0,
+  },
+  locChevron: {
+    width: 9,
+    height: 9,
+    marginLeft: 2,
+  },
+  addressBox: {
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "#CBD5E1",
+    backgroundColor: "#FFFFFF",
+    paddingHorizontal: 12,
+    paddingTop: 8,
+    paddingBottom: 6,
+    minHeight: 70,
+    justifyContent: "space-between",
+  },
+  addressInput: {
+    fontSize: 13,
+    color: "#0F172A",
+    minHeight: 42,
+    paddingVertical: 0,
+  },
+  charCount: {
+    alignSelf: "flex-end",
+    fontSize: 11,
+    color: "#64748B",
+    marginTop: 2,
   },
   otpHeader: {
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
+    marginBottom: 14,
   },
-  otpTitle: { fontSize: 14, fontWeight: "700", color: COLORS.onSurface },
-  countdown: { fontSize: 15, fontWeight: "800", color: COLORS.primary },
-  countdownExpired: { color: COLORS.error },
-  resendRow: { alignItems: "center", paddingTop: 4 },
-  resendText: { fontSize: 13, fontWeight: "600", color: COLORS.primary },
-  resendTextDisabled: { color: COLORS.onSurfaceVariant },
-  b2bLink: { alignItems: "center", paddingVertical: 6 },
-  b2bLinkText: { fontSize: 13, fontWeight: "700", color: COLORS.primary },
+  otpTitle: {
+    fontSize: 15,
+    fontWeight: "700",
+    color: "#0F172A",
+  },
+  countdown: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: "#0B4EDB",
+  },
+  countdownExpired: {
+    color: COLORS.error,
+  },
+  resendRow: {
+    marginTop: 14,
+    alignItems: "center",
+  },
+  resendText: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: "#0B4EDB",
+  },
+  resendTextDisabled: {
+    color: "#94A3B8",
+  },
+  b2bLink: {
+    marginTop: 12,
+    alignItems: "center",
+  },
+  b2bLinkText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#0B4EDB",
+  },
   bottomBar: {
-    backgroundColor: COLORS.surface,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.outlineVariant,
-    paddingHorizontal: 16,
-    paddingTop: 12,
+    paddingHorizontal: 14,
+    paddingTop: 8,
+    backgroundColor: "transparent",
   },
   primaryBtn: {
-    height: 48,
-    borderRadius: 12,
-    backgroundColor: COLORS.primary,
+    height: 50,
+    borderRadius: 14,
+    backgroundColor: "#0B4EDB",
     alignItems: "center",
     justifyContent: "center",
+    shadowColor: "#0B4EDB",
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.22,
+    shadowRadius: 12,
+    elevation: 4,
   },
-  primaryBtnDim: { opacity: 0.6 },
-  primaryBtnText: { color: COLORS.onPrimary, fontSize: 15, fontWeight: "700" },
+  primaryBtnPressed: {
+    opacity: 0.92,
+  },
+  primaryBtnDisabled: {
+    opacity: 0.55,
+  },
+  btnContent: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 10,
+  },
+  sendIcon: {
+    width: 18,
+    height: 18,
+  },
+  primaryBtnText: {
+    color: "#FFFFFF",
+    fontSize: 15,
+    fontWeight: "700",
+  },
 });
