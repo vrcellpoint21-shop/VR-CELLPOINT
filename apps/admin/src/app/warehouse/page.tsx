@@ -1,4 +1,4 @@
-import { WarehouseView } from "@/components/admin/WarehouseView";
+import { WarehouseView } from "@/features/orders/components/WarehouseView";
 
 export default function WarehousePage() {
   return <WarehouseView />;

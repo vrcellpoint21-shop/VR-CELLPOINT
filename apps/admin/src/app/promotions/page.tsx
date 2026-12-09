@@ -1,4 +1,4 @@
-import { PromotionsView } from "@/components/admin/PromotionsView";
+import { PromotionsView } from "@/features/marketing/components/PromotionsView";
 
 export default function PromotionsPage() {
   return <PromotionsView />;

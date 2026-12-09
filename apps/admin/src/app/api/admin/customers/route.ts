@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import type { CustomerType } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
-import { requireAdminSession } from "@/lib/admin-guard";
-import { hashPassword } from "@/lib/auth-security";
+import { prisma } from "@/shared/db/prisma";
+import { requireAdminSession } from "@/shared/security/admin-guard";
+import { hashPassword } from "@/shared/security/auth-security";
 
 export async function GET() {
   const guard = await requireAdminSession("customers.read");
@@ -40,7 +40,7 @@ export async function GET() {
   }
 }
 
-/** POST /api/admin/customers — create a new customer from the admin console */
+/** POST /api/admin/customers â€” create a new customer from the admin console */
 export async function POST(request: Request) {
   const guard = await requireAdminSession("customers.write");
   if (!guard.ok) return guard.response;

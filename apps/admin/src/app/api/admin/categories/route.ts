@@ -1,14 +1,17 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
-import { requireAdminSession } from "@/lib/admin-guard";
+import { prisma } from "@/shared/db/prisma";
+import { requireAdminSession } from "@/shared/security/admin-guard";
 import {
   categoryCreateSchema,
   categoryUpdateSchema,
   slugify,
-} from "@/lib/catalog";
+} from "@/features/catalog/services/catalog";
 
 export async function GET() {
   try {
+    const guard = await requireAdminSession("categories.read");
+    if (!guard.ok) return guard.response;
+
     const categories = await prisma.category.findMany({
       include: {
         parent: { select: { id: true, name: true } },

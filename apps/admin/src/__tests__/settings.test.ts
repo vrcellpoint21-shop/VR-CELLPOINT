@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_APP_SETTINGS, appSettingsSchema } from "../lib/settings";
+import { DEFAULT_APP_SETTINGS, appSettingsSchema } from "../shared/config/settings";
 
-describe("VRCELL POINT App Settings Validation", () => {
+describe("VRShop1 App Settings Validation", () => {
   it("validates default and custom settings", () => {
     expect(appSettingsSchema.safeParse(DEFAULT_APP_SETTINGS).success).toBe(true);
     expect(

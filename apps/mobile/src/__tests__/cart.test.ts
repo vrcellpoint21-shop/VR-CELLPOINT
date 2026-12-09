@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { calculateCartTotals, validateDeliveryAddress } from "../lib/cart";
-import { HomeProductCard } from "../lib/home";
+import { calculateCartTotals, validateDeliveryAddress } from "../features/cart/services/cart";
+import { HomeProductCard } from "../features/home/services/home";
 
-describe("VRCELL POINT Mobile Cart & Checkout Helpers", () => {
+describe("VRShop1 Mobile Cart & Checkout Helpers", () => {
   const sampleProduct: HomeProductCard = {
     id: "p1",
     name: "Galaxy S23 Ultra Display",

@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/shared/db/prisma";
 import {
   ADMIN_SESSION_COOKIE,
   signAdminSessionToken,
   verifyPassword,
-} from "@/lib/auth-security";
-import { adminLoginSchema } from "@/lib/auth-validation";
+} from "@/shared/security/auth-security";
+import { adminLoginSchema } from "@/shared/security/auth-validation";
 
 export async function POST(request: Request) {
   try {

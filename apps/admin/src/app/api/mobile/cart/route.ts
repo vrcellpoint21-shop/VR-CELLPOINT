@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { prisma } from "@/lib/prisma";
-import { verifyCustomerToken } from "@/lib/auth-security";
-import { filterWholesalePriceForCustomer } from "@/lib/catalog";
+import { prisma } from "@/shared/db/prisma";
+import { verifyCustomerToken } from "@/shared/security/auth-security";
+import { filterWholesalePriceForCustomer } from "@/features/catalog/services/catalog";
 
 async function authenticateCustomer(request: Request) {
   const authHeader = request.headers.get("authorization");

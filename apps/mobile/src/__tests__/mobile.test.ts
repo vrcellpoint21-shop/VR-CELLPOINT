@@ -5,17 +5,17 @@ import {
   validateLoginInput,
   validateMobileNumber,
   validateOtpCode,
-} from "../lib/auth";
+} from "../features/auth/services/auth";
 import {
   HomeProductCard,
   createEmptyHomePayload,
   filterHomeProducts,
   formatINR,
   getApplicablePrice,
-} from "../lib/home";
-import { getBottomBarPadding } from "../lib/safe-area";
+} from "../features/home/services/home";
+import { getBottomBarPadding } from "../shared/utils/safe-area";
 
-describe("VRCELL POINT Mobile Auth & Pricing Guards", () => {
+describe("VRShop1 Mobile Auth & Pricing Guards", () => {
   it("allows wholesale prices strictly for APPROVED_B2B", () => {
     expect(canViewWholesalePrice("APPROVED_B2B")).toBe(true);
     expect(canViewWholesalePrice("B2C")).toBe(false);
@@ -44,9 +44,9 @@ describe("VRCELL POINT Mobile Auth & Pricing Guards", () => {
     expect(validateLoginInput("invalid-id", "secret123").valid).toBe(false);
     expect(validateLoginInput("9876543210", "123").valid).toBe(false);
 
-    expect(validateLoginInput("Shop@VRCellPoint.com", "secret123")).toEqual({
+    expect(validateLoginInput("Shop@VRShop1.com", "secret123")).toEqual({
       valid: true,
-      normalizedIdentifier: "shop@vrcellpoint.com",
+      normalizedIdentifier: "shop@vrshop1.com",
     });
 
     expect(validateLoginInput("98765 43210", "secret123")).toEqual({
@@ -56,7 +56,7 @@ describe("VRCELL POINT Mobile Auth & Pricing Guards", () => {
   });
 });
 
-describe("VRCELL POINT Mobile Home Helpers", () => {
+describe("VRShop1 Mobile Home Helpers", () => {
   const sampleProduct: HomeProductCard = {
     id: "p1",
     name: "iPhone 14 Pro OLED Display Assembly",

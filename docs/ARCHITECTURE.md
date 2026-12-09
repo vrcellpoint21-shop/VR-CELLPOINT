@@ -1,14 +1,14 @@
-# VRCELL POINT – System Architecture
+# VRShop1 – System Architecture
 
 ## 1. Overview
-VRCELL POINT is a B2C + B2B Mobile Spare Parts E-Commerce Platform consisting of:
+VRShop1 is a B2C + B2B Mobile Spare Parts E-Commerce Platform consisting of:
 - **Admin Panel & Backend API (`apps/admin`)**: Next.js (App Router, TypeScript, Tailwind CSS, shadcn/ui) + Next.js API Route Handlers + PostgreSQL + Prisma ORM.
 - **Customer Mobile Application (`apps/mobile`)**: React Native + Expo + TypeScript + Zustand + TanStack Query.
 - **Shared Contracts (`packages/shared`)**: Shared domain constants, enums, and brand tokens.
 
 ## 2. Folder Structure
 ```text
-vrcell-point/
+vrshop1/
 ├── apps/
 │   ├── admin/          # Next.js App Router (Admin UI + REST API Route Handlers + Prisma)
 │   └── mobile/         # React Native + Expo Android/iOS customer application

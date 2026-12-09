@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { z } from "zod";
-import { prisma } from "@/lib/prisma";
-import { requireAdminSession } from "@/lib/admin-guard";
+import { prisma } from "@/shared/db/prisma";
+import { requireAdminSession } from "@/shared/security/admin-guard";
 
 const SUPPORT_KEY = "support_tickets";
 
@@ -149,7 +149,7 @@ async function loadTickets(): Promise<SupportTicket[]> {
 }
 
 export async function GET() {
-  const guard = await requireAdminSession("orders.read");
+  const guard = await requireAdminSession("support.read");
   if (!guard.ok) return guard.response;
 
   try {
@@ -166,7 +166,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const guard = await requireAdminSession("orders.write");
+    const guard = await requireAdminSession("support.write");
     if (!guard.ok) return guard.response;
 
     const raw = await request.json();
@@ -234,7 +234,7 @@ export async function POST(request: Request) {
 
 export async function PATCH(request: Request) {
   try {
-    const guard = await requireAdminSession("orders.write");
+    const guard = await requireAdminSession("support.write");
     if (!guard.ok) return guard.response;
 
     const raw = await request.json();

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { prisma } from "@/lib/prisma";
-import { requireAdminSession } from "@/lib/admin-guard";
+import { prisma } from "@/shared/db/prisma";
+import { requireAdminSession } from "@/shared/security/admin-guard";
 
 const PLACEMENT_VALUES = [
   "HERO_CAROUSEL",
@@ -62,7 +62,7 @@ async function savePlacement(id: string, placement: BannerPlacement) {
 
 export async function GET() {
   try {
-    const guard = await requireAdminSession();
+    const guard = await requireAdminSession("banners.read");
     if (!guard.ok) return guard.response;
 
     const [banners, placements] = await Promise.all([
@@ -89,7 +89,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const guard = await requireAdminSession("promotions.write");
+    const guard = await requireAdminSession("banners.write");
     if (!guard.ok) return guard.response;
 
     const raw = await request.json();
@@ -143,7 +143,7 @@ export async function POST(request: Request) {
 
 export async function PATCH(request: Request) {
   try {
-    const guard = await requireAdminSession("promotions.write");
+    const guard = await requireAdminSession("banners.write");
     if (!guard.ok) return guard.response;
 
     const raw = await request.json();
@@ -193,7 +193,7 @@ export async function PATCH(request: Request) {
 
 export async function DELETE(request: Request) {
   try {
-    const guard = await requireAdminSession("promotions.write");
+    const guard = await requireAdminSession("banners.write");
     if (!guard.ok) return guard.response;
 
     const { searchParams } = new URL(request.url);

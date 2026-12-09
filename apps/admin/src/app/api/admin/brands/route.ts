@@ -1,10 +1,13 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
-import { requireAdminSession } from "@/lib/admin-guard";
-import { brandCreateSchema, brandUpdateSchema, slugify } from "@/lib/catalog";
+import { prisma } from "@/shared/db/prisma";
+import { requireAdminSession } from "@/shared/security/admin-guard";
+import { brandCreateSchema, brandUpdateSchema, slugify } from "@/features/catalog/services/catalog";
 
 export async function GET() {
   try {
+    const guard = await requireAdminSession("brands.read");
+    if (!guard.ok) return guard.response;
+
     const brands = await prisma.brand.findMany({
       include: { _count: { select: { products: true } } },
       orderBy: { name: "asc" },

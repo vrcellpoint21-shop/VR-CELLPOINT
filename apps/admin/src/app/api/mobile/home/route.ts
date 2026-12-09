@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import type { CustomerType } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
-import { verifyCustomerToken } from "@/lib/auth-security";
-import { filterWholesalePriceForCustomer } from "@/lib/catalog";
+import { prisma } from "@/shared/db/prisma";
+import { verifyCustomerToken } from "@/shared/security/auth-security";
+import { filterWholesalePriceForCustomer } from "@/features/catalog/services/catalog";
+import { DEFAULT_APP_SETTINGS } from "@/shared/config/settings";
 
 export async function GET(request: Request) {
   try {
@@ -35,7 +36,7 @@ export async function GET(request: Request) {
       }
     }
 
-    const [banners, categories, mobileBrands, spareBrands, products, bannerPlacementSetting] =
+    const [banners, categories, mobileBrands, spareBrands, products, bannerPlacementSetting, platformConfigSetting] =
       await Promise.all([
         prisma.banner.findMany({
           where: { isActive: true },
@@ -68,8 +69,7 @@ export async function GET(request: Request) {
             category: { select: { name: true } },
             inventory: { select: { quantity: true } },
             images: {
-              where: { isPrimary: true },
-              take: 1,
+              orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }],
               select: { url: true },
             },
             compatibility: {
@@ -86,6 +86,10 @@ export async function GET(request: Request) {
         }),
         prisma.appSetting.findUnique({
           where: { key: "banner_placements" },
+          select: { value: true },
+        }),
+        prisma.appSetting.findUnique({
+          where: { key: "platform_config" },
           select: { value: true },
         }),
       ]);
@@ -109,10 +113,25 @@ export async function GET(request: Request) {
               .join(", ")
           : p.brand.name;
 
+      const spec =
+        p.specifications &&
+        typeof p.specifications === "object" &&
+        !Array.isArray(p.specifications)
+          ? (p.specifications as Record<string, unknown>)
+          : {};
+      const readSpec = (keys: string[]) => {
+        for (const k of keys) {
+          const val = spec[k];
+          if (typeof val === "string" && val.trim()) return val.trim();
+        }
+        return undefined;
+      };
+
       return {
         id: p.id,
         name: p.name,
         sku: p.sku,
+        description: p.description ?? "",
         brand: p.brand.name,
         category: p.category.name,
         compatibility: compatLabel,
@@ -121,6 +140,18 @@ export async function GET(request: Request) {
         mrp: p.mrp ? Number(p.mrp) : undefined,
         stockQty: p.inventory?.quantity ?? 0,
         imageUrl: p.images[0]?.url ?? undefined,
+        imageUrls: p.images.map((img) => img.url),
+        isBestSeller: p.isBestSeller,
+        isNewArrival: p.isNewArrival,
+        badgeText:
+          readSpec(["badgeText", "Badge"]) ||
+          (p.isBestSeller ? "Bestseller" : p.isNewArrival ? "New" : ""),
+        qualityGrade: readSpec(["qualityGrade", "Quality Grade", "Grade"]),
+        warrantyText: readSpec(["warrantyText", "Warranty", "warranty"]),
+        deliveryText: readSpec(["deliveryText", "Delivery", "delivery"]),
+        offerText: readSpec(["offerText", "Offer", "offer"]),
+        rating: readSpec(["rating", "Rating"]),
+        reviewCount: readSpec(["reviewCount", "Reviews"]),
       };
     };
 
@@ -209,6 +240,13 @@ export async function GET(request: Request) {
       recentlyViewed: [],
       wishlistCount,
       cartCount,
+      supportPhone:
+        platformConfigSetting?.value &&
+        typeof platformConfigSetting.value === "object" &&
+        "supportPhone" in platformConfigSetting.value &&
+        typeof (platformConfigSetting.value as { supportPhone?: unknown }).supportPhone === "string"
+          ? (platformConfigSetting.value as { supportPhone: string }).supportPhone
+          : DEFAULT_APP_SETTINGS.supportPhone,
     });
   } catch (error) {
     console.error("Mobile home API error:", error);

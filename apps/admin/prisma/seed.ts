@@ -44,7 +44,7 @@ const ROLE_DEFINITIONS: Array<{
   {
     slug: "super_admin",
     name: "Super Admin",
-    description: "Complete control over VRCELL POINT platform.",
+    description: "Complete control over VRShop1 platform.",
     permissionCodes: PERMISSIONS.map((p) => p.code),
   },
   {
@@ -145,7 +145,7 @@ async function main() {
   });
   if (superAdminRole) {
     const defaultAdminEmail =
-      process.env.SEED_SUPER_ADMIN_EMAIL ?? "admin@vrcellpoint.com";
+      process.env.SEED_SUPER_ADMIN_EMAIL ?? "admin@VRShop1.com";
     const defaultAdminPassword =
       process.env.SEED_SUPER_ADMIN_PASSWORD ?? "Admin@123456";
     const passwordHash = await bcrypt.hash(defaultAdminPassword, 10);
@@ -154,7 +154,7 @@ async function main() {
       where: { email: defaultAdminEmail },
       update: {},
       create: {
-        fullName: "Super Admin",
+        fullName: "Veeresh",
         email: defaultAdminEmail,
         passwordHash,
         roleId: superAdminRole.id,
@@ -163,7 +163,7 @@ async function main() {
     });
   }
 
-  console.log("Seeded VRCELL POINT RBAC roles, permissions, and Super Admin.");
+  console.log("Seeded VRShop1 RBAC roles, permissions, and Super Admin.");
 }
 
 main()

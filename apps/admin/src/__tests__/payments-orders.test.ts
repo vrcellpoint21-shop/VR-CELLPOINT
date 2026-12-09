@@ -1,9 +1,9 @@
 import crypto from "crypto";
 import { describe, expect, it } from "vitest";
-import { verifyCashfreeWebhookSignature } from "../lib/payments";
-import { canTransitionOrderStatus } from "../lib/orders";
+import { verifyCashfreeWebhookSignature } from "../features/orders/services/payments";
+import { canTransitionOrderStatus } from "../features/orders/services/orders";
 
-describe("VRCELL POINT Payments & Orders", () => {
+describe("VRShop1 Payments & Orders", () => {
   it("verifies Cashfree HMAC-SHA256 webhook signatures", () => {
     const secret = "test_webhook_secret_key";
     const timestamp = "1700000000";

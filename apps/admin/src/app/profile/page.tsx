@@ -1,4 +1,4 @@
-import { AdminProfileView } from "@/components/admin/AdminProfileView";
+import { AdminProfileView } from "@/features/operations/components/AdminProfileView";
 
 export default function AdminProfilePage() {
   return <AdminProfileView />;

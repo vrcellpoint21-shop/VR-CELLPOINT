@@ -66,7 +66,7 @@ export default function AdminForgotPasswordPage() {
           <div className="w-16 h-16 rounded-2xl border border-outline-variant bg-surface-container-low flex items-center justify-center mb-3">
             <Image
               src="/vr-logo.png"
-              alt="VRCELL POINT"
+              alt="VRShop1"
               width={48}
               height={48}
               unoptimized
@@ -107,7 +107,7 @@ export default function AdminForgotPasswordPage() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="admin@vrcellpoint.com"
+              placeholder="admin@VRShop1.com"
               className="rounded-lg border border-outline-variant bg-surface-container-low px-3.5 py-2.5 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
             />
           </label>

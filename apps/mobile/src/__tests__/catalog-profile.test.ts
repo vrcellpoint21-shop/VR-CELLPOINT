@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { sortCatalogProducts } from "../lib/catalog";
-import { HomeProductCard } from "../lib/home";
+import { sortCatalogProducts } from "../features/catalog/services/catalog";
+import { HomeProductCard } from "../features/home/services/home";
 
-describe("VRCELL POINT Mobile Catalog Sorting", () => {
+describe("VRShop1 Mobile Catalog Sorting", () => {
   const products: HomeProductCard[] = [
     {
       id: "1",

@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   computeCheckoutTotals,
   resolveServerUnitPrice,
-} from "../lib/checkout";
+} from "../features/orders/services/checkout";
 
-describe("VRCELL POINT Server Checkout & Price Revalidation", () => {
+describe("VRShop1 Server Checkout & Price Revalidation", () => {
   it("resolves retail vs wholesale vs customer-specific price securely", () => {
     expect(
       resolveServerUnitPrice({

@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { verifyCustomerToken } from "@/lib/auth-security";
-import { prisma } from "@/lib/prisma";
+import { verifyCustomerToken } from "@/shared/security/auth-security";
+import { prisma } from "@/shared/db/prisma";
 
 function formatDateLabel(date: Date): string {
   return date.toLocaleDateString("en-IN", {
@@ -89,10 +89,10 @@ export async function GET(request: Request) {
     return {
       id: order.id,
       title: `Wholesale Invoice #${order.orderNumber}`,
-      subtitle: `${formatDateLabel(order.createdAt)} • ${order.items.length} item${
+      subtitle: `${formatDateLabel(order.createdAt)} â€¢ ${order.items.length} item${
         order.items.length === 1 ? "" : "s"
-      }${latestPayment?.paymentMethod ? ` • ${latestPayment.paymentMethod}` : ""}`,
-      amount: `${tone === "due" ? "+" : ""}₹${total.toLocaleString("en-IN")}`,
+      }${latestPayment?.paymentMethod ? ` â€¢ ${latestPayment.paymentMethod}` : ""}`,
+      amount: `${tone === "due" ? "+" : ""}â‚¹${total.toLocaleString("en-IN")}`,
       rawAmount: total,
       tone,
       statusLabel,

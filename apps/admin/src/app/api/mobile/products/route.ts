@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import type { CustomerType } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
-import { verifyCustomerToken } from "@/lib/auth-security";
-import { filterWholesalePriceForCustomer } from "@/lib/catalog";
+import { prisma } from "@/shared/db/prisma";
+import { verifyCustomerToken } from "@/shared/security/auth-security";
+import { filterWholesalePriceForCustomer } from "@/features/catalog/services/catalog";
 
 export async function GET(request: Request) {
   try {
@@ -71,8 +71,7 @@ export async function GET(request: Request) {
           category: { select: { id: true, name: true, parentId: true } },
           inventory: { select: { quantity: true, reservedQty: true } },
           images: {
-            where: { isPrimary: true },
-            take: 1,
+            orderBy: [{ isPrimary: "desc" }, { sortOrder: "asc" }],
             select: { url: true },
           },
           compatibility: {
@@ -139,6 +138,7 @@ export async function GET(request: Request) {
           mrp: p.mrp ? Number(p.mrp) : undefined,
           stockQty: available,
           imageUrl: p.images[0]?.url ?? undefined,
+          imageUrls: p.images.map((img) => img.url),
           isBestSeller: p.isBestSeller,
           isNewArrival: p.isNewArrival,
           badgeText:

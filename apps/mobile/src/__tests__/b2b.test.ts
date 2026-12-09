@@ -3,7 +3,7 @@ import {
   validateB2BRegistration,
   validateGSTIN,
   validatePAN,
-} from "../lib/b2b";
+} from "../features/b2b/services/b2b";
 
 describe("Mobile B2B Registration Validation", () => {
   it("validates GSTIN and PAN formats", () => {

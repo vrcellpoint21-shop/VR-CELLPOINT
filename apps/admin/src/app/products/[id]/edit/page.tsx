@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { ProductEditView } from "@/components/admin/ProductEditView";
+import { ProductEditView } from "@/features/catalog/components/ProductEditView";
 
 export default function ProductEditPage() {
   return (

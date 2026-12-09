@@ -1,4 +1,4 @@
-import { ReturnsView } from "@/components/admin/ReturnsView";
+import { ReturnsView } from "@/features/orders/components/ReturnsView";
 
 export default function ReturnsPage() {
   return <ReturnsView />;

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { prisma } from "@/lib/prisma";
-import { requireAdminSession } from "@/lib/admin-guard";
+import { prisma } from "@/shared/db/prisma";
+import { requireAdminSession } from "@/shared/security/admin-guard";
 
 const couponSchema = z.object({
   code: z.string().trim().min(3, "Coupon code must be at least 3 chars").toUpperCase(),
@@ -15,6 +15,9 @@ const couponSchema = z.object({
 
 export async function GET() {
   try {
+    const guard = await requireAdminSession("promotions.read");
+    if (!guard.ok) return guard.response;
+
     const coupons = await prisma.coupon.findMany({
       orderBy: { createdAt: "desc" },
       take: 100,

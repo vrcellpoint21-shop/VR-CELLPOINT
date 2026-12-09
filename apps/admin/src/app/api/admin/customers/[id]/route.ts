@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import type { CustomerType } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
-import { requireAdminSession } from "@/lib/admin-guard";
-import { hashPassword } from "@/lib/auth-security";
+import { prisma } from "@/shared/db/prisma";
+import { requireAdminSession } from "@/shared/security/admin-guard";
+import { hashPassword } from "@/shared/security/auth-security";
 
-/** GET /api/admin/customers/[id] — full customer profile */
+/** GET /api/admin/customers/[id] â€” full customer profile */
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -108,7 +108,7 @@ export async function GET(
   }
 }
 
-/** PUT /api/admin/customers/[id] — edit customer profile */
+/** PUT /api/admin/customers/[id] â€” edit customer profile */
 export async function PUT(
   request: Request,
   { params }: { params: Promise<{ id: string }> }

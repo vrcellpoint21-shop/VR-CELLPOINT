@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type { CustomerType } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
-import { verifyCustomerToken } from "@/lib/auth-security";
+import { prisma } from "@/shared/db/prisma";
+import { verifyCustomerToken } from "@/shared/security/auth-security";
 
 export async function GET(request: Request) {
   try {
@@ -63,7 +63,7 @@ export async function GET(request: Request) {
         return NextResponse.json({
           valid: false,
           discountAmount: 0,
-          error: `Minimum order of ₹${minOrder.toLocaleString("en-IN")} required.`,
+          error: `Minimum order of â‚¹${minOrder.toLocaleString("en-IN")} required.`,
         });
       }
       const rawDiscount =
@@ -105,7 +105,7 @@ export async function GET(request: Request) {
           c.description ||
           (c.discountType === "PERCENTAGE"
             ? `Get ${Number(c.discountValue)}% off`
-            : `Get ₹${Number(c.discountValue)} off`),
+            : `Get â‚¹${Number(c.discountValue)} off`),
         discountType: c.discountType === "PERCENTAGE" ? "percentage" : "fixed",
         discountValue: Number(c.discountValue),
         minOrderValue: c.minOrderAmount ? Number(c.minOrderAmount) : undefined,

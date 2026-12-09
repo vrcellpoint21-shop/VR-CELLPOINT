@@ -1,4 +1,4 @@
-import { BannersView } from "@/components/admin/BannersView";
+import { BannersView } from "@/features/marketing/components/BannersView";
 
 export default function BannersPage() {
   return <BannersView />;

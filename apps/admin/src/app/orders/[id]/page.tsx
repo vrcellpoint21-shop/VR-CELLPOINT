@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { OrderDetailsView } from "@/components/admin/OrderDetailsView";
+import { OrderDetailsView } from "@/features/orders/components/OrderDetailsView";
 
 async function OrderDetailsContent({
   params,

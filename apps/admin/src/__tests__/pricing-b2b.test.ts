@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { computeQuantityTiers, validatePricingUpdate } from "../lib/pricing";
-import { formatB2BStatusLabel, resolveCustomerTypeForB2BStatus } from "../lib/b2b";
+import { computeQuantityTiers, validatePricingUpdate } from "../features/catalog/services/pricing";
+import { formatB2BStatusLabel, resolveCustomerTypeForB2BStatus } from "../features/customers/services/b2b";
 
 describe("Admin Pricing Helpers", () => {
   it("computes quantity tiers from wholesale price", () => {

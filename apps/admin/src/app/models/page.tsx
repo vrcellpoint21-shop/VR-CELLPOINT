@@ -1,4 +1,4 @@
-import { MobileModelsView } from "@/components/admin/MobileModelsView";
+import { MobileModelsView } from "@/features/catalog/components/MobileModelsView";
 
 export default function ModelsPage() {
   return <MobileModelsView />;

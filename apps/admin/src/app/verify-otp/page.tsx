@@ -91,7 +91,7 @@ export default function AdminVerifyOtpPage() {
           <div className="w-16 h-16 rounded-2xl border border-outline-variant bg-surface-container-low flex items-center justify-center mb-3">
             <Image
               src="/vr-logo.png"
-              alt="VRCELL POINT"
+              alt="VRShop1"
               width={48}
               height={48}
               unoptimized

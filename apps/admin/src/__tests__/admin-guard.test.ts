@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { hasPermission } from "../lib/auth-security";
+import { hasPermission } from "../shared/security/auth-security";
 
-describe("VRCELL POINT Admin RBAC Permission Enforcement", () => {
+describe("VRShop1 Admin RBAC Permission Enforcement", () => {
   it("allows permissions explicitly assigned to role", () => {
     const permissions = ["products.read", "products.write", "inventory.read"];
     expect(hasPermission(permissions, "products.write")).toBe(true);

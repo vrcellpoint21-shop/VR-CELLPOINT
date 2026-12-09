@@ -1,14 +1,14 @@
-# VRCELL POINT — Comprehensive Audit Report
+# VRShop1 — Comprehensive Audit Report
 
 **Date:** 2025  
-**Project:** VRCELL POINT — Mobile Spare Parts E-Commerce Platform (B2C + B2B)  
+**Project:** VRShop1 — Mobile Spare Parts E-Commerce Platform (B2C + B2B)  
 **Scope:** Full codebase audit across `apps/admin`, `apps/mobile`, and `packages/shared`
 
 ---
 
 ## Executive Summary
 
-VRCELL POINT is a structurally sound, mid-stage product with a Next.js 16 backend serving both an admin panel and a REST API for a React Native / Expo mobile client. The architecture is clean and the most critical business logic — pricing secrecy, inventory reservation, payment webhook verification, and B2B access control — is implemented correctly. The project is production-capable once six high-priority gaps are closed.
+VRShop1 is a structurally sound, mid-stage product with a Next.js 16 backend serving both an admin panel and a REST API for a React Native / Expo mobile client. The architecture is clean and the most critical business logic — pricing secrecy, inventory reservation, payment webhook verification, and B2B access control — is implemented correctly. The project is production-capable once six high-priority gaps are closed.
 
 **Top strengths:** transactional inventory, server-side price resolution, JWT separation between admin and customers, Zod input validation throughout, and a complete RBAC seed.
 
@@ -21,7 +21,7 @@ VRCELL POINT is a structurally sound, mid-stage product with a Next.js 16 backen
 ### Layout
 
 ```
-vrcell-point/
+vrshop1/
 ├── apps/
 │   ├── admin/      Next.js 16 App Router — admin UI + REST API + Prisma
 │   └── mobile/     React Native + Expo 58 — customer iOS/Android app

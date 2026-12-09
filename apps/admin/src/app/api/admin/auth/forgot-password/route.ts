@@ -1,25 +1,25 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { prisma } from "@/lib/prisma";
-import { hashPassword } from "@/lib/auth-security";
+import { prisma } from "@/shared/db/prisma";
+import { hashPassword } from "@/shared/security/auth-security";
 import {
   generateSixDigitOtp,
   signEmailOtpChallenge,
   verifyEmailOtpChallenge,
-} from "@/lib/otp";
+} from "@/shared/security/otp";
 
 /**
  * Admin password reset flow:
  *
  * Step 1  POST { action: "request", email }
- *   → Locates the AdminUser, generates an email OTP, returns resetToken.
+ *   â†’ Locates the AdminUser, generates an email OTP, returns resetToken.
  *     devOtp is exposed in non-production only.
  *
  * Step 2  POST { action: "verify", email, otp, resetToken }
- *   → Verifies the OTP and returns a short-lived confirmedToken.
+ *   â†’ Verifies the OTP and returns a short-lived confirmedToken.
  *
  * Step 3  POST { action: "reset", email, confirmedToken, newPassword }
- *   → Updates the admin password and clears active console sessions.
+ *   â†’ Updates the admin password and clears active console sessions.
  */
 
 const requestSchema = z.object({

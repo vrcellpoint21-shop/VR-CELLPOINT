@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { prisma } from "@/lib/prisma";
-import { requireAdminSession } from "@/lib/admin-guard";
+import { prisma } from "@/shared/db/prisma";
+import { requireAdminSession } from "@/shared/security/admin-guard";
 import {
   mobileBrandCreateSchema,
   mobileModelCreateSchema,
   slugify,
-} from "@/lib/catalog";
+} from "@/features/catalog/services/catalog";
 
 const patchSchema = z.discriminatedUnion("kind", [
   z.object({
@@ -28,6 +28,9 @@ const patchSchema = z.discriminatedUnion("kind", [
 
 export async function GET() {
   try {
+    const guard = await requireAdminSession("models.read");
+    if (!guard.ok) return guard.response;
+
     const mobileBrands = await prisma.mobileBrand.findMany({
       include: {
         models: {
@@ -48,7 +51,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const guard = await requireAdminSession("products.write");
+  const guard = await requireAdminSession("models.write");
   if (!guard.ok) return guard.response;
 
   try {
@@ -111,7 +114,7 @@ export async function POST(request: Request) {
 }
 
 export async function PATCH(request: Request) {
-  const guard = await requireAdminSession("products.write");
+  const guard = await requireAdminSession("models.write");
   if (!guard.ok) return guard.response;
 
   try {
@@ -158,7 +161,7 @@ export async function PATCH(request: Request) {
 }
 
 export async function DELETE(request: Request) {
-  const guard = await requireAdminSession("products.write");
+  const guard = await requireAdminSession("models.write");
   if (!guard.ok) return guard.response;
 
   const { searchParams } = new URL(request.url);

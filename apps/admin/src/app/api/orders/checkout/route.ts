@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
-import { verifyCustomerToken } from "@/lib/auth-security";
+import { prisma } from "@/shared/db/prisma";
+import { verifyCustomerToken } from "@/shared/security/auth-security";
 import {
   checkoutRequestSchema,
   computeCheckoutTotals,
   generateOrderNumber,
   resolveServerUnitPrice,
-} from "@/lib/checkout";
+} from "@/features/orders/services/checkout";
 
 export async function POST(request: Request) {
   try {

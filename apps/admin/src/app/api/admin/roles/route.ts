@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { prisma } from "@/lib/prisma";
-import { requireAdminSession } from "@/lib/admin-guard";
-import { hashPassword } from "@/lib/auth-security";
+import { prisma } from "@/shared/db/prisma";
+import { requireStrictAdminSession } from "@/shared/security/admin-guard";
+import { hashPassword } from "@/shared/security/auth-security";
 
 const createAdminSchema = z.object({
   fullName: z.string().trim().min(2, "Full name is required."),
@@ -21,7 +21,7 @@ const updateAdminSchema = z.object({
 
 export async function GET() {
   try {
-    const guard = await requireAdminSession();
+    const guard = await requireStrictAdminSession();
     if (!guard.ok) return guard.response;
 
     const [roles, adminUsers] = await Promise.all([
@@ -74,7 +74,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const guard = await requireAdminSession("settings.write");
+    const guard = await requireStrictAdminSession("settings.write");
     if (!guard.ok) return guard.response;
 
     const raw = await request.json();
@@ -148,7 +148,7 @@ export async function POST(request: Request) {
 
 export async function PATCH(request: Request) {
   try {
-    const guard = await requireAdminSession("settings.write");
+    const guard = await requireStrictAdminSession("settings.write");
     if (!guard.ok) return guard.response;
 
     const raw = await request.json();

@@ -1,5 +1,5 @@
 import { Suspense } from "react";
-import { CustomerDetailView } from "@/components/admin/CustomerDetailView";
+import { CustomerDetailView } from "@/features/customers/components/CustomerDetailView";
 
 export default function CustomerDetailPage() {
   return (

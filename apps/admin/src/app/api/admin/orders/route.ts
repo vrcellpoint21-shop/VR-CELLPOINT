@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import type { OrderStatus } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
-import { requireAdminSession } from "@/lib/admin-guard";
-import { canTransitionOrderStatus } from "@/lib/orders";
+import { prisma } from "@/shared/db/prisma";
+import { requireAdminSession } from "@/shared/security/admin-guard";
+import { canTransitionOrderStatus } from "@/features/orders/services/orders";
 
 export async function GET() {
   try {
-    const guard = await requireAdminSession();
+    const guard = await requireAdminSession("orders.read");
     if (!guard.ok) return guard.response;
     const orders = await prisma.order.findMany({
       include: {

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
-import { requireAdminSession } from "@/lib/admin-guard";
-import { generateSkuCode, productCreateSchema, slugify } from "@/lib/catalog";
+import { prisma } from "@/shared/db/prisma";
+import { requireAdminSession } from "@/shared/security/admin-guard";
+import { generateSkuCode, productCreateSchema, slugify } from "@/features/catalog/services/catalog";
 
 interface CsvImportRow {
   name: string;

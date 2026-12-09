@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
-import { verifyCashfreeWebhookSignature } from "@/lib/payments";
+import { prisma } from "@/shared/db/prisma";
+import { verifyCashfreeWebhookSignature } from "@/features/orders/services/payments";
 
 export async function POST(request: Request) {
   try {

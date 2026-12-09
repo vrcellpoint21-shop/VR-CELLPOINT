@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/shared/db/prisma";
 import {
   signCustomerAccessToken,
   signCustomerRefreshToken,
-} from "@/lib/auth-security";
-import { verifyOtpChallenge } from "@/lib/otp";
+} from "@/shared/security/auth-security";
+import { verifyOtpChallenge } from "@/shared/security/otp";
 
 const verifyOtpSchema = z.object({
   mobileNumber: z.string().trim().regex(/^\d{10}$/),

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { computeAvailableStock, validateStockAdjustment } from "../lib/inventory";
+import { computeAvailableStock, validateStockAdjustment } from "../features/catalog/services/inventory";
 
-describe("VRCELL POINT Inventory & Overselling Guards", () => {
+describe("VRShop1 Inventory & Overselling Guards", () => {
   it("computes available stock safely", () => {
     expect(computeAvailableStock(20, 5)).toBe(15);
     expect(computeAvailableStock(3, 5)).toBe(0);

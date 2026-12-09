@@ -3,9 +3,9 @@ import {
   filterWholesalePriceForCustomer,
   productCreateSchema,
   slugify,
-} from "../lib/catalog";
+} from "../features/catalog/services/catalog";
 
-describe("VRCELL POINT Catalog Helpers", () => {
+describe("VRShop1 Catalog Helpers", () => {
   it("slugifies category, brand, and product names cleanly", () => {
     expect(slugify("OLED Displays & Touch!")).toBe("oled-displays-touch");
     expect(slugify("  Apple iPhone 14 Pro  ")).toBe("apple-iphone-14-pro");

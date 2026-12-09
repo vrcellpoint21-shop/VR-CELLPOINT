@@ -8,15 +8,15 @@ import {
   verifyAdminSessionToken,
   verifyCustomerToken,
   verifyPassword,
-} from "../lib/auth-security";
+} from "../shared/security/auth-security";
 import {
   adminLoginSchema,
   customerLoginSchema,
   customerRegisterSchema,
-} from "../lib/auth-validation";
-import { signOtpChallenge, verifyOtpChallenge } from "../lib/otp";
+} from "../shared/security/auth-validation";
+import { signOtpChallenge, verifyOtpChallenge } from "../shared/security/otp";
 
-describe("VRCELL POINT Auth & Security", () => {
+describe("VRShop1 Auth & Security", () => {
   it("hashes and verifies passwords with bcrypt", async () => {
     const hash = await hashPassword("SecretPass#123");
     expect(hash).not.toBe("SecretPass#123");
@@ -51,7 +51,7 @@ describe("VRCELL POINT Auth & Security", () => {
   it("signs and verifies admin session JWT and RBAC permissions", async () => {
     const token = await signAdminSessionToken({
       sub: "admin_1",
-      email: "admin@vrcellpoint.com",
+      email: "admin@VRShop1.com",
       fullName: "Super Admin",
       roleSlug: "super_admin",
       permissions: ["b2b.review", "pricing.write"],
@@ -83,7 +83,7 @@ describe("VRCELL POINT Auth & Security", () => {
 
     expect(
       adminLoginSchema.safeParse({
-        email: "admin@vrcellpoint.com",
+        email: "admin@VRShop1.com",
         password: "Admin@123456",
       }).success
     ).toBe(true);

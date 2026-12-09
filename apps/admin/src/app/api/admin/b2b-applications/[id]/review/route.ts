@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import type { B2BApplicationStatus } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
-import { requireAdminSession } from "@/lib/admin-guard";
-import { resolveCustomerTypeForB2BStatus } from "@/lib/b2b";
+import { prisma } from "@/shared/db/prisma";
+import { requireAdminSession } from "@/shared/security/admin-guard";
+import { resolveCustomerTypeForB2BStatus } from "@/features/customers/services/b2b";
 
 const ALLOWED_DECISIONS: B2BApplicationStatus[] = [
   "UNDER_REVIEW",

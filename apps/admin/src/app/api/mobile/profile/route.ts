@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/shared/db/prisma";
 import {
   verifyCustomerToken,
   verifyPassword,
   hashPassword,
-} from "@/lib/auth-security";
+} from "@/shared/security/auth-security";
 
 const addressSchema = z.object({
   label: z.string().trim().min(1).default("Shop"),
@@ -105,7 +105,7 @@ export async function PATCH(request: Request) {
     );
   }
 
-  // Load current record — only fetch passwordHash if we need to verify
+  // Load current record â€” only fetch passwordHash if we need to verify
   const customer = await prisma.customer.findUnique({
     where: { id: verified.sub },
     select: {

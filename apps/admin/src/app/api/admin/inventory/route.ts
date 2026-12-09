@@ -1,14 +1,17 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
-import { requireAdminSession } from "@/lib/admin-guard";
+import { prisma } from "@/shared/db/prisma";
+import { requireAdminSession } from "@/shared/security/admin-guard";
 import {
   computeAvailableStock,
   stockAdjustmentSchema,
   validateStockAdjustment,
-} from "@/lib/inventory";
+} from "@/features/catalog/services/inventory";
 
 export async function GET() {
   try {
+    const guard = await requireAdminSession("inventory.read");
+    if (!guard.ok) return guard.response;
+
     const [items, movements] = await Promise.all([
       prisma.inventory.findMany({
         include: {

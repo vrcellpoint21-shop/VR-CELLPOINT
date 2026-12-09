@@ -6,7 +6,7 @@ import {
   Text,
   View,
 } from "react-native";
-import { COLORS } from "../theme/colors";
+import { COLORS } from "../shared/theme/colors";
 
 interface LogoutConfirmationScreenProps {
   visible: boolean;
@@ -31,7 +31,7 @@ export function LogoutConfirmationScreen({
       <Pressable style={styles.overlay} onPress={onCancel}>
         <Pressable style={styles.modal} onPress={(e) => e.stopPropagation()}>
           <View style={styles.iconCircle}>
-            <Text style={styles.iconText}>👋</Text>
+            <Text style={styles.iconText}>ðŸ‘‹</Text>
           </View>
 
           <Text style={styles.title}>Logout Confirmation</Text>
@@ -41,9 +41,9 @@ export function LogoutConfirmationScreen({
 
           <View style={styles.infoBox}>
             <Text style={styles.infoText}>
-              • Your cart items will be saved{"\n"}
-              • You'll need to login again{"\n"}
-              • Active orders remain accessible
+              â€¢ Your cart items will be saved{"\n"}
+              â€¢ You'll need to login again{"\n"}
+              â€¢ Active orders remain accessible
             </Text>
           </View>
 

@@ -1,8 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { prisma } from "@/lib/prisma";
-import { verifyCustomerToken } from "@/lib/auth-security";
-import { canTransitionOrderStatus } from "@/lib/orders";
+import { prisma } from "@/shared/db/prisma";
+import { verifyCustomerToken } from "@/shared/security/auth-security";
+import { canTransitionOrderStatus } from "@/features/orders/services/orders";
 
 const returnSchema = z.object({
   reason: z.string().trim().min(3),
@@ -59,7 +59,7 @@ export async function POST(
         orderId: order.id,
         status: "RETURNED",
         notes: `${parsed.data.reason}${
-          parsed.data.notes ? ` — ${parsed.data.notes}` : ""
+          parsed.data.notes ? ` â€” ${parsed.data.notes}` : ""
         }`,
       },
     });

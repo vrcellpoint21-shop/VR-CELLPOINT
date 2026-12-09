@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 
-vi.mock("@/lib/admin-guard", () => ({
+vi.mock("@/shared/security/admin-guard", () => ({
   requireAdminSession: vi.fn().mockResolvedValue({
     ok: true,
     session: { sub: "admin-1", roleSlug: "super_admin", permissions: ["*"] },
   }),
 }));
 
-vi.mock("@/lib/prisma", () => ({
+vi.mock("@/shared/db/prisma", () => ({
   prisma: {
     customer: { count: vi.fn().mockResolvedValue(0) },
     b2BApplication: {
@@ -20,13 +20,13 @@ vi.mock("@/lib/prisma", () => ({
     inventory: { findMany: vi.fn().mockResolvedValue([]) },
   },
 }));
-import { ADMIN_NAV_GROUPS } from "../lib/admin-nav";
+import { ADMIN_NAV_GROUPS } from "../shared/config/admin-nav";
 import {
   createEmptyDashboardData,
   filterRecentOrders,
   formatINR,
   type RecentOrderRow,
-} from "../lib/dashboard";
+} from "../features/dashboard/services/dashboard";
 import { GET as getDashboard } from "../app/api/admin/dashboard/route";
 
 describe("Dashboard helpers", () => {
@@ -90,9 +90,10 @@ describe("Admin navigation configuration", () => {
   it("contains unique, well-formed routes for every sidebar item", () => {
     const items = ADMIN_NAV_GROUPS.flatMap((g) => g.items);
     const hrefs = items.map((i) => i.href);
-    expect(items.length).toBe(20);
-    expect(hrefs).toContain("/audit-logs");
-    expect(hrefs).toContain("/shipping");
+    expect(items.length).toBe(19);
+    expect(hrefs).toContain("/employees");
+    expect(hrefs).not.toContain("/audit-logs");
+    expect(hrefs).not.toContain("/shipping");
     expect(hrefs).toContain("/support");
     expect(new Set(hrefs).size).toBe(hrefs.length);
     for (const item of items) {

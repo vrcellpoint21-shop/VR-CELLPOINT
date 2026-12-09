@@ -1,8 +1,8 @@
 {
-  "name": "vrcell-point",
+  "name": "vrshop1",
   "version": "1.0.0",
   "private": true,
-  "description": "VRCELL POINT - B2C + B2B Mobile Spare Parts E-Commerce Platform",
+  "description": "VRShop1 - B2C + B2B Mobile Spare Parts E-Commerce Platform",
   "scripts": {
     "dev:admin": "npm --prefix apps/admin run dev",
     "build:admin": "npm --prefix apps/admin run build",

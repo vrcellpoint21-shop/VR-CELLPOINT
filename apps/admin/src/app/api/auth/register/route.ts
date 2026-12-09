@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
+import { prisma } from "@/shared/db/prisma";
 import {
   hashPassword,
   signCustomerAccessToken,
   signCustomerRefreshToken,
-} from "@/lib/auth-security";
-import { customerRegisterSchema } from "@/lib/auth-validation";
+} from "@/shared/security/auth-security";
+import { customerRegisterSchema } from "@/shared/security/auth-validation";
 
 export async function POST(request: Request) {
   try {

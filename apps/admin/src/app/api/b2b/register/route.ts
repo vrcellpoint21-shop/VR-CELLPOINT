@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { prisma } from "@/lib/prisma";
-import { hashPassword, verifyCustomerToken } from "@/lib/auth-security";
+import { prisma } from "@/shared/db/prisma";
+import { hashPassword, verifyCustomerToken } from "@/shared/security/auth-security";
 
 const b2bRegisterBodySchema = z.object({
   businessName: z.string().trim().min(2),

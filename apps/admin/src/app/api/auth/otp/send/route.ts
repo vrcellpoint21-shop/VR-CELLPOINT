@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { prisma } from "@/lib/prisma";
-import { generateSixDigitOtp, signOtpChallenge } from "@/lib/otp";
+import { prisma } from "@/shared/db/prisma";
+import { generateSixDigitOtp, signOtpChallenge } from "@/shared/security/otp";
 
 const sendOtpSchema = z.object({
   mobileNumber: z

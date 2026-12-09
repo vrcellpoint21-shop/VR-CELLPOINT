@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
-import { requireAdminSession } from "@/lib/admin-guard";
-import type { B2BApplicationsPayload } from "@/lib/b2b";
+import { prisma } from "@/shared/db/prisma";
+import { requireAdminSession } from "@/shared/security/admin-guard";
+import type { B2BApplicationsPayload } from "@/features/customers/services/b2b";
 
 export async function GET() {
   const guard = await requireAdminSession("b2b.read");

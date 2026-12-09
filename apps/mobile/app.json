@@ -1,24 +1,19 @@
 {
   "expo": {
-    "name": "VRCELL POINT",
-    "slug": "vrcell-point",
+    "name": "VRShop1",
+    "slug": "vrshop1",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
-    "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#FFFFFF"
-    },
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.vrcellpoint.app"
+      "bundleIdentifier": "com.vrshop1.app"
     },
     "android": {
       "package": "com.vrcellpoint.app",
       "adaptiveIcon": {
-        "backgroundColor": "#FFFFFF",
+        "backgroundColor": "#ECF2FF",
         "foregroundImage": "./assets/android-icon-foreground.png"
       },
       "predictiveBackGestureEnabled": false

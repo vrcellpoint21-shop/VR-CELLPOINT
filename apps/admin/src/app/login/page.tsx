@@ -49,7 +49,7 @@ export default function AdminLoginPage() {
           <div className="w-16 h-16 rounded-2xl border border-outline-variant bg-surface-container-low flex items-center justify-center mb-3">
             <Image
               src="/vr-logo.png"
-              alt="VRCELL POINT"
+              alt="VRShop1"
               width={48}
               height={48}
               unoptimized
@@ -57,7 +57,7 @@ export default function AdminLoginPage() {
             />
           </div>
           <h1 className="font-display text-2xl font-bold text-on-surface">
-            VRCELL POINT
+            VRShop1
           </h1>
           <p className="text-xs font-semibold uppercase tracking-wider text-primary mt-0.5">
             Admin Console Sign In
@@ -81,7 +81,7 @@ export default function AdminLoginPage() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="admin@vrcellpoint.com"
+              placeholder="admin@VRShop1.com"
               className="rounded-lg border border-outline-variant bg-surface-container-low px-3.5 py-2.5 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
             />
           </label>
@@ -117,14 +117,20 @@ export default function AdminLoginPage() {
           </button>
         </form>
 
-        <p className="mt-5 text-center text-xs">
+        <div className="mt-5 flex items-center justify-between text-xs">
           <a
             href="/forgot-password"
             className="font-semibold text-primary hover:underline"
           >
             Forgot password?
           </a>
-        </p>
+          <a
+            href="/employee/login"
+            className="font-semibold text-on-surface-variant hover:text-primary hover:underline"
+          >
+            Employee Panel Login →
+          </a>
+        </div>
       </div>
     </div>
   );

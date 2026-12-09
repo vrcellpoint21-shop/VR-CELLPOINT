@@ -2,12 +2,12 @@ import { Component, ErrorInfo, ReactNode, useEffect, useState } from "react";
 import { StatusBar } from "expo-status-bar";
 import { Alert, BackHandler, Pressable, Text, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
-import { MobileUser } from "./src/lib/auth";
-import { getApiBaseUrl } from "./src/lib/api";
-import { B2BApplicationSummary } from "./src/lib/b2b";
-import { CartItem, OrderConfirmationSummary } from "./src/lib/cart";
-import { SavedAddress } from "./src/lib/catalog";
-import { HomeProductCard } from "./src/lib/home";
+import { MobileUser } from "./src/features/auth/services/auth";
+import { getApiBaseUrl } from "./src/shared/api/client";
+import { B2BApplicationSummary } from "./src/features/b2b/services/b2b";
+import { CartItem, OrderConfirmationSummary } from "./src/features/cart/services/cart";
+import { SavedAddress } from "./src/features/catalog/services/catalog";
+import { HomeProductCard } from "./src/features/home/services/home";
 import {
   AccountSettingsState,
   DEFAULT_ACCOUNT_SETTINGS,
@@ -17,89 +17,78 @@ import {
   refreshMobileAccessToken,
   saveAccountSettings,
   saveMobileSession,
-} from "./src/lib/session";
-import { AccountSettingsScreen } from "./src/screens/AccountSettingsScreen";
-import { AddEditAddressScreen } from "./src/screens/AddEditAddressScreen";
-import { AdditionalInformationRequestScreen } from "./src/screens/AdditionalInformationRequestScreen";
-import { AppInitializationScreen } from "./src/screens/AppInitializationScreen";
-import { AppPermissionsScreen } from "./src/screens/AppPermissionsScreen";
-import { B2BApplicationPreviewScreen } from "./src/screens/B2BApplicationPreviewScreen";
-import { B2BApplicationStatusScreen } from "./src/screens/B2BApplicationStatusScreen";
-import { B2BApplicationSubmissionSuccessScreen } from "./src/screens/B2BApplicationSubmissionSuccessScreen";
-import { B2BApprovedRejectedScreen } from "./src/screens/B2BApprovedRejectedScreen";
-import { B2BBulkQuoteRequestScreen } from "./src/screens/B2BBulkQuoteRequestScreen";
-import { B2BCreditLedgerScreen } from "./src/screens/B2BCreditLedgerScreen";
-import { B2BCreditLimitRequestScreen } from "./src/screens/B2BCreditLimitRequestScreen";
-import { B2BGSTInvoicesScreen } from "./src/screens/B2BGSTInvoicesScreen";
-import { B2BQuickOrderScreen } from "./src/screens/B2BQuickOrderScreen";
-import { B2BRegistrationScreen } from "./src/screens/B2BRegistrationScreen";
-import { BusinessAddressScreen } from "./src/screens/BusinessAddressScreen";
-import { BusinessProfileScreen } from "./src/screens/BusinessProfileScreen";
-import { CancelOrderScreen } from "./src/screens/CancelOrderScreen";
-import { CartScreen } from "./src/screens/CartScreen";
-import { BottomNavBar, BottomNavTabKey } from "./src/components/BottomNavBar";
-import { CategoriesScreen } from "./src/screens/CategoriesScreen";
-import { CatalogScreen } from "./src/screens/CatalogScreen";
-import { CheckoutScreen } from "./src/screens/CheckoutScreen";
-import { CompatibilityCheckScreen } from "./src/screens/CompatibilityCheckScreen";
-import { CouponPromosScreen } from "./src/screens/CouponPromosScreen";
-import { DeliveryLocationSelectionScreen } from "./src/screens/DeliveryLocationSelectionScreen";
-import { EditProfileScreen } from "./src/screens/EditProfileScreen";
-import { EmptyStatesScreen } from "./src/screens/EmptyStatesScreen";
-import { FAQScreen } from "./src/screens/FAQScreen";
-import { ForgotPasswordScreen } from "./src/screens/ForgotPasswordScreen";
-import { GSTINDetailsScreen } from "./src/screens/GSTINDetailsScreen";
-import { HelpSupportScreen } from "./src/screens/HelpSupportScreen";
-import { HomeScreen, clearHomeCache, prefetchHomeFeed } from "./src/screens/HomeScreen";
-import { LoginScreen } from "./src/screens/LoginScreen";
+} from "./src/shared/api/session";
+import { AccountSettingsScreen } from "./src/features/profile/screens/AccountSettingsScreen";
+import { AddEditAddressScreen } from "./src/features/profile/screens/AddEditAddressScreen";
+import { AdditionalInformationRequestScreen } from "./src/features/b2b/screens/AdditionalInformationRequestScreen";
+import { B2BApplicationPreviewScreen } from "./src/features/b2b/screens/B2BApplicationPreviewScreen";
+import { B2BApplicationStatusScreen } from "./src/features/b2b/screens/B2BApplicationStatusScreen";
+import { B2BApplicationSubmissionSuccessScreen } from "./src/features/b2b/screens/B2BApplicationSubmissionSuccessScreen";
+import { B2BApprovedRejectedScreen } from "./src/features/b2b/screens/B2BApprovedRejectedScreen";
+import { B2BBulkQuoteRequestScreen } from "./src/features/b2b/screens/B2BBulkQuoteRequestScreen";
+import { B2BCreditLedgerScreen } from "./src/features/b2b/screens/B2BCreditLedgerScreen";
+import { B2BCreditLimitRequestScreen } from "./src/features/b2b/screens/B2BCreditLimitRequestScreen";
+import { B2BGSTInvoicesScreen } from "./src/features/b2b/screens/B2BGSTInvoicesScreen";
+import { B2BQuickOrderScreen } from "./src/features/b2b/screens/B2BQuickOrderScreen";
+import { B2BRegistrationScreen } from "./src/features/b2b/screens/B2BRegistrationScreen";
+import { BusinessAddressScreen } from "./src/features/b2b/screens/BusinessAddressScreen";
+import { BusinessProfileScreen } from "./src/features/b2b/screens/BusinessProfileScreen";
+import { CancelOrderScreen } from "./src/features/orders/screens/CancelOrderScreen";
+import { CartScreen } from "./src/features/cart/screens/CartScreen";
+import { BottomNavBar, BottomNavTabKey } from "./src/shared/components/BottomNavBar";
+import { CategoriesScreen } from "./src/features/catalog/screens/CategoriesScreen";
+import { CatalogScreen } from "./src/features/catalog/screens/CatalogScreen";
+import { CheckoutScreen } from "./src/features/cart/screens/CheckoutScreen";
+import { CouponPromosScreen } from "./src/features/profile/screens/CouponPromosScreen";
+import { DeliveryLocationSelectionScreen } from "./src/features/profile/screens/DeliveryLocationSelectionScreen";
+import { EditProfileScreen } from "./src/features/profile/screens/EditProfileScreen";
+import { FAQScreen } from "./src/features/support/screens/FAQScreen";
+import { ForgotPasswordScreen } from "./src/features/auth/screens/ForgotPasswordScreen";
+import { GSTINDetailsScreen } from "./src/features/b2b/screens/GSTINDetailsScreen";
+import { HelpSupportScreen } from "./src/features/support/screens/HelpSupportScreen";
+import { HomeScreen, clearHomeCache, getCachedHomeProducts, getCachedSupportPhone, prefetchHomeFeed } from "./src/features/home/screens/HomeScreen";
+import { LoginScreen } from "./src/features/auth/screens/LoginScreen";
 import { LogoutConfirmationScreen } from "./src/screens/LogoutConfirmationScreen";
 import {
   MobileNotificationItem,
   NotificationsScreen,
-} from "./src/screens/NotificationsScreen";
-import { OfflineMaintenanceScreen } from "./src/screens/OfflineMaintenanceScreen";
-import { OnboardingScreen } from "./src/screens/OnboardingScreen";
-import { OrderConfirmationScreen } from "./src/screens/OrderConfirmationScreen";
-import { OrdersScreen } from "./src/screens/OrdersScreen";
-import { OrderTrackingScreen } from "./src/screens/OrderTrackingScreen";
-import { PANDetailsScreen } from "./src/screens/PANDetailsScreen";
-import { PaymentProcessingScreen } from "./src/screens/PaymentProcessingScreen";
-import { PaymentStatusScreen } from "./src/screens/PaymentStatusScreen";
-import { PreferencesScreen } from "./src/screens/PreferencesScreen";
-import { ProductDetailsScreen } from "./src/screens/ProductDetailsScreen";
-import { ProductImageGalleryScreen } from "./src/screens/ProductImageGalleryScreen";
-import { ProductListingScreen } from "./src/screens/ProductListingScreen";
-import { ProductReviewsScreen } from "./src/screens/ProductReviewsScreen";
-import { ProfileScreen } from "./src/screens/ProfileScreen";
-import { RecentSearchesScreen } from "./src/screens/RecentSearchesScreen";
-import { RefundStatusScreen } from "./src/screens/RefundStatusScreen";
-import { RegisterScreen } from "./src/screens/RegisterScreen";
-import { ReturnRequestScreen } from "./src/screens/ReturnRequestScreen";
-import { ReturnRequestStatusScreen } from "./src/screens/ReturnRequestStatusScreen";
-import { SavedAddressesScreen } from "./src/screens/SavedAddressesScreen";
-import { SearchByBrandScreen } from "./src/screens/SearchByBrandScreen";
-import { SearchByModelScreen } from "./src/screens/SearchByModelScreen";
-import { SearchBySKUScreen } from "./src/screens/SearchBySKUScreen";
+} from "./src/features/profile/screens/NotificationsScreen";
+import { OrderConfirmationScreen } from "./src/features/cart/screens/OrderConfirmationScreen";
+import { OrdersScreen } from "./src/features/orders/screens/OrdersScreen";
+import { OrderTrackingScreen } from "./src/features/orders/screens/OrderTrackingScreen";
+import { PANDetailsScreen } from "./src/features/b2b/screens/PANDetailsScreen";
+import { PaymentProcessingScreen } from "./src/features/cart/screens/PaymentProcessingScreen";
+import { PaymentStatusScreen } from "./src/features/cart/screens/PaymentStatusScreen";
+import { PreferencesScreen } from "./src/features/profile/screens/PreferencesScreen";
+import { ProductDetailsScreen } from "./src/features/catalog/screens/ProductDetailsScreen";
+import { ProductImageGalleryScreen } from "./src/features/catalog/screens/ProductImageGalleryScreen";
+import { ProductListingScreen } from "./src/features/catalog/screens/ProductListingScreen";
+import { ProductReviewsScreen } from "./src/features/catalog/screens/ProductReviewsScreen";
+import { ProfileScreen } from "./src/features/profile/screens/ProfileScreen";
+import { RecentSearchesScreen } from "./src/features/search/screens/RecentSearchesScreen";
+import { RefundStatusScreen } from "./src/features/orders/screens/RefundStatusScreen";
+import { RegisterScreen } from "./src/features/auth/screens/RegisterScreen";
+import { ReturnRequestScreen } from "./src/features/orders/screens/ReturnRequestScreen";
+import { ReturnRequestStatusScreen } from "./src/features/orders/screens/ReturnRequestStatusScreen";
+import { SavedAddressesScreen } from "./src/features/profile/screens/SavedAddressesScreen";
+import { SearchByBrandScreen } from "./src/features/search/screens/SearchByBrandScreen";
+import { SearchByModelScreen } from "./src/features/search/screens/SearchByModelScreen";
+import { SearchBySKUScreen } from "./src/features/search/screens/SearchBySKUScreen";
 import {
   SearchFilters,
   SearchFiltersScreen,
-} from "./src/screens/SearchFiltersScreen";
-import { SearchResultsScreen } from "./src/screens/SearchResultsScreen";
-import { SearchScreen } from "./src/screens/SearchScreen";
-import { SearchSuggestionsScreen } from "./src/screens/SearchSuggestionsScreen";
-import { SelectAccountTypeScreen } from "./src/screens/SelectAccountTypeScreen";
-import { SplashScreen } from "./src/screens/SplashScreen";
-import { TermsPrivacyWarrantyScreen } from "./src/screens/TermsPrivacyWarrantyScreen";
-import { UploadBusinessDocumentsScreen } from "./src/screens/UploadBusinessDocumentsScreen";
-import { WalletStoreCreditsScreen } from "./src/screens/WalletStoreCreditsScreen";
-import { WishlistScreen } from "./src/screens/WishlistScreen";
+} from "./src/features/search/screens/SearchFiltersScreen";
+import { SearchResultsScreen } from "./src/features/search/screens/SearchResultsScreen";
+import { SearchScreen } from "./src/features/search/screens/SearchScreen";
+import { SearchSuggestionsScreen } from "./src/features/search/screens/SearchSuggestionsScreen";
+import { SplashScreen } from "./src/features/auth/screens/SplashScreen";
+import { TermsPrivacyWarrantyScreen } from "./src/features/support/screens/TermsPrivacyWarrantyScreen";
+import { UploadBusinessDocumentsScreen } from "./src/features/b2b/screens/UploadBusinessDocumentsScreen";
+import { WalletStoreCreditsScreen } from "./src/features/profile/screens/WalletStoreCreditsScreen";
+import { WishlistScreen } from "./src/features/catalog/screens/WishlistScreen";
 
 type ScreenState =
   | "splash"
-  | "app_init"
-  | "app_permissions"
-  | "onboarding"
-  | "select_account_type"
   | "login"
   | "forgot_password"
   | "register"
@@ -131,7 +120,6 @@ type ScreenState =
   | "search_by_sku"
   | "recent_searches"
   | "product_listing"
-  | "compatibility_check"
   | "product_details"
   | "product_gallery"
   | "product_reviews"
@@ -159,23 +147,16 @@ type ScreenState =
   | "cancel_order"
   | "return_request"
   | "return_status"
-  | "refund_status"
-  | "empty_states"
-  | "offline_maintenance";
+  | "refund_status";
 
 const ROOT_EXIT_SCREENS = new Set<ScreenState>([
   "home",
   "login",
-  "onboarding",
   "splash",
-  "app_init",
-  "app_permissions",
 ]);
 
 const SKIP_HISTORY_FROM = new Set<ScreenState>([
   "splash",
-  "onboarding",
-  "app_init",
 ]);
 
 class AppErrorBoundary extends Component<
@@ -606,7 +587,7 @@ export default function App() {
         }
         resetScreen("home");
       } else {
-        resetScreen("onboarding");
+        resetScreen("login");
       }
     })();
     return () => {
@@ -731,10 +712,6 @@ export default function App() {
 
   const HIDE_BOTTOM_NAV_SCREENS = new Set<ScreenState>([
     "splash",
-    "app_init",
-    "app_permissions",
-    "onboarding",
-    "select_account_type",
     "login",
     "forgot_password",
     "register",
@@ -747,8 +724,6 @@ export default function App() {
     "order_confirmation",
     "cancel_order",
     "return_request",
-    "empty_states",
-    "offline_maintenance",
   ]);
 
   const showBottomNav = Boolean(currentUser) && !HIDE_BOTTOM_NAV_SCREENS.has(screen);
@@ -763,8 +738,7 @@ export default function App() {
         screen === "search_by_brand" ||
         screen === "search_by_model" ||
         screen === "search_by_sku" ||
-        screen === "recent_searches" ||
-        screen === "compatibility_check"
+        screen === "recent_searches"
       ? "search"
       : screen === "orders" ||
         screen === "order_tracking" ||
@@ -818,9 +792,6 @@ export default function App() {
       <View style={{ flex: 1 }}>
       <View style={{ flex: 1 }}>
       {screen === "splash" && <SplashScreen />}
-      {screen === "onboarding" && (
-        <OnboardingScreen onFinish={() => resetScreen("login")} />
-      )}
       {screen === "login" && (
         <LoginScreen
           onLoginSuccess={handleLoginSuccess}
@@ -889,12 +860,14 @@ export default function App() {
             setScreen("catalog");
           }}
           onOpenCategories={() => setScreen("categories")}
+          onOpenBrands={() => setScreen("search_by_brand")}
           onOpenCategory={(cat) => {
             setSelectedCatalogCategory({ id: cat.id, name: cat.name });
             setScreen("catalog");
           }}
           onOpenWishlist={() => setScreen("wishlist")}
           onOpenProfile={() => setScreen("profile")}
+          onOpenSearchFilters={() => setScreen("search_filters")}
           onOpenSearch={(q) => {
             if (q && q.trim()) {
               const trimmed = q.trim();
@@ -914,13 +887,19 @@ export default function App() {
             setSelectedProduct(p);
             setScreen("product_details");
           }}
+          cartItems={cartItems}
+          onUpdateCartQty={handleUpdateCartQty}
           cartCountOverride={cartItems.reduce((s, i) => s + i.quantity, 0)}
           wishlistCountOverride={wishlistItems.length}
         />
       )}
       {screen === "categories" && (
         <CategoriesScreen
+          cartCount={cartItems.reduce((sum, i) => sum + i.quantity, 0)}
           onBack={goBack}
+          onOpenSearch={() => setScreen("search")}
+          onOpenCart={() => setScreen("cart")}
+          onOpenWishlist={() => setScreen("wishlist")}
           onSelectCategory={(cat) => {
             setSelectedCatalogCategory({ id: cat.id, name: cat.name });
             setScreen("catalog");
@@ -930,30 +909,78 @@ export default function App() {
       {screen === "catalog" && currentUser && (
         <CatalogScreen
           customerType={currentUser.customerType}
+          supportPhone={getCachedSupportPhone()}
+          businessName={b2bSummary?.businessName || currentUser.businessName || currentUser.fullName}
           accessToken={accessToken}
           initialCategory={selectedCatalogCategory?.name ?? "All Parts"}
           initialCategoryId={selectedCatalogCategory?.id}
+          cartItems={cartItems}
           onBack={goBack}
           onSelectProduct={(p) => {
             setSelectedProduct(p);
             setScreen("product_details");
           }}
           onAddToCart={(p) => handleAddToCart(p, 1)}
+          onUpdateCartQty={handleUpdateCartQty}
+          onOpenCart={() => setScreen("cart")}
         />
       )}
-      {screen === "product_details" && currentUser && selectedProduct && (
-        <ProductDetailsScreen
-          product={selectedProduct}
-          customerType={currentUser.customerType}
-          isWishlisted={wishlistItems.some((i) => i.id === selectedProduct.id)}
-          onBack={goBack}
-          onToggleWishlist={handleToggleWishlist}
-          onAddToCart={(p, qty) => {
-            handleAddToCart(p, qty);
-            setScreen("cart");
-          }}
-        />
-      )}
+      {screen === "product_details" && currentUser && selectedProduct && (() => {
+        const defaultAddr = addresses.find((a) => a.isDefault) ?? addresses[0];
+        const deliveryLabel = defaultAddr
+          ? `${defaultAddr.city} - ${defaultAddr.postalCode}`
+          : "Select delivery address";
+        const allCached = getCachedHomeProducts().filter((p) => p.id !== selectedProduct.id);
+        const sameCategory = allCached.filter(
+          (p) =>
+            p.category === selectedProduct.category ||
+            p.brand === selectedProduct.brand
+        );
+        const others = allCached.filter(
+          (p) =>
+            p.category !== selectedProduct.category &&
+            p.brand !== selectedProduct.brand
+        );
+        const suggested = [...sameCategory, ...others].slice(0, 8);
+
+        return (
+          <ProductDetailsScreen
+            key={selectedProduct.id}
+            product={selectedProduct}
+            customerType={currentUser.customerType}
+            supportPhone={getCachedSupportPhone()}
+            businessName={b2bSummary?.businessName || currentUser.businessName || currentUser.fullName}
+            isWishlisted={wishlistItems.some((i) => i.id === selectedProduct.id)}
+            cartCount={cartItems.reduce((sum, i) => sum + i.quantity, 0)}
+            cartQuantity={cartItems.find((i) => i.product.id === selectedProduct.id)?.quantity ?? 0}
+            deliveryLocationLabel={deliveryLabel}
+            suggestedProducts={suggested}
+            wishlistedIds={wishlistItems.map((i) => i.id)}
+            onBack={goBack}
+            onOpenSearch={() => setScreen("search")}
+            onOpenCart={() => setScreen("cart")}
+            onOpenWishlist={() => setScreen("wishlist")}
+            onOpenGallery={() => setScreen("product_gallery")}
+            onOpenReviews={() => setScreen("product_reviews")}
+            onOpenOffers={() => setScreen("coupon_promos")}
+            onChangeLocation={() => setScreen("saved_addresses")}
+            onSelectSuggested={(p) => setSelectedProduct(p)}
+            onOpenSuggestedAll={() => {
+              setSelectedCatalogCategory(null);
+              setScreen("catalog");
+            }}
+            onToggleWishlist={handleToggleWishlist}
+            onAddToCart={(p, qty) => {
+              handleAddToCart(p, qty);
+            }}
+            onUpdateCartQty={handleUpdateCartQty}
+            onBuyNow={(p, qty) => {
+              handleAddToCart(p, qty);
+              setScreen("checkout");
+            }}
+          />
+        );
+      })()}
       {screen === "wishlist" && currentUser && (
         <WishlistScreen
           items={wishlistItems}
@@ -1011,7 +1038,6 @@ export default function App() {
           onOpenEditProfile={() => setScreen("edit_profile")}
           onOpenHelpSupport={() => setScreen("help_support")}
           onOpenSearch={() => setScreen("search")}
-          onOpenCompatibility={() => setScreen("compatibility_check")}
           onOpenCoupons={() => setScreen("coupon_promos")}
           onOpenGSTInvoices={() => setScreen("b2b_gst_invoices")}
           onOpenBulkQuote={() => setScreen("b2b_bulk_quote")}
@@ -1188,7 +1214,10 @@ export default function App() {
       {screen === "orders" && (
         <OrdersScreen
           orders={orders}
+          cartCount={cartItems.reduce((sum, i) => sum + i.quantity, 0)}
           onBack={goBack}
+          onOpenSearch={() => setScreen("search")}
+          onOpenCart={() => setScreen("cart")}
           onRefresh={() => hydrateAuthenticatedState(accessToken)}
           onTrackOrder={(order) => {
             setSelectedOrder(order);
@@ -1231,23 +1260,6 @@ export default function App() {
           onBack={goBack}
           onRetryPayment={() => setScreen("checkout")}
           onCheckOrders={() => setScreen("orders")}
-        />
-      )}
-      {screen === "app_init" && (
-        <AppInitializationScreen onComplete={() => setScreen("onboarding")} />
-      )}
-      {screen === "app_permissions" && (
-        <AppPermissionsScreen
-          onComplete={() => setScreen("home")}
-          onSkip={() => setScreen("home")}
-        />
-      )}
-      {screen === "select_account_type" && (
-        <SelectAccountTypeScreen
-          onSelect={(type) =>
-            setScreen(type === "business" ? "b2b_register" : "register")
-          }
-          onBack={goBack}
         />
       )}
       {screen === "search" && (
@@ -1463,78 +1475,20 @@ export default function App() {
           onOpenFilters={() => setScreen("search_filters")}
         />
       )}
-      {screen === "compatibility_check" && currentUser && (
-        <CompatibilityCheckScreen
-          customerType={currentUser.customerType}
-          accessToken={accessToken}
-          onBack={goBack}
-          onViewProduct={async (id, sku, name) => {
-            if (apiBase) {
-              try {
-                const res = await fetch(
-                  `${apiBase}/api/mobile/products?q=${encodeURIComponent(sku)}&limit=10`,
-                  {
-                    headers: accessToken
-                      ? { Authorization: `Bearer ${accessToken}` }
-                      : undefined,
-                  }
-                );
-                if (res.ok) {
-                  const data = (await res.json()) as {
-                    items?: Array<{
-                      id: string;
-                      sku: string;
-                      name: string;
-                      brandName?: string;
-                      categoryName?: string;
-                      compatibility?: string;
-                      retailPrice: number;
-                      wholesalePrice: number;
-                      stockQty: number;
-                      moq?: number;
-                    }>;
-                  };
-                  const matched =
-                    data.items?.find((item) => item.id === id) ??
-                    data.items?.[0];
-                  if (matched) {
-                    setSelectedProduct({
-                      id: matched.id,
-                      sku: matched.sku,
-                      name: matched.name,
-                      brand: matched.brandName ?? "OEM",
-                      category: matched.categoryName ?? "Spare Parts",
-                      compatibility: matched.compatibility ?? "",
-                      retailPrice: Number(matched.retailPrice),
-                      wholesalePrice: Number(matched.wholesalePrice),
-                      stockQty: Number(matched.stockQty ?? 1),
-                    });
-                    setScreen("product_details");
-                    return;
-                  }
-                }
-              } catch {
-                // fallback below
-              }
-            }
-            setSelectedProduct({
-              id,
-              sku,
-              name,
-              brand: "OEM",
-              category: "Spare Parts",
-              compatibility: "",
-              retailPrice: 0,
-              wholesalePrice: 0,
-              stockQty: 1,
-            });
-            setScreen("product_details");
-          }}
-        />
-      )}
       {screen === "product_gallery" && (
         <ProductImageGalleryScreen
-          images={[]}
+          images={(
+            selectedProduct?.imageUrls && selectedProduct.imageUrls.length > 0
+              ? selectedProduct.imageUrls
+              : selectedProduct?.imageUrl
+              ? [selectedProduct.imageUrl]
+              : []
+          ).map((url, idx) => ({
+            id: `${selectedProduct?.id ?? "img"}-${idx}`,
+            url,
+            alt: selectedProduct?.name,
+            isDefault: idx === 0,
+          }))}
           productName={selectedProduct?.name ?? "Product"}
           onBack={goBack}
         />
@@ -1829,7 +1783,7 @@ export default function App() {
           onSubmitRequest={(limit) => {
             Alert.alert(
               "Request Submitted",
-              `Credit limit increase to ₹${limit.toLocaleString("en-IN")} requested.`
+              `Credit limit increase to â‚¹${limit.toLocaleString("en-IN")} requested.`
             );
             setScreen("profile");
           }}
@@ -1942,15 +1896,6 @@ export default function App() {
           onContactSupport={() => setScreen("help_support")}
         />
       )}
-      {screen === "empty_states" && (
-        <EmptyStatesScreen onBack={goBack} />
-      )}
-      {screen === "offline_maintenance" && (
-        <OfflineMaintenanceScreen
-          onRetry={() => setScreen("home")}
-          onContactSupport={() => setScreen("help_support")}
-        />
-      )}
       <LogoutConfirmationScreen
         visible={showLogoutConfirm}
         userName={currentUser?.fullName}
@@ -1961,7 +1906,7 @@ export default function App() {
         }}
       />
       {(
-        (["home", "catalog", "wishlist", "profile", "edit_profile", "saved_addresses", "b2b_quick_order", "b2b_credit_ledger", "cart", "checkout", "search_results", "product_listing", "compatibility_check", "wallet_credits", "b2b_gst_invoices", "b2b_bulk_quote", "b2b_credit_limit", "b2b_business_profile"].includes(screen) && !currentUser) ||
+        (["home", "catalog", "wishlist", "profile", "edit_profile", "saved_addresses", "b2b_quick_order", "b2b_credit_ledger", "cart", "checkout", "search_results", "product_listing", "wallet_credits", "b2b_gst_invoices", "b2b_bulk_quote", "b2b_credit_limit", "b2b_business_profile"].includes(screen) && !currentUser) ||
         (screen === "product_details" && (!currentUser || !selectedProduct)) ||
         (screen === "b2b_status" && !b2bSummary) ||
         (["order_confirmation", "payment_status", "payment_processing"].includes(screen) && !lastOrder) ||

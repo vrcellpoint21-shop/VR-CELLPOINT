@@ -1,9 +1,9 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
-import { requireAdminSession } from "@/lib/admin-guard";
-import { slugify } from "@/lib/catalog";
+import { prisma } from "@/shared/db/prisma";
+import { requireAdminSession } from "@/shared/security/admin-guard";
+import { slugify } from "@/features/catalog/services/catalog";
 
-/** GET /api/admin/products/[id] — full product detail */
+/** GET /api/admin/products/[id] â€” full product detail */
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -125,7 +125,7 @@ export async function GET(
   }
 }
 
-/** PUT /api/admin/products/[id] — update product (edit screen) */
+/** PUT /api/admin/products/[id] â€” update product (edit screen) */
 export async function PUT(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -205,6 +205,27 @@ export async function PUT(
 
       const p = await tx.product.update({ where: { id }, data });
 
+      // Replace product images when provided
+      if (Array.isArray((body as { imageUrls?: unknown }).imageUrls)) {
+        const rawUrls = (body as { imageUrls: unknown[] }).imageUrls
+          .filter((u): u is string => typeof u === "string")
+          .map((u) => u.trim())
+          .filter(Boolean);
+        const uniqueUrls = Array.from(new Set(rawUrls));
+        await tx.productImage.deleteMany({ where: { productId: id } });
+        if (uniqueUrls.length > 0) {
+          await tx.productImage.createMany({
+            data: uniqueUrls.map((url, idx) => ({
+              productId: id,
+              url,
+              altText: body.name?.trim() || existing.name,
+              sortOrder: idx,
+              isPrimary: idx === 0,
+            })),
+          });
+        }
+      }
+
       // Replace compatibility set when provided
       if (Array.isArray(body.compatibleModelIds)) {
         await tx.productCompatibility.deleteMany({ where: { productId: id } });
@@ -242,7 +263,7 @@ export async function PUT(
   }
 }
 
-/** DELETE /api/admin/products/[id] — archive (soft-delete) */
+/** DELETE /api/admin/products/[id] â€” archive (soft-delete) */
 export async function DELETE(
   _request: Request,
   { params }: { params: Promise<{ id: string }> }

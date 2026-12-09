@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
-import { hashPassword } from "@/lib/auth-security";
+import { prisma } from "@/shared/db/prisma";
+import { hashPassword } from "@/shared/security/auth-security";
 import {
   generateSixDigitOtp,
   signOtpChallenge,
   verifyOtpChallenge,
-} from "@/lib/otp";
+} from "@/shared/security/otp";
 
 function maskMobileHint(mobile: string, email: string): string {
   const digits = mobile.replace(/\D/g, "");

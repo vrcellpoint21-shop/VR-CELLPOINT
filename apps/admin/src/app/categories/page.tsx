@@ -1,4 +1,4 @@
-import { CategoriesBrandsView } from "@/components/admin/CategoriesBrandsView";
+import { CategoriesBrandsView } from "@/features/catalog/components/CategoriesBrandsView";
 
 export default function CategoriesPage() {
   return <CategoriesBrandsView />;

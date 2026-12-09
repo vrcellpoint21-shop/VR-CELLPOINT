@@ -1,14 +1,14 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
-import { requireAdminSession } from "@/lib/admin-guard";
+import { prisma } from "@/shared/db/prisma";
+import { requireAdminSession } from "@/shared/security/admin-guard";
 import {
   DashboardData,
   createEmptyDashboardData,
-} from "@/lib/dashboard";
+} from "@/features/dashboard/services/dashboard";
 
 export async function GET() {
   try {
-    const guard = await requireAdminSession();
+    const guard = await requireAdminSession("dashboard.read");
     if (!guard.ok) return guard.response;
     const [
       totalCustomers,

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { verifyCustomerToken } from "@/lib/auth-security";
-import { prisma } from "@/lib/prisma";
+import { verifyCustomerToken } from "@/shared/security/auth-security";
+import { prisma } from "@/shared/db/prisma";
 
 const quoteRequestSchema = z.object({
   items: z

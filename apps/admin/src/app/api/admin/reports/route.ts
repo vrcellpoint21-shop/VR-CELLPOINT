@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
-import { requireAdminSession } from "@/lib/admin-guard";
+import { prisma } from "@/shared/db/prisma";
+import { requireAdminSession } from "@/shared/security/admin-guard";
 
 export async function GET() {
   try {
-    const guard = await requireAdminSession();
+    const guard = await requireAdminSession("reports.read");
     if (!guard.ok) return guard.response;
     const [
       totalCustomers,

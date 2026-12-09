@@ -1,15 +1,15 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
-import { requireAdminSession } from "@/lib/admin-guard";
+import { prisma } from "@/shared/db/prisma";
+import { requireAdminSession } from "@/shared/security/admin-guard";
 import {
   PricingSummaryPayload,
   computeQuantityTiers,
   validatePricingUpdate,
-} from "@/lib/pricing";
+} from "@/features/catalog/services/pricing";
 
 export async function GET() {
   try {
-    const guard = await requireAdminSession();
+    const guard = await requireAdminSession("pricing.read");
     if (!guard.ok) return guard.response;
     const [products, overrides] = await Promise.all([
       prisma.product.findMany({

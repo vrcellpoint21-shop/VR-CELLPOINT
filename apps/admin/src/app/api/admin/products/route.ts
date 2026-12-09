@@ -1,10 +1,13 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
-import { requireAdminSession } from "@/lib/admin-guard";
-import { productCreateSchema, slugify } from "@/lib/catalog";
+import { prisma } from "@/shared/db/prisma";
+import { requireAdminSession } from "@/shared/security/admin-guard";
+import { productCreateSchema, slugify } from "@/features/catalog/services/catalog";
 
 export async function GET() {
   try {
+    const guard = await requireAdminSession("products.read");
+    if (!guard.ok) return guard.response;
+
     const products = await prisma.product.findMany({
       include: {
         category: { select: { id: true, name: true } },
@@ -137,15 +140,26 @@ export async function POST(request: Request) {
         });
       }
 
-      if (input.imageUrl) {
-        await tx.productImage.create({
-          data: {
+      const resolvedImages = Array.from(
+        new Set(
+          [
+            ...(input.imageUrls ?? []),
+            ...(input.imageUrl ? [input.imageUrl] : []),
+          ]
+            .map((u) => u.trim())
+            .filter(Boolean)
+        )
+      );
+
+      if (resolvedImages.length > 0) {
+        await tx.productImage.createMany({
+          data: resolvedImages.map((url, idx) => ({
             productId: product.id,
-            url: input.imageUrl,
+            url,
             altText: input.name,
-            sortOrder: 0,
-            isPrimary: true,
-          },
+            sortOrder: idx,
+            isPrimary: idx === 0,
+          })),
         });
       }
 

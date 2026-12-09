@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "VRCELL POINT – Admin Panel",
+  title: "VRShop1 – Admin Panel",
   description: "B2C + B2B Mobile Spare Parts E-Commerce Admin & API Platform",
 };
 

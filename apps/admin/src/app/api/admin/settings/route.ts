@@ -1,15 +1,18 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
-import { requireAdminSession } from "@/lib/admin-guard";
+import { prisma } from "@/shared/db/prisma";
+import { requireStrictAdminSession } from "@/shared/security/admin-guard";
 import {
   DEFAULT_APP_SETTINGS,
   appSettingsSchema,
-} from "@/lib/settings";
+} from "@/shared/config/settings";
 
 const SETTINGS_KEY = "platform_config";
 
 export async function GET() {
   try {
+    const guard = await requireStrictAdminSession("settings.read");
+    if (!guard.ok) return guard.response;
+
     const record = await prisma.appSetting.findUnique({
       where: { key: SETTINGS_KEY },
     });
@@ -30,7 +33,7 @@ export async function GET() {
 
 export async function PUT(request: Request) {
   try {
-    const guard = await requireAdminSession("settings.write");
+    const guard = await requireStrictAdminSession("settings.write");
     if (!guard.ok) return guard.response;
 
     const raw = await request.json();
