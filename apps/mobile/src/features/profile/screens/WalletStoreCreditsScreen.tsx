@@ -23,57 +23,16 @@ interface Transaction {
 interface WalletStoreCreditsScreenProps {
   balance: number;
   userName: string;
+  transactions?: Transaction[];
   onBack: () => void;
   onAddMoney?: (amount: number) => void;
   onTransactionPress?: (transaction: Transaction) => void;
 }
 
-const SAMPLE_TRANSACTIONS: Transaction[] = [
-  {
-    id: "1",
-    type: "credit",
-    amount: 500,
-    description: "Refund for Order #12345",
-    date: "2024-01-18",
-    balance: 2500,
-  },
-  {
-    id: "2",
-    type: "debit",
-    amount: 1200,
-    description: "Payment for Order #12340",
-    date: "2024-01-15",
-    balance: 2000,
-  },
-  {
-    id: "3",
-    type: "credit",
-    amount: 2000,
-    description: "Wallet top-up via UPI",
-    date: "2024-01-12",
-    balance: 3200,
-  },
-  {
-    id: "4",
-    type: "debit",
-    amount: 850,
-    description: "Payment for Order #12325",
-    date: "2024-01-10",
-    balance: 1200,
-  },
-  {
-    id: "5",
-    type: "credit",
-    amount: 300,
-    description: "Cashback on Order #12320",
-    date: "2024-01-08",
-    balance: 2050,
-  },
-];
-
 export function WalletStoreCreditsScreen({
-  balance = 2500,
+  balance = 0,
   userName,
+  transactions = [],
   onBack,
   onAddMoney,
   onTransactionPress,
@@ -188,9 +147,9 @@ export function WalletStoreCreditsScreen({
         {/* Transaction History */}
         <View style={styles.historySection}>
           <Text style={styles.sectionTitle}>Transaction History</Text>
-          {SAMPLE_TRANSACTIONS.length === 0 ? (
+          {transactions.length === 0 ? (
             <View style={styles.emptyCard}>
-              <Text style={styles.emptyIcon}>ðŸ“„</Text>
+              <Text style={styles.emptyIcon}>📄</Text>
               <Text style={styles.emptyTitle}>No transactions yet</Text>
               <Text style={styles.emptySub}>
                 Your wallet transaction history will appear here
@@ -198,7 +157,7 @@ export function WalletStoreCreditsScreen({
             </View>
           ) : (
             <View style={styles.transactionsContainer}>
-              {SAMPLE_TRANSACTIONS.map((transaction) => (
+              {transactions.map((transaction) => (
                 <Pressable
                   key={transaction.id}
                   onPress={() => onTransactionPress?.(transaction)}

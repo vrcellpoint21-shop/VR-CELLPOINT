@@ -23,10 +23,6 @@ export function AdminShell({
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
 
-  if (pathname?.startsWith("/employee")) {
-    return <div className="flex flex-col gap-6">{children}</div>;
-  }
-
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape") {
@@ -36,6 +32,10 @@ export function AdminShell({
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
+
+  if (pathname === "/employee" || pathname?.startsWith("/employee/")) {
+    return <div className="flex flex-col gap-6">{children}</div>;
+  }
 
   return (
     <div className="min-h-screen flex bg-background text-on-background">

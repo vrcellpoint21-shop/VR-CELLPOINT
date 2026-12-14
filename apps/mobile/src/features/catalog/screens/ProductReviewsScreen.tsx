@@ -29,38 +29,11 @@ interface ProductReviewsScreenProps {
   onSubmitReview?: (rating: number, comment: string) => void;
 }
 
-const SAMPLE_REVIEWS: Review[] = [
-  {
-    id: "1",
-    userName: "Rajesh Kumar",
-    rating: 5,
-    date: "2024-01-15",
-    comment: "Excellent quality display. Perfect fit for iPhone 14 Pro. Installation was smooth and touch response is great.",
-    verified: true,
-  },
-  {
-    id: "2",
-    userName: "Priya Singh",
-    rating: 4,
-    date: "2024-01-10",
-    comment: "Good product overall. Brightness is as expected. Only minor issue was packaging could be better.",
-    verified: true,
-  },
-  {
-    id: "3",
-    userName: "Amit Patel",
-    rating: 5,
-    date: "2024-01-08",
-    comment: "Top notch quality! Worth every rupee. Colors are vibrant and no dead pixels. Highly recommended for wholesale buyers.",
-    verified: false,
-  },
-];
-
 export function ProductReviewsScreen({
   productName,
-  averageRating = 4.5,
+  averageRating = 0,
   totalReviews,
-  reviews = SAMPLE_REVIEWS,
+  reviews = [],
   onBack,
   onSubmitReview,
 }: ProductReviewsScreenProps) {

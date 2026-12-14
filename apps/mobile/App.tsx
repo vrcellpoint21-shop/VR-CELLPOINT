@@ -305,12 +305,9 @@ export default function App() {
     sortBy: "relevance",
   });
   const [searchLoading, setSearchLoading] = useState(false);
-  const [recentSearches, setRecentSearches] = useState<string[]>([
-    "iPhone 15 Pro OLED",
-    "Samsung S23 Ultra Display",
-  ]);
+  const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const [appliedCoupon, setAppliedCoupon] = useState<string | undefined>(undefined);
-  const [walletBalance, setWalletBalance] = useState<number>(2500);
+  const [walletBalance, setWalletBalance] = useState<number>(0);
   const [recentlyViewed, setRecentlyViewed] = useState<HomeProductCard[]>([]);
   const [accountSettings, setAccountSettings] = useState<AccountSettingsState>(
     DEFAULT_ACCOUNT_SETTINGS

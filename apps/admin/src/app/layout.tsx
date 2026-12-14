@@ -4,6 +4,11 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: "VRShop1 – Admin Panel",
   description: "B2C + B2B Mobile Spare Parts E-Commerce Admin & API Platform",
+  icons: {
+    icon: "/vr-logo.png",
+    shortcut: "/vr-logo.png",
+    apple: "/vr-logo.png",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

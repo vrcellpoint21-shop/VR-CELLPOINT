@@ -3,7 +3,7 @@ import { MobileUser } from "../../features/auth/services/auth";
 
 const SESSION_KEY = "vrcell_mobile_session_v1";
 const REGISTERED_MOBILES_KEY = "vrcell_registered_mobiles_v1";
-const memoryRegisteredMobiles = new Set<string>(["9876543210"]);
+const memoryRegisteredMobiles = new Set<string>();
 
 export interface StoredMobileSession {
   accessToken: string;
