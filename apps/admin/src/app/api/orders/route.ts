@@ -30,7 +30,14 @@ export async function GET(request: Request) {
           },
         },
       },
-      payments: { orderBy: { createdAt: "desc" }, take: 1 },
+      payments: {
+        orderBy: { createdAt: "desc" },
+        take: 1,
+        include: {
+          refunds: { orderBy: { createdAt: "desc" }, take: 1 },
+        },
+      },
+      returns: { orderBy: { createdAt: "desc" }, take: 1 },
       statusHistory: { orderBy: { createdAt: "asc" } },
     },
     orderBy: { createdAt: "desc" },
@@ -38,29 +45,53 @@ export async function GET(request: Request) {
   });
 
   return NextResponse.json({
-    orders: orders.map((o) => ({
-      id: o.id,
-      orderNumber: o.orderNumber,
-      status: o.status,
-      paymentStatus: o.paymentStatus,
-      paymentMethod: o.payments[0]?.paymentMethod ?? "CASHFREE_UPI",
-      itemCount: o.items.reduce((sum, i) => sum + i.quantity, 0),
-      previewImageUrl: o.items[0]?.product?.images[0]?.url ?? undefined,
-      previewTitle: o.items[0]?.productNameSnapshot ?? undefined,
-      totals: {
-        subtotal: Number(o.subtotal),
-        discountAmount: Number(o.discountAmount),
-        taxAmount: Number(o.taxAmount),
-        shippingCharge: Number(o.shippingCharge),
-        totalAmount: Number(o.totalAmount),
-      },
-      shippingAddress: o.shippingAddress,
-      createdAt: o.createdAt.toISOString(),
-      statusHistory: o.statusHistory.map((h) => ({
-        status: h.status,
-        note: h.notes ?? null,
-        createdAt: h.createdAt.toISOString(),
-      })),
-    })),
+    orders: orders.map((o) => {
+      const latestReturn = o.returns[0];
+      const latestPayment = o.payments[0];
+      const latestRefund = latestPayment?.refunds[0];
+      return {
+        id: o.id,
+        orderNumber: o.orderNumber,
+        status: o.status,
+        paymentStatus: o.paymentStatus,
+        paymentMethod: latestPayment?.paymentMethod ?? "CASHFREE_UPI",
+        itemCount: o.items.reduce((sum, i) => sum + i.quantity, 0),
+        previewImageUrl: o.items[0]?.product?.images[0]?.url ?? undefined,
+        previewTitle: o.items[0]?.productNameSnapshot ?? undefined,
+        previewSku: o.items[0]?.skuSnapshot ?? undefined,
+        totals: {
+          subtotal: Number(o.subtotal),
+          discountAmount: Number(o.discountAmount),
+          taxAmount: Number(o.taxAmount),
+          shippingCharge: Number(o.shippingCharge),
+          totalAmount: Number(o.totalAmount),
+        },
+        shippingAddress: o.shippingAddress,
+        createdAt: o.createdAt.toISOString(),
+        statusHistory: o.statusHistory.map((h) => ({
+          status: h.status,
+          note: h.notes ?? null,
+          createdAt: h.createdAt.toISOString(),
+        })),
+        returnSummary: latestReturn
+          ? {
+              returnNumber: latestReturn.returnNumber,
+              status: latestReturn.status,
+              reason: latestReturn.reason,
+              refundAmount: Number(latestReturn.refundAmount ?? o.totalAmount),
+              createdAt: latestReturn.createdAt.toISOString(),
+            }
+          : undefined,
+        refundSummary: latestRefund
+          ? {
+              refundId: latestRefund.gatewayRefundId ?? latestRefund.id,
+              amount: Number(latestRefund.amount),
+              status: latestRefund.status,
+              reason: latestRefund.reason ?? "Order cancellation / return",
+              createdAt: latestRefund.createdAt.toISOString(),
+            }
+          : undefined,
+      };
+    }),
   });
 }

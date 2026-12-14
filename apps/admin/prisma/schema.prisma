@@ -156,6 +156,7 @@ model Customer {
   returnRequests   ReturnRequest[]
   couponRedemptions CouponRedemption[]
   deviceTokens     DeviceToken[]
+  reviews          ProductReview[]
 }
 
 model CustomerAddress {
@@ -296,6 +297,7 @@ model Product {
   priceBreaks    QuantityPriceBreak[]
   priceLogs      PriceChangeLog[]
   reservations   StockReservation[]
+  reviews        ProductReview[]
 }
 
 model ProductImage {
@@ -770,4 +772,20 @@ model DeviceToken {
   isActive   Boolean  @default(true)
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
+}
+
+model ProductReview {
+  id         String   @id @default(cuid())
+  productId  String
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  rating     Int
+  comment    String
+  verified   Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@unique([productId, customerId])
+  @@index([productId, createdAt])
 }

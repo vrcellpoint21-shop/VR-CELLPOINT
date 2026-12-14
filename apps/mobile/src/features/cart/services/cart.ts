@@ -29,6 +29,22 @@ export interface OrderStatusHistoryItem {
   createdAt: string;
 }
 
+export interface OrderReturnSummary {
+  returnNumber: string;
+  status: string;
+  reason: string;
+  refundAmount: number;
+  createdAt: string;
+}
+
+export interface OrderRefundSummary {
+  refundId: string;
+  amount: number;
+  status: string;
+  reason: string;
+  createdAt: string;
+}
+
 export interface OrderConfirmationSummary {
   orderNumber: string;
   status?: string;
@@ -39,8 +55,11 @@ export interface OrderConfirmationSummary {
   shippingAddress: DeliveryAddress;
   previewImageUrl?: string;
   previewTitle?: string;
+  previewSku?: string;
   createdAt?: string;
   statusHistory?: OrderStatusHistoryItem[];
+  returnSummary?: OrderReturnSummary;
+  refundSummary?: OrderRefundSummary;
 }
 
 export function calculateCartTotals(params: {

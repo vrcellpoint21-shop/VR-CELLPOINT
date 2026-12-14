@@ -59,12 +59,39 @@ export async function POST(
         orderId: order.id,
         status: "RETURNED",
         notes: `${parsed.data.reason}${
-          parsed.data.notes ? ` â€” ${parsed.data.notes}` : ""
+          parsed.data.notes ? ` — ${parsed.data.notes}` : ""
         }`,
       },
     });
-    return o;
+    const returnNumber = `RET-${order.orderNumber.replace(/^ORD-?/i, "")}`;
+    const returnRequest = await tx.returnRequest.upsert({
+      where: { returnNumber },
+      update: {
+        reason: parsed.data.reason,
+        adminNotes: parsed.data.notes ?? null,
+        refundAmount: order.totalAmount,
+      },
+      create: {
+        returnNumber,
+        orderId: order.id,
+        customerId: verified.sub,
+        reason: parsed.data.reason,
+        adminNotes: parsed.data.notes ?? null,
+        status: "REQUESTED",
+        refundAmount: order.totalAmount,
+      },
+    });
+    return { order: o, returnRequest };
   });
 
-  return NextResponse.json({ order: updated });
+  return NextResponse.json({
+    order: updated.order,
+    returnRequest: {
+      returnNumber: updated.returnRequest.returnNumber,
+      status: updated.returnRequest.status,
+      reason: updated.returnRequest.reason,
+      refundAmount: Number(updated.returnRequest.refundAmount ?? order.totalAmount),
+      createdAt: updated.returnRequest.createdAt.toISOString(),
+    },
+  });
 }

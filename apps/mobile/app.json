@@ -11,7 +11,7 @@
       "bundleIdentifier": "com.vrshop1.app"
     },
     "android": {
-      "package": "com.vrcellpoint.app",
+      "package": "com.vrshop1.app",
       "adaptiveIcon": {
         "backgroundColor": "#ECF2FF",
         "foregroundImage": "./assets/android-icon-foreground.png"

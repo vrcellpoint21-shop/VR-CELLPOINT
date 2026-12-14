@@ -1,6 +1,6 @@
 import { Component, ErrorInfo, ReactNode, useEffect, useState } from "react";
 import { StatusBar } from "expo-status-bar";
-import { Alert, BackHandler, Pressable, Text, View } from "react-native";
+import { Alert, BackHandler, Linking, Pressable, Text, View } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { MobileUser } from "./src/features/auth/services/auth";
 import { getApiBaseUrl } from "./src/shared/api/client";
@@ -315,6 +315,18 @@ export default function App() {
   const [accountSettings, setAccountSettings] = useState<AccountSettingsState>(
     DEFAULT_ACCOUNT_SETTINGS
   );
+  const [productReviews, setProductReviews] = useState<
+    Array<{
+      id: string;
+      userName: string;
+      rating: number;
+      date: string;
+      comment: string;
+      verified: boolean;
+    }>
+  >([]);
+  const [productAverageRating, setProductAverageRating] = useState(0);
+  const [productTotalReviews, setProductTotalReviews] = useState(0);
 
   useEffect(() => {
     void loadAccountSettings().then((loaded) => {
@@ -343,6 +355,25 @@ export default function App() {
   }, [selectedProduct]);
 
   const apiBase = getApiBaseUrl();
+
+  useEffect(() => {
+    if (screen !== "product_reviews" || !selectedProduct || !apiBase) return;
+    let active = true;
+    void fetch(`${apiBase}/api/mobile/products/${selectedProduct.id}/reviews`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!active || !data) return;
+        setProductReviews(Array.isArray(data.reviews) ? data.reviews : []);
+        setProductAverageRating(Number(data.averageRating ?? 0));
+        setProductTotalReviews(Number(data.totalReviews ?? 0));
+      })
+      .catch(() => {
+        // Keep current state on transient network errors
+      });
+    return () => {
+      active = false;
+    };
+  }, [screen, selectedProduct, apiBase]);
 
   const saveNewAddressToDb = (addr: SavedAddress) => {
     setAddresses((prev) =>
@@ -1496,10 +1527,50 @@ export default function App() {
       {screen === "product_reviews" && (
         <ProductReviewsScreen
           productName={selectedProduct?.name ?? "Product"}
-          averageRating={4.5}
-          totalReviews={24}
-          reviews={[]}
+          averageRating={productAverageRating}
+          totalReviews={productTotalReviews}
+          reviews={productReviews}
           onBack={goBack}
+          onSubmitReview={async (rating, comment) => {
+            if (!selectedProduct || !apiBase || !accessToken) {
+              Alert.alert("Sign In Required", "Please sign in to submit a review.");
+              return;
+            }
+            try {
+              const res = await fetch(
+                `${apiBase}/api/mobile/products/${selectedProduct.id}/reviews`,
+                {
+                  method: "POST",
+                  headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${accessToken}`,
+                  },
+                  body: JSON.stringify({
+                    rating,
+                    comment: comment.trim() || "Rated product",
+                  }),
+                }
+              );
+              const data = await res.json();
+              if (!res.ok) {
+                Alert.alert("Review Error", data.error ?? "Unable to submit review.");
+                return;
+              }
+              const listRes = await fetch(
+                `${apiBase}/api/mobile/products/${selectedProduct.id}/reviews`
+              );
+              if (listRes.ok) {
+                const listData = await listRes.json();
+                setProductReviews(
+                  Array.isArray(listData.reviews) ? listData.reviews : []
+                );
+                setProductAverageRating(Number(listData.averageRating ?? rating));
+                setProductTotalReviews(Number(listData.totalReviews ?? 1));
+              }
+            } catch {
+              Alert.alert("Network Error", "Unable to submit review right now.");
+            }
+          }}
         />
       )}
       {screen === "account_settings" && (
@@ -1683,42 +1754,115 @@ export default function App() {
           }
         />
       )}
-      {screen === "return_status" && (selectedOrder || lastOrder) && (
-        <ReturnRequestStatusScreen
-          returnStatus={{
-            returnId: "RET-9012",
-            orderId: (selectedOrder ?? lastOrder)!.orderNumber,
-            productName: "Spare Part Order",
-            productSku: "VP-PART",
-            status: "approved",
-            requestDate: new Date(),
-            reason: "Defective part",
-            refundAmount: (selectedOrder ?? lastOrder)!.totals.totalAmount,
-            timeline: [],
-          }}
-          onBack={goBack}
-          onContactSupport={() => setScreen("help_support")}
-          onViewOrder={() => setScreen("orders")}
-        />
-      )}
-      {screen === "refund_status" && (selectedOrder || lastOrder) && (
-        <RefundStatusScreen
-          refundStatus={{
-            refundId: "REF-8821",
-            orderId: (selectedOrder ?? lastOrder)!.orderNumber,
-            amount: (selectedOrder ?? lastOrder)!.totals.totalAmount,
-            status: "processing",
-            initiatedDate: new Date(),
-            paymentMethod: "UPI",
-            accountDetails: "Registered UPI",
-            reason: "Order cancellation / return",
-            timeline: [],
-          }}
-          onBack={goBack}
-          onViewOrder={() => setScreen("orders")}
-          onContactSupport={() => setScreen("help_support")}
-        />
-      )}
+      {screen === "return_status" && (selectedOrder || lastOrder) && (() => {
+        const ord = (selectedOrder ?? lastOrder)!;
+        const ret = ord.returnSummary;
+        const rawStatus = (ret?.status ?? ord.status ?? "REQUESTED").toLowerCase();
+        const mappedStatus = (
+          [
+            "requested",
+            "approved",
+            "pickup_scheduled",
+            "picked_up",
+            "received",
+            "inspecting",
+            "approved_refund",
+            "rejected",
+            "completed",
+          ].includes(rawStatus)
+            ? rawStatus
+            : rawStatus === "returned"
+              ? "requested"
+              : "requested"
+        ) as
+          | "requested"
+          | "approved"
+          | "pickup_scheduled"
+          | "picked_up"
+          | "received"
+          | "inspecting"
+          | "approved_refund"
+          | "rejected"
+          | "completed";
+        return (
+          <ReturnRequestStatusScreen
+            returnStatus={{
+              returnId:
+                ret?.returnNumber ?? `RET-${ord.orderNumber.replace(/^ORD-?/i, "")}`,
+              orderId: ord.orderNumber,
+              productName: ord.previewTitle ?? "Spare Part Order",
+              productSku: ord.previewSku ?? ord.orderNumber,
+              status: mappedStatus,
+              requestDate: new Date(
+                ret?.createdAt ?? ord.createdAt ?? Date.now()
+              ),
+              reason: ret?.reason ?? "Return requested",
+              refundAmount: ret?.refundAmount ?? ord.totals.totalAmount,
+              timeline: (ord.statusHistory ?? []).map((h, idx) => ({
+                id: `${ord.orderNumber}-ret-${idx}`,
+                status: h.status,
+                description: h.note ?? `Order status updated to ${h.status}`,
+                timestamp: new Date(h.createdAt),
+                isCompleted: true,
+              })),
+            }}
+            onBack={goBack}
+            onContactSupport={() => setScreen("help_support")}
+            onViewOrder={() => setScreen("orders")}
+          />
+        );
+      })()}
+      {screen === "refund_status" && (selectedOrder || lastOrder) && (() => {
+        const ord = (selectedOrder ?? lastOrder)!;
+        const ref = ord.refundSummary;
+        const rawStatus = (ref?.status ?? "processing").toLowerCase();
+        const mappedStatus = (
+          [
+            "initiated",
+            "processing",
+            "approved",
+            "completed",
+            "failed",
+            "cancelled",
+          ].includes(rawStatus)
+            ? rawStatus
+            : "processing"
+        ) as
+          | "initiated"
+          | "processing"
+          | "approved"
+          | "completed"
+          | "failed"
+          | "cancelled";
+        return (
+          <RefundStatusScreen
+            refundStatus={{
+              refundId:
+                ref?.refundId ?? `REF-${ord.orderNumber.replace(/^ORD-?/i, "")}`,
+              orderId: ord.orderNumber,
+              returnId: ord.returnSummary?.returnNumber,
+              amount: ref?.amount ?? ord.totals.totalAmount,
+              status: mappedStatus,
+              initiatedDate: new Date(
+                ref?.createdAt ?? ord.createdAt ?? Date.now()
+              ),
+              paymentMethod: ord.paymentMethod || "UPI",
+              accountDetails: "Original payment method",
+              reason: ref?.reason ?? "Order cancellation / return",
+              timeline: (ord.statusHistory ?? []).map((h, idx) => ({
+                id: `${ord.orderNumber}-ref-${idx}`,
+                status: h.status,
+                description: h.note ?? `Order status updated to ${h.status}`,
+                timestamp: new Date(h.createdAt),
+                isCompleted: true,
+              })),
+            }}
+            onBack={goBack}
+            onViewOrder={() => setScreen("orders")}
+            onContactSupport={() => setScreen("help_support")}
+          />
+        );
+      })()}
       {screen === "b2b_gst_invoices" && currentUser && (
         <B2BGSTInvoicesScreen
           gstNumber={b2bSummary?.referenceCode ? `Ref: ${b2bSummary.referenceCode}` : "B2B GST Account"}
@@ -1742,16 +1886,32 @@ export default function App() {
               };
             })}
           onBack={goBack}
-          onDownloadInvoice={(id) =>
-            Alert.alert("Invoice", `GST invoice ${id} summary ready for order.`)
-          }
+          onDownloadInvoice={(id) => {
+            if (!apiBase || !accessToken) {
+              Alert.alert("Invoice Unavailable", "Sign in to download GST invoice.");
+              return;
+            }
+            const url = `${apiBase}/api/orders/${encodeURIComponent(id)}/invoice?token=${encodeURIComponent(accessToken)}`;
+            void Linking.openURL(url).catch(() => {
+              Alert.alert("Invoice", "Unable to open GST invoice in browser.");
+            });
+          }}
           onViewInvoice={(id) => {
+            if (apiBase && accessToken) {
+              const url = `${apiBase}/api/orders/${encodeURIComponent(id)}/invoice?token=${encodeURIComponent(accessToken)}`;
+              void Linking.openURL(url).catch(() => {
+                const matched = orders.find((o) => o.orderNumber === id);
+                if (matched) {
+                  setSelectedOrder(matched);
+                  setScreen("order_tracking");
+                }
+              });
+              return;
+            }
             const matched = orders.find((o) => o.orderNumber === id);
             if (matched) {
               setSelectedOrder(matched);
               setScreen("order_tracking");
-            } else {
-              Alert.alert("Invoice Preview", `GST invoice ${id}`);
             }
           }}
         />
