@@ -13,7 +13,7 @@
     "android": {
       "package": "com.vrshop1.app",
       "adaptiveIcon": {
-        "backgroundColor": "#ECF2FF",
+        "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/android-icon-foreground.png"
       },
       "predictiveBackGestureEnabled": false
