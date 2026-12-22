@@ -25,7 +25,10 @@ import {
 import { formatINR } from "../../home/services/home";
 import { getBottomBarPadding } from "../../../shared/utils/safe-area";
 import { refreshMobileAccessToken } from "../../../shared/api/session";
-import { useKeyboardVisible } from "../../../shared/hooks/useKeyboardVisible";
+import {
+  useKeyboardHeight,
+  useKeyboardVisible,
+} from "../../../shared/hooks/useKeyboardVisible";
 import { COLORS } from "../../../shared/theme/colors";
 
 interface CheckoutScreenProps {
@@ -90,6 +93,7 @@ export function CheckoutScreen({
 }: CheckoutScreenProps) {
   const insets = useSafeAreaInsets();
   const keyboardVisible = useKeyboardVisible();
+  const keyboardHeight = useKeyboardHeight();
 
   const phoneRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
   const line1Ref = useRef<React.ComponentRef<typeof TextInput> | null>(null);
@@ -433,10 +437,10 @@ export function CheckoutScreen({
           style={styles.scroll}
           contentContainerStyle={[
             styles.scrollContent,
-            { paddingBottom: keyboardVisible ? 28 : 104 },
+            { paddingBottom: keyboardHeight > 0 ? keyboardHeight + 28 : 104 },
           ]}
           keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="on-drag"
+          keyboardDismissMode="none"
           showsVerticalScrollIndicator={false}
         >
           {errorMessage ? (
@@ -818,7 +822,7 @@ export function CheckoutScreen({
                     Coupon{couponCode ? ` (${couponCode})` : ""}
                   </Text>
                   <Text style={styles.discountValue}>
-                    âˆ’{formatINR(totals.discountAmount)}
+                    −{formatINR(totals.discountAmount)}
                   </Text>
                 </View>
               ) : null}
@@ -860,7 +864,7 @@ export function CheckoutScreen({
                   />
                   <Text style={styles.placeBtnText}>
                     {paymentMethod === "COD"
-                      ? `Place COD Order Â· ${formatINR(totals.totalAmount)}`
+                      ? `Place COD Order · ${formatINR(totals.totalAmount)}`
                       : `Pay ${formatINR(totals.totalAmount)}`}
                   </Text>
                 </View>

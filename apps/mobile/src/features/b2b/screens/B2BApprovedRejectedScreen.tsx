@@ -67,12 +67,12 @@ export function B2BApprovedRejectedScreen({
           <View style={styles.outcomeCard}>
             <View style={styles.outcomeHeader}>
               <View style={[styles.iconBox, styles.iconBoxSuccess]}>
-                <Text style={[styles.iconText, styles.iconTextSuccess]}>âœ“</Text>
+                <Text style={[styles.iconText, styles.iconTextSuccess]}>✓</Text>
               </View>
               <View style={styles.outcomeHeaderBody}>
                 <View style={[styles.pill, styles.pillSuccess]}>
                   <Text style={[styles.pillText, styles.pillTextSuccess]}>
-                    Approved â€¢ Tier A
+                    Approved • Tier A
                   </Text>
                 </View>
                 <Text style={styles.outcomeTitle}>Wholesale Account Active</Text>
@@ -128,7 +128,7 @@ export function B2BApprovedRejectedScreen({
           <View style={styles.outcomeCard}>
             <View style={styles.outcomeHeader}>
               <View style={[styles.iconBox, styles.iconBoxWarning]}>
-                <Text style={[styles.iconText, styles.iconTextWarning]}>â³</Text>
+                <Text style={[styles.iconText, styles.iconTextWarning]}>⏳</Text>
               </View>
               <View style={styles.outcomeHeaderBody}>
                 <View style={[styles.pill, styles.pillWarning]}>
@@ -166,7 +166,7 @@ export function B2BApprovedRejectedScreen({
               <View style={styles.detailRow}>
                 <Text style={styles.detailLabel}>Credit Limit</Text>
                 <Text style={styles.detailValue}>
-                  â‚¹{creditLimit.toLocaleString("en-IN")}
+                  ₹{creditLimit.toLocaleString("en-IN")}
                 </Text>
               </View>
             ) : null}

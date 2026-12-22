@@ -1,8 +1,10 @@
-import React, { useState } from "react";
+import FontAwesome5 from "@expo/vector-icons/FontAwesome5";
+import React, { useRef, useState } from "react";
 import {
   ActivityIndicator,
   Image,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -16,10 +18,9 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import {
   MobileUser,
   validateMobileNumber,
-  validateOtpCode,
 } from "../services/auth";
 import { getApiBaseUrl } from "../../../shared/api/client";
-import { isLocallyRegisteredMobile } from "../../../shared/api/session";
+import { useKeyboardHeight } from "../../../shared/hooks/useKeyboardVisible";
 import { COLORS } from "../../../shared/theme/colors";
 
 interface LoginScreenProps {
@@ -33,27 +34,26 @@ interface LoginScreenProps {
 
 export function LoginScreen({
   onLoginSuccess,
+  onPressForgotPassword,
   onPressRegister,
 }: LoginScreenProps) {
   const { width, height } = useWindowDimensions();
   const isCompact = height < 760 || width < 365;
+  const keyboardHeight = useKeyboardHeight();
 
+  const passwordRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
   const [mobileNumber, setMobileNumber] = useState("");
-  const [otp, setOtp] = useState("");
-  const [otpToken, setOtpToken] = useState<string | null>(null);
-  const [otpSent, setOtpSent] = useState(false);
-  const [unregisteredPrompt, setUnregisteredPrompt] = useState(false);
-  const [devOtpHint, setDevOtpHint] = useState<string | null>(null);
+  const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showUnregisteredModal, setShowUnregisteredModal] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const logoSize = isCompact ? 72 : 84;
   const illustrationWidth = Math.min(width * 0.74, isCompact ? 248 : 288);
 
-  const handleSendOtp = async () => {
+  const handleLogin = async () => {
     setErrorMessage(null);
-    setUnregisteredPrompt(false);
-    setDevOtpHint(null);
 
     const validation = validateMobileNumber(mobileNumber);
     if (!validation.valid || !validation.normalized) {
@@ -61,119 +61,60 @@ export function LoginScreen({
       return;
     }
 
+    if (!password || password.length < 6) {
+      setErrorMessage("Password must be at least 6 characters.");
+      return;
+    }
+
+    const apiBase = getApiBaseUrl();
+    if (!apiBase) {
+      setErrorMessage("API server URL is not configured.");
+      return;
+    }
+
     setSubmitting(true);
     try {
-      const apiBase = getApiBaseUrl();
-      if (apiBase) {
-        const res = await fetch(`${apiBase}/api/auth/otp/send`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ mobileNumber: validation.normalized }),
-        });
-        const payload = (await res.json().catch(() => null)) as {
-          registered?: boolean;
-          otpToken?: string;
-          devOtp?: string;
-          error?: string;
-        } | null;
+      const res = await fetch(`${apiBase}/api/auth/login`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          identifier: validation.normalized,
+          password,
+          loginScope: "B2C",
+        }),
+      });
 
-        if (!res.ok) {
-          setErrorMessage(payload?.error ?? "Unable to send OTP.");
-          return;
-        }
+      const data = (await res.json().catch(() => null)) as {
+        registered?: boolean;
+        user?: MobileUser;
+        accessToken?: string;
+        refreshToken?: string;
+        message?: string;
+        error?: string;
+      } | null;
 
-        if (payload?.registered === false) {
-          setUnregisteredPrompt(true);
-          return;
-        }
-
-        setOtpToken(payload?.otpToken ?? null);
-        setDevOtpHint(payload?.devOtp ?? null);
-        setOtpSent(true);
+      if (res.status === 404 || data?.registered === false) {
+        setShowUnregisteredModal(true);
         return;
       }
 
-      const locallyRegistered = await isLocallyRegisteredMobile(
-        validation.normalized
-      );
-      if (locallyRegistered) {
-        setDevOtpHint("123456");
-        setOtpSent(true);
-      } else {
-        setUnregisteredPrompt(true);
-      }
-    } catch {
-      const target = getApiBaseUrl() || "backend";
-      setErrorMessage(
-        `Unable to reach VRShop1 servers (${target}). Please check your connection.`
-      );
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleVerifyOtp = async () => {
-    setErrorMessage(null);
-    const mobileCheck = validateMobileNumber(mobileNumber);
-    if (!mobileCheck.valid || !mobileCheck.normalized) {
-      setErrorMessage(mobileCheck.error ?? "Invalid mobile number.");
-      return;
-    }
-
-    const otpCheck = validateOtpCode(otp);
-    if (!otpCheck.valid || !otpCheck.normalized) {
-      setErrorMessage(otpCheck.error ?? "Enter the 6-digit OTP.");
-      return;
-    }
-
-    setSubmitting(true);
-    try {
-      const apiBase = getApiBaseUrl();
-      if (apiBase && otpToken) {
-        const res = await fetch(`${apiBase}/api/auth/otp/verify`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            mobileNumber: mobileCheck.normalized,
-            otp: otpCheck.normalized,
-            otpToken,
-          }),
-        });
-        const data = (await res.json().catch(() => null)) as {
-          user?: MobileUser;
-          accessToken?: string;
-          refreshToken?: string;
-          message?: string;
-        } | null;
-
-        if (!res.ok || !data?.user) {
-          setErrorMessage(data?.message ?? "Invalid or expired OTP.");
-          return;
-        }
-
-        onLoginSuccess(
-          data.user,
-          data.accessToken && data.refreshToken
-            ? { accessToken: data.accessToken, refreshToken: data.refreshToken }
-            : undefined
+      if (!res.ok || !data?.user) {
+        setErrorMessage(
+          data?.message ?? data?.error ?? "Invalid mobile number or password."
         );
         return;
       }
 
-      if (!apiBase && otpCheck.normalized !== "123456") {
-        setErrorMessage("Invalid OTP. For test mode, use OTP 123456.");
-        return;
-      }
-
-      onLoginSuccess({
-        id: "session-preview",
-        fullName: "Customer",
-        email: "",
-        mobileNumber: mobileCheck.normalized,
-        customerType: "B2C",
-      });
+      onLoginSuccess(
+        data.user,
+        data.accessToken && data.refreshToken
+          ? { accessToken: data.accessToken, refreshToken: data.refreshToken }
+          : undefined
+      );
     } catch {
-      setErrorMessage("Unable to verify OTP right now.");
+      setErrorMessage(
+        `Unable to reach VR Mall servers (${apiBase}). Please check your connection.`
+      );
     } finally {
       setSubmitting(false);
     }
@@ -204,9 +145,10 @@ export function LoginScreen({
             contentContainerStyle={[
               styles.scrollContent,
               isCompact && styles.scrollContentCompact,
+              keyboardHeight > 0 && { paddingBottom: keyboardHeight + 24 },
             ]}
             keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="on-drag"
+            keyboardDismissMode="none"
             showsVerticalScrollIndicator={false}
           >
             {/* Branding Section */}
@@ -228,11 +170,11 @@ export function LoginScreen({
                     height: Math.round(logoSize * 0.72),
                   }}
                   resizeMode="contain"
-                  accessibilityLabel="VRShop1 Logo"
+                  accessibilityLabel="VR Mall Logo"
                 />
               </View>
               <Text style={[styles.brandTitle, isCompact && styles.brandTitleCompact]}>
-                VRShop1
+                VR Mall
               </Text>
               <Text style={styles.brandSubtitle}>Mobile Spare Parts</Text>
               <View style={styles.brandUnderline} />
@@ -259,35 +201,6 @@ export function LoginScreen({
                 </View>
               ) : null}
 
-              {unregisteredPrompt ? (
-                <View style={styles.unregisteredCard}>
-                  <Text style={styles.unregisteredTitle}>
-                    Mobile Number Not Registered
-                  </Text>
-                  <Text style={styles.unregisteredText}>
-                    We couldn&apos;t find an account for {mobileNumber}. Register now as a Customer or Business Partner.
-                  </Text>
-                  <View style={styles.unregisteredActions}>
-                    <Pressable
-                      onPress={() => onPressRegister?.("B2C")}
-                      style={styles.unregBtnPrimary}
-                    >
-                      <Text style={styles.unregBtnPrimaryText}>
-                        Register as Customer
-                      </Text>
-                    </Pressable>
-                    <Pressable
-                      onPress={() => onPressRegister?.("B2B")}
-                      style={styles.unregBtnSecondary}
-                    >
-                      <Text style={styles.unregBtnSecondaryText}>
-                        Register as Business Partner
-                      </Text>
-                    </Pressable>
-                  </View>
-                </View>
-              ) : null}
-
               <View style={styles.fieldGroup}>
                 <View style={styles.phoneLabelRow}>
                   <Image
@@ -298,7 +211,7 @@ export function LoginScreen({
                   <Text style={styles.label}>Mobile Number</Text>
                 </View>
 
-                <View style={[styles.phoneInputBox, otpSent && styles.inputDisabled]}>
+                <View style={styles.phoneInputBox}>
                   <View style={styles.countryPicker}>
                     <Text style={styles.countryCode}>+91</Text>
                     <Image
@@ -313,60 +226,64 @@ export function LoginScreen({
                     onChangeText={(text) => {
                       setMobileNumber(text.replace(/[^0-9]/g, ""));
                       if (errorMessage) setErrorMessage(null);
-                      if (unregisteredPrompt) setUnregisteredPrompt(false);
                     }}
                     placeholder="Enter 10-digit mobile number"
                     placeholderTextColor="#64748B"
                     keyboardType="phone-pad"
                     maxLength={10}
-                    editable={!otpSent}
-                    returnKeyType="done"
-                    onSubmitEditing={handleSendOtp}
+                    returnKeyType="next"
+                    onSubmitEditing={() => passwordRef.current?.focus()}
                     style={styles.phoneTextInput}
                     accessibilityLabel="Mobile Number"
                   />
                 </View>
               </View>
 
-              {otpSent ? (
-                <View style={styles.fieldGroup}>
-                  <View style={styles.labelRow}>
-                    <Text style={styles.label}>Enter 6-Digit OTP</Text>
-                    <Pressable
-                      onPress={() => {
-                        setOtpSent(false);
-                        setOtp("");
-                        setOtpToken(null);
-                        setDevOtpHint(null);
-                      }}
-                      hitSlop={8}
-                    >
-                      <Text style={styles.linkText}>Change Number</Text>
-                    </Pressable>
-                  </View>
+              <View style={styles.fieldGroup}>
+                <View style={styles.labelRow}>
+                  <Text style={styles.label}>Password</Text>
+                  <Pressable
+                    onPress={() => onPressForgotPassword?.()}
+                    hitSlop={8}
+                    accessibilityRole="button"
+                    accessibilityLabel="Forgot Password"
+                  >
+                    <Text style={styles.linkText}>Forgot Password?</Text>
+                  </Pressable>
+                </View>
+                <View style={styles.passwordInputBox}>
                   <TextInput
-                    value={otp}
+                    ref={passwordRef}
+                    value={password}
                     onChangeText={(text) => {
-                      setOtp(text.replace(/[^0-9]/g, ""));
+                      setPassword(text);
                       if (errorMessage) setErrorMessage(null);
                     }}
-                    placeholder="6-digit OTP"
+                    placeholder="Enter your password"
                     placeholderTextColor="#64748B"
-                    keyboardType="number-pad"
-                    maxLength={6}
+                    secureTextEntry={!showPassword}
                     returnKeyType="done"
-                    onSubmitEditing={handleVerifyOtp}
-                    style={styles.otpInput}
-                    accessibilityLabel="OTP Verification Code"
+                    onSubmitEditing={handleLogin}
+                    style={styles.passwordTextInput}
+                    accessibilityLabel="Password"
                   />
-                  {devOtpHint ? (
-                    <Text style={styles.devHint}>Dev OTP: {devOtpHint}</Text>
-                  ) : null}
+                  <Pressable
+                    onPress={() => setShowPassword((prev) => !prev)}
+                    hitSlop={8}
+                    style={styles.eyeBtn}
+                    accessibilityLabel={showPassword ? "Hide password" : "Show password"}
+                  >
+                    <FontAwesome5
+                      name={showPassword ? "eye-slash" : "eye"}
+                      size={15}
+                      color="#64748B"
+                    />
+                  </Pressable>
                 </View>
-              ) : null}
+              </View>
 
               <Pressable
-                onPress={otpSent ? handleVerifyOtp : handleSendOtp}
+                onPress={handleLogin}
                 disabled={submitting}
                 style={({ pressed }) => [
                   styles.primaryButton,
@@ -374,40 +291,21 @@ export function LoginScreen({
                   submitting && styles.primaryButtonDisabled,
                 ]}
                 accessibilityRole="button"
-                accessibilityLabel={otpSent ? "Verify & Sign In" : "Send OTP"}
+                accessibilityLabel="Sign In"
               >
                 {submitting ? (
                   <ActivityIndicator color="#FFFFFF" />
                 ) : (
-                  <View style={styles.primaryBtnContent}>
-                    <Image
-                      source={require("../../../../assets/icon-send.png")}
-                      style={styles.sendIcon}
-                      resizeMode="contain"
-                    />
-                    <Text style={styles.primaryButtonText}>
-                      {otpSent ? "Verify & Sign In" : "Send OTP"}
-                    </Text>
-                  </View>
+                  <Text style={styles.primaryButtonText}>Sign In</Text>
                 )}
               </Pressable>
-
-              {otpSent ? (
-                <Pressable
-                  onPress={handleSendOtp}
-                  disabled={submitting}
-                  style={styles.resendBtn}
-                >
-                  <Text style={styles.linkText}>Resend OTP</Text>
-                </Pressable>
-              ) : null}
             </View>
 
             {/* Registration Section */}
             <View style={styles.footer}>
               <View style={styles.dividerRow}>
                 <View style={styles.dividerLine} />
-                <Text style={styles.footerPrompt}>New to VRShop1?</Text>
+                <Text style={styles.footerPrompt}>New to VR Mall?</Text>
                 <View style={styles.dividerLine} />
               </View>
 
@@ -419,7 +317,7 @@ export function LoginScreen({
                     pressed && styles.registerBtnPressed,
                   ]}
                   accessibilityRole="button"
-                  accessibilityLabel="Register as Customer"
+                  accessibilityLabel="Create Customer Account"
                 >
                   <Image
                     source={require("../../../../assets/icon-user.png")}
@@ -427,7 +325,7 @@ export function LoginScreen({
                     resizeMode="contain"
                   />
                   <Text style={styles.registerBtnText} numberOfLines={2}>
-                    {"Register as\nCustomer"}
+                    {"Create Customer\nAccount"}
                   </Text>
                 </Pressable>
 
@@ -438,7 +336,7 @@ export function LoginScreen({
                     pressed && styles.registerBtnPressed,
                   ]}
                   accessibilityRole="button"
-                  accessibilityLabel="Register as Business Partner"
+                  accessibilityLabel="Apply as Business Partner"
                 >
                   <Image
                     source={require("../../../../assets/icon-store.png")}
@@ -446,7 +344,7 @@ export function LoginScreen({
                     resizeMode="contain"
                   />
                   <Text style={styles.registerBtnText} numberOfLines={2}>
-                    {"Register as\nBusiness Partner"}
+                    {"Apply as Business\nPartner"}
                   </Text>
                 </Pressable>
               </View>
@@ -454,6 +352,41 @@ export function LoginScreen({
           </ScrollView>
         </KeyboardAvoidingView>
       </SafeAreaView>
+
+      <Modal
+        visible={showUnregisteredModal}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setShowUnregisteredModal(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <View style={styles.modalCard}>
+            <Text style={styles.modalTitle}>Mobile Number Not Registered</Text>
+            <Text style={styles.modalBody}>
+              Your mobile number is not registered. Would you like to create a new customer account?
+            </Text>
+            <View style={styles.modalActions}>
+              <Pressable
+                onPress={() => setShowUnregisteredModal(false)}
+                style={styles.modalBtnCancel}
+                accessibilityRole="button"
+              >
+                <Text style={styles.modalBtnCancelText}>Cancel</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => {
+                  setShowUnregisteredModal(false);
+                  onPressRegister?.("B2C");
+                }}
+                style={styles.modalBtnPrimary}
+                accessibilityRole="button"
+              >
+                <Text style={styles.modalBtnPrimaryText}>Register Now</Text>
+              </Pressable>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -692,6 +625,27 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: "#0B4EDB",
   },
+  passwordInputBox: {
+    flexDirection: "row",
+    alignItems: "center",
+    height: 52,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#CBD5E1",
+    backgroundColor: "#F8FAFC",
+    paddingLeft: 14,
+    paddingRight: 10,
+  },
+  passwordTextInput: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: "500",
+    color: "#0F172A",
+    paddingVertical: 0,
+  },
+  eyeBtn: {
+    padding: 8,
+  },
   primaryButton: {
     marginTop: 4,
     height: 52,
@@ -780,5 +734,67 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: "#0F294A",
     lineHeight: 17,
+  },
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: "rgba(15, 23, 42, 0.55)",
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 24,
+  },
+  modalCard: {
+    width: "100%",
+    maxWidth: 360,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 20,
+    padding: 20,
+    shadowColor: "#0F172A",
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.18,
+    shadowRadius: 20,
+    elevation: 8,
+  },
+  modalTitle: {
+    fontSize: 17,
+    fontWeight: "800",
+    color: "#0F172A",
+    marginBottom: 8,
+  },
+  modalBody: {
+    fontSize: 14,
+    lineHeight: 20,
+    color: "#475569",
+    marginBottom: 18,
+  },
+  modalActions: {
+    flexDirection: "row",
+    gap: 10,
+  },
+  modalBtnCancel: {
+    flex: 1,
+    height: 44,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#CBD5E1",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  modalBtnCancelText: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#475569",
+  },
+  modalBtnPrimary: {
+    flex: 1,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: "#0B4EDB",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  modalBtnPrimaryText: {
+    fontSize: 14,
+    fontWeight: "700",
+    color: "#FFFFFF",
   },
 });

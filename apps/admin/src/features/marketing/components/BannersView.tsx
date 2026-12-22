@@ -1,72 +1,16 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { ChangeEvent, FormEvent, useEffect, useState } from "react";
 import { AdminShell } from "../../../shared/components/layout/AdminShell";
+import { AdminPageHeader } from "../../../shared/components/ui/AdminPageHeader";
+import { AdminToast } from "../../../shared/components/ui/AdminToast";
 import { ImagePickerField } from "../../../shared/components/media/ImagePickerField";
-
-type BannerPlacement =
-  | "HERO_CAROUSEL"
-  | "DEAL_STRIP"
-  | "MID_SHOWCASE"
-  | "SPOTLIGHT"
-  | "BOTTOM_PROMO";
-
-const BANNER_LAYERS: Array<{
-  value: BannerPlacement;
-  label: string;
-  sizeLabel: string;
-  aspectLabel: string;
-}> = [
-  {
-    value: "HERO_CAROUSEL",
-    label: "Layer 1 â€¢ Hero Carousel (Top)",
-    sizeLabel: "1200 Ã— 540 px",
-    aspectLabel: "20:9 landscape (Hero Carousel)",
-  },
-  {
-    value: "DEAL_STRIP",
-    label: "Layer 2 â€¢ Offer Strip (Below Categories)",
-    sizeLabel: "1200 Ã— 260 px",
-    aspectLabel: "Wide slim strip (Below Categories)",
-  },
-  {
-    value: "MID_SHOWCASE",
-    label: "Layer 3 â€¢ Mid-Page Showcase",
-    sizeLabel: "1200 Ã— 480 px",
-    aspectLabel: "5:2 landscape (Mid Showcase)",
-  },
-  {
-    value: "SPOTLIGHT",
-    label: "Layer 4 â€¢ Spotlight Cards (Slider)",
-    sizeLabel: "880 Ã— 528 px",
-    aspectLabel: "5:3 card (Horizontal Spotlight)",
-  },
-  {
-    value: "BOTTOM_PROMO",
-    label: "Layer 5 â€¢ Bottom Promo Banner",
-    sizeLabel: "1200 Ã— 450 px",
-    aspectLabel: "8:3 landscape (Bottom Promo)",
-  },
-];
-
-const LAYER_LABELS: Record<BannerPlacement, string> = {
-  HERO_CAROUSEL: "Layer 1 â€¢ Hero",
-  DEAL_STRIP: "Layer 2 â€¢ Strip",
-  MID_SHOWCASE: "Layer 3 â€¢ Mid Showcase",
-  SPOTLIGHT: "Layer 4 â€¢ Spotlight",
-  BOTTOM_PROMO: "Layer 5 â€¢ Bottom",
-};
+import { BannerCropModal } from "./BannerCropModal";
 
 interface BannerRow {
   id: string;
   title: string;
-  subtitle: string | null;
-  badgeText: string | null;
   imageUrl: string;
-  targetType: string | null;
-  targetValue: string | null;
-  placement?: BannerPlacement;
-  sortOrder: number;
   isActive: boolean;
 }
 
@@ -74,26 +18,21 @@ export function BannersView() {
   const [banners, setBanners] = useState<BannerRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [showCreate, setShowCreate] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const [replacingId, setReplacingId] = useState<string | null>(null);
+  const [replaceImageUrl, setReplaceImageUrl] = useState("");
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{
     type: "ok" | "err";
     text: string;
   } | null>(null);
 
-  const [title, setTitle] = useState("");
-  const [subtitle, setSubtitle] = useState("");
-  const [badgeText, setBadgeText] = useState("NEW");
-  const [imageUrl, setImageUrl] = useState("/icon.png");
-  const [targetType, setTargetType] = useState("CATEGORY");
-  const [targetValue, setTargetValue] = useState("Displays");
-  const [placement, setPlacement] = useState<BannerPlacement>("HERO_CAROUSEL");
-  const [sortOrder, setSortOrder] = useState("1");
-
-  const [editTitle, setEditTitle] = useState("");
-  const [editTargetValue, setEditTargetValue] = useState("");
-  const [editPlacement, setEditPlacement] = useState<BannerPlacement>("HERO_CAROUSEL");
+  const [imageUrl, setImageUrl] = useState("");
+  const [cropTarget, setCropTarget] = useState<{
+    mode: "create" | "replace" | "edit";
+    bannerId?: string;
+    sourceUrl: string;
+    isObjectUrl?: boolean;
+  } | null>(null);
 
   const loadBanners = async () => {
     const res = await fetch("/api/admin/banners");
@@ -129,6 +68,10 @@ export function BannersView() {
 
   const handleCreate = async (e: FormEvent) => {
     e.preventDefault();
+    if (!imageUrl.trim()) {
+      setFeedback({ type: "err", text: "Please upload or select a banner image." });
+      return;
+    }
     setSaving(true);
     setFeedback(null);
     try {
@@ -136,29 +79,22 @@ export function BannersView() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          title,
-          subtitle: subtitle || null,
-          badgeText: badgeText || null,
-          imageUrl,
-          targetType,
-          targetValue: targetValue || null,
-          placement,
-          sortOrder: Number(sortOrder) || 0,
+          title: "Banner",
+          imageUrl: imageUrl.trim(),
+          placement: "HERO_CAROUSEL",
           isActive: true,
         }),
       });
       const json = (await res.json()) as { error?: string };
       if (!res.ok) {
-        setFeedback({ type: "err", text: json.error ?? "Failed to create banner." });
+        setFeedback({ type: "err", text: json.error ?? "Failed to save banner." });
         return;
       }
-      setTitle("");
-      setSubtitle("");
-      setShowCreate(false);
-      setFeedback({ type: "ok", text: "Banner created in PostgreSQL." });
+      setImageUrl("");
+      setFeedback({ type: "ok", text: "Banner created." });
       await loadBanners();
     } catch {
-      setFeedback({ type: "err", text: "Network error creating banner." });
+      setFeedback({ type: "err", text: "Network error saving banner." });
     } finally {
       setSaving(false);
     }
@@ -176,22 +112,27 @@ export function BannersView() {
     }
   };
 
-  const handleSaveEdit = async (id: string) => {
+  const handleSaveReplace = async (id: string) => {
+    if (!replaceImageUrl.trim()) {
+      setFeedback({ type: "err", text: "Please select a replacement banner image." });
+      return;
+    }
     setFeedback(null);
     const res = await fetch("/api/admin/banners", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         id,
-        title: editTitle,
-        targetValue: editTargetValue || null,
-        placement: editPlacement,
+        imageUrl: replaceImageUrl.trim(),
       }),
     });
     if (res.ok) {
-      setEditingId(null);
+      setReplacingId(null);
+      setReplaceImageUrl("");
       setFeedback({ type: "ok", text: "Banner updated." });
       await loadBanners();
+    } else {
+      setFeedback({ type: "err", text: "Failed to update banner." });
     }
   };
 
@@ -206,171 +147,176 @@ export function BannersView() {
     }
   };
 
+  const closeCropModal = () => {
+    if (cropTarget?.isObjectUrl && cropTarget.sourceUrl) {
+      URL.revokeObjectURL(cropTarget.sourceUrl);
+    }
+    setCropTarget(null);
+  };
+
+  const handleSelectCropFile = (
+    e: ChangeEvent<HTMLInputElement>,
+    mode: "create" | "replace",
+    bannerId?: string
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setFeedback({ type: "err", text: "Please select a valid image file." });
+      return;
+    }
+    const objUrl = URL.createObjectURL(file);
+    setFeedback(null);
+    setCropTarget({
+      mode,
+      bannerId,
+      sourceUrl: objUrl,
+      isObjectUrl: true,
+    });
+  };
+
+  const handleCroppedResult = async (uploadedUrl: string) => {
+    const target = cropTarget;
+    closeCropModal();
+    if (!target) return;
+
+    if (target.mode === "create") {
+      setImageUrl(uploadedUrl);
+      setFeedback({
+        type: "ok",
+        text: "Banner cropped (1920 × 920 px). Click \"Save Banner\" to post it.",
+      });
+      return;
+    }
+
+    if (target.mode === "replace") {
+      setReplaceImageUrl(uploadedUrl);
+      setFeedback({
+        type: "ok",
+        text: "Replacement banner cropped (1920 × 920 px). Click \"Save Banner\" to update.",
+      });
+      return;
+    }
+
+    if (target.mode === "edit" && target.bannerId) {
+      const res = await fetch("/api/admin/banners", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: target.bannerId,
+          imageUrl: uploadedUrl,
+        }),
+      });
+      if (res.ok) {
+        setFeedback({ type: "ok", text: "Banner cropped and updated." });
+        await loadBanners();
+      } else {
+        setFeedback({ type: "err", text: "Failed to update cropped banner." });
+      }
+    }
+  };
+
   return (
     <AdminShell>
-      <div className="space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <h1 className="font-display text-[28px] font-bold leading-tight text-on-surface">
-              Banner Management
-            </h1>
-            <p className="text-sm text-on-surface-variant">
-              Create, schedule, and assign promotional banners across all 5 Flipkart-style mobile home layers.
+      <div className="space-y-5">
+        <AdminPageHeader
+          title="Banner Management"
+          subtitle="Upload, replace, crop, or delete promotional banners (1920 × 920 px, ~2:1 mobile fit)."
+        />
+
+        <AdminToast feedback={feedback} onDismiss={() => setFeedback(null)} />
+
+        {/* Simplified Banner Image Upload Form */}
+        <form
+          onSubmit={handleCreate}
+          className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-[13px] font-semibold text-slate-900">
+              Banner Image Upload
             </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => setShowCreate((p) => !p)}
-            className="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-on-primary hover:bg-secondary"
-          >
-            {showCreate ? "Close Form" : "+ Add Banner"}
-          </button>
-        </div>
-
-        {feedback && (
-          <div
-            className={`rounded-lg border px-4 py-3 text-xs font-medium ${
-              feedback.type === "ok"
-                ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-                : "border-rose-200 bg-rose-50 text-rose-800"
-            }`}
-          >
-            {feedback.text}
-          </div>
-        )}
-
-        {showCreate && (
-          <form
-            onSubmit={handleCreate}
-            className="grid gap-4 rounded-xl border border-outline-variant bg-surface p-5 sm:grid-cols-3"
-          >
-            <input
-              required
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder="Banner Headline"
-              className="rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-xs sm:col-span-2"
-            />
-            <input
-              value={badgeText}
-              onChange={(e) => setBadgeText(e.target.value)}
-              placeholder="Badge (e.g. B2B OFFER)"
-              className="rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-xs"
-            />
-            <input
-              value={subtitle}
-              onChange={(e) => setSubtitle(e.target.value)}
-              placeholder="Subtitle / promo text"
-              className="rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-xs sm:col-span-2"
-            />
-            <div className="sm:col-span-3 space-y-1.5">
-              {(() => {
-                const activeLayer =
-                  BANNER_LAYERS.find((l) => l.value === placement) ??
-                  BANNER_LAYERS[0];
-                return (
-                  <>
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <p className="text-xs font-semibold text-on-surface">
-                        Banner Image (Full-Bleed in Mobile App)
-                      </p>
-                      <span className="rounded-full bg-primary-container px-2.5 py-0.5 text-[11px] font-bold text-on-primary-container tabular-nums">
-                        Recommended: {activeLayer.sizeLabel} â€¢ {activeLayer.aspectLabel}
-                      </span>
-                    </div>
-                    <ImagePickerField
-                      value={imageUrl}
-                      onChange={(next) => {
-                        setImageUrl(next);
-                        setFeedback(null);
-                      }}
-                      searchQuery={title.trim() || "mobile spare parts banner"}
-                      placeholder="Image URL (https://...) or drag & drop banner image"
-                      recommendedText={`Exact Size for ${activeLayer.label}: ${activeLayer.sizeLabel} (${activeLayer.aspectLabel}, HD WebP max 800 KB)`}
-                      maxKb={800}
-                      previewAspect="banner"
-                      onError={(msg) => setFeedback({ type: "err", text: msg })}
-                    />
-                  </>
-                );
-              })()}
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="cursor-pointer rounded-lg border border-blue-200 bg-blue-50 px-3 py-1 text-[11px] font-semibold text-blue-700 hover:bg-blue-100">
+                Upload &amp; Crop (Zoom)
+                <input
+                  type="file"
+                  accept="image/jpeg,image/jpg,image/png,image/webp"
+                  onChange={(e) => handleSelectCropFile(e, "create")}
+                  className="hidden"
+                />
+              </label>
+              <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700 tabular-nums">
+                1920 × 920 px (~2:1)
+              </span>
             </div>
-            <select
-              value={targetType}
-              onChange={(e) => setTargetType(e.target.value)}
-              className="rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-xs"
-            >
-              <option value="CATEGORY">Category</option>
-              <option value="PRODUCT">Product SKU</option>
-              <option value="B2B">B2B Portal</option>
-            </select>
-            <input
-              value={targetValue}
-              onChange={(e) => setTargetValue(e.target.value)}
-              placeholder="Target (e.g. Displays)"
-              className="rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-xs"
-            />
-            <select
-              value={placement}
-              onChange={(e) => setPlacement(e.target.value as BannerPlacement)}
-              className="rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-xs font-semibold text-on-surface"
-            >
-              {BANNER_LAYERS.map((layer) => (
-                <option key={layer.value} value={layer.value}>
-                  {layer.label}
-                </option>
-              ))}
-            </select>
-            <div className="flex gap-2">
-              <input
-                type="number"
-                min={0}
-                value={sortOrder}
-                onChange={(e) => setSortOrder(e.target.value)}
-                placeholder="Order"
-                className="w-24 rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-xs"
-              />
+          </div>
+
+          <ImagePickerField
+            value={imageUrl}
+            onChange={(next) => {
+              setImageUrl(next);
+              setFeedback(null);
+            }}
+            searchQuery="mobile spare parts banner"
+            placeholder="Upload banner image or paste image URL"
+            guideline="banner"
+            maxKb={800}
+            previewAspect="banner"
+            onError={(msg) => setFeedback({ type: "err", text: msg })}
+          />
+
+          <div className="flex items-center justify-end gap-2">
+            {imageUrl.trim() ? (
               <button
-                type="submit"
-                disabled={saving}
-                className="flex-1 rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-on-primary"
+                type="button"
+                onClick={() =>
+                  setCropTarget({
+                    mode: "create",
+                    sourceUrl: imageUrl.trim(),
+                  })
+                }
+                className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:border-blue-400 hover:text-blue-700"
               >
-                {saving ? "Saving..." : "Save Banner"}
+                Crop &amp; Zoom
               </button>
-            </div>
-          </form>
-        )}
+            ) : null}
+            <button
+              type="submit"
+              disabled={saving || !imageUrl.trim()}
+              className="rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 disabled:opacity-50"
+            >
+              {saving ? "Saving..." : "Save Banner"}
+            </button>
+          </div>
+        </form>
 
+        {/* Existing Banners */}
         {loading ? (
-          <div className="rounded-xl border border-outline-variant bg-surface p-8 text-center text-xs text-on-surface-variant">
+          <div className="rounded-xl border border-slate-200 bg-white p-6 text-center text-xs text-slate-500">
             Loading banners...
           </div>
         ) : banners.length === 0 ? (
-          <div className="rounded-xl border border-outline-variant bg-surface p-8 text-center text-xs text-on-surface-variant">
-            No banners created yet. Click &quot;+ Add Banner&quot; to publish one.
+          <div className="rounded-xl border border-slate-200 bg-white p-6 text-center text-xs text-slate-500">
+            No banners uploaded yet.
           </div>
         ) : (
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
             {banners.map((banner) => {
-              const isEditing = editingId === banner.id;
+              const isReplacing = replacingId === banner.id;
               return (
                 <article
                   key={banner.id}
-                  className="flex flex-col justify-between gap-4 rounded-xl border border-outline-variant bg-surface p-5 shadow-sm"
+                  className="flex flex-col justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs"
                 >
-                  <div className="space-y-2">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="rounded-full bg-primary-container px-2.5 py-0.5 text-[11px] font-semibold text-on-primary-container">
-                          Slot #{banner.sortOrder} {banner.badgeText ? `Â· ${banner.badgeText}` : ""}
-                        </span>
-                        <span className="rounded-full bg-surface-container-high px-2.5 py-0.5 text-[10px] font-semibold text-on-surface-variant">
-                          {LAYER_LABELS[banner.placement ?? "HERO_CAROUSEL"]}
-                        </span>
-                      </div>
+                  <div className="space-y-2.5">
+                    <div className="flex items-center justify-between">
+                      <span className="text-[11px] font-medium text-slate-500">
+                        1920 × 920 px (~2:1)
+                      </span>
                       <button
                         type="button"
-                        onClick={() => handleToggleActive(banner)}
+                        onClick={() => void handleToggleActive(banner)}
                         className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
                           banner.isActive
                             ? "bg-emerald-100 text-emerald-800"
@@ -381,99 +327,111 @@ export function BannersView() {
                       </button>
                     </div>
 
-                    {isEditing ? (
-                      <div className="space-y-2 pt-1">
-                        <input
-                          value={editTitle}
-                          onChange={(e) => setEditTitle(e.target.value)}
-                          className="w-full rounded-lg border border-outline-variant px-3 py-1.5 text-xs"
-                        />
-                        <input
-                          value={editTargetValue}
-                          onChange={(e) => setEditTargetValue(e.target.value)}
-                          placeholder="Target value"
-                          className="w-full rounded-lg border border-outline-variant px-3 py-1.5 text-xs"
-                        />
-                        <select
-                          value={editPlacement}
-                          onChange={(e) =>
-                            setEditPlacement(e.target.value as BannerPlacement)
-                          }
-                          className="w-full rounded-lg border border-outline-variant bg-surface-container-low px-3 py-1.5 text-xs font-semibold"
-                        >
-                          {BANNER_LAYERS.map((layer) => (
-                            <option key={layer.value} value={layer.value}>
-                              {layer.label}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-                    ) : (
-                      <>
-                        {banner.imageUrl ? (
-                          <div className="overflow-hidden rounded-lg border border-outline-variant bg-surface-container-low">
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={banner.imageUrl}
-                              alt={banner.title}
-                              className="aspect-[8/3] w-full max-h-32 object-cover"
+                    {isReplacing ? (
+                      <div className="space-y-2">
+                        <div className="flex items-center justify-end gap-2">
+                          <label className="cursor-pointer rounded border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-700 hover:bg-blue-100">
+                            Upload &amp; Crop (Zoom)
+                            <input
+                              type="file"
+                              accept="image/jpeg,image/jpg,image/png,image/webp"
+                              onChange={(e) => handleSelectCropFile(e, "replace", banner.id)}
+                              className="hidden"
                             />
-                          </div>
-                        ) : null}
-                        <h2 className="text-sm font-bold text-on-surface">
-                          {banner.title}
-                        </h2>
-                        {banner.subtitle && (
-                          <p className="text-xs text-on-surface-variant">
-                            {banner.subtitle}
-                          </p>
-                        )}
-                        <p className="text-[11px] text-on-surface-variant">
-                          Target: {banner.targetType ?? "CATEGORY"} â†’{" "}
-                          {banner.targetValue ?? "All"}
-                        </p>
-                      </>
-                    )}
+                          </label>
+                          {replaceImageUrl.trim() ? (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setCropTarget({
+                                  mode: "replace",
+                                  bannerId: banner.id,
+                                  sourceUrl: replaceImageUrl.trim(),
+                                })
+                              }
+                              className="rounded border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 hover:border-blue-400"
+                            >
+                              Crop &amp; Zoom
+                            </button>
+                          ) : null}
+                        </div>
+                        <ImagePickerField
+                          value={replaceImageUrl}
+                          onChange={setReplaceImageUrl}
+                          searchQuery="mobile spare parts banner"
+                          placeholder="Upload replacement banner image"
+                          guideline="banner"
+                          maxKb={800}
+                          previewAspect="banner"
+                          onError={(msg) => setFeedback({ type: "err", text: msg })}
+                        />
+                      </div>
+                    ) : banner.imageUrl ? (
+                      <div className="overflow-hidden rounded-lg border border-slate-200 bg-slate-50">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={banner.imageUrl}
+                          alt="Banner"
+                          className="aspect-[1920/920] w-full object-cover"
+                        />
+                      </div>
+                    ) : null}
                   </div>
 
-                  <div className="flex items-center justify-end gap-2 border-t border-outline-variant pt-3">
-                    {isEditing ? (
+                  <div className="flex items-center justify-end gap-2 border-t border-slate-100 pt-2.5">
+                    {isReplacing ? (
                       <>
                         <button
                           type="button"
-                          onClick={() => setEditingId(null)}
-                          className="rounded-lg border border-outline-variant px-3 py-1 text-xs font-semibold"
+                          onClick={() => {
+                            setReplacingId(null);
+                            setReplaceImageUrl("");
+                          }}
+                          className="rounded-lg border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-700"
                         >
                           Cancel
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleSaveEdit(banner.id)}
-                          className="rounded-lg bg-primary px-3 py-1 text-xs font-semibold text-on-primary"
+                          onClick={() => void handleSaveReplace(banner.id)}
+                          className="rounded-lg bg-blue-600 px-3 py-1 text-xs font-semibold text-white hover:bg-blue-700"
                         >
-                          Save
+                          Save Banner
                         </button>
                       </>
                     ) : (
                       <>
+                        {banner.imageUrl ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setCropTarget({
+                                mode: "edit",
+                                bannerId: banner.id,
+                                sourceUrl: banner.imageUrl,
+                              })
+                            }
+                            className="rounded-lg border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-700 hover:border-blue-400 hover:text-blue-700"
+                          >
+                            Crop / Zoom
+                          </button>
+                        ) : null}
                         <button
                           type="button"
                           onClick={() => {
-                            setEditingId(banner.id);
-                            setEditTitle(banner.title);
-                            setEditTargetValue(banner.targetValue ?? "");
-                            setEditPlacement(banner.placement ?? "HERO_CAROUSEL");
+                            setReplacingId(banner.id);
+                            setReplaceImageUrl(banner.imageUrl);
                           }}
-                          className="rounded-lg border border-outline-variant px-3 py-1 text-xs font-semibold hover:border-primary"
+                          className="rounded-lg border border-slate-200 px-3 py-1 text-xs font-semibold text-slate-700 hover:border-blue-400"
                         >
-                          Edit
+                          Replace
                         </button>
                         {confirmDeleteId === banner.id ? (
                           <>
                             <button
                               type="button"
                               onClick={() => setConfirmDeleteId(null)}
-                              className="rounded-lg border border-outline-variant px-2.5 py-1 text-xs font-semibold"
+                              className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-semibold text-slate-600"
                             >
                               Cancel
                             </button>
@@ -505,6 +463,19 @@ export function BannersView() {
             })}
           </div>
         )}
+
+        <BannerCropModal
+          open={Boolean(cropTarget)}
+          sourceUrl={cropTarget?.sourceUrl ?? ""}
+          submitLabel={
+            cropTarget?.mode === "edit"
+              ? "Crop & Update Banner"
+              : "Apply Crop & Upload"
+          }
+          onClose={closeCropModal}
+          onCropped={(url) => void handleCroppedResult(url)}
+          onError={(msg) => setFeedback({ type: "err", text: msg })}
+        />
       </div>
     </AdminShell>
   );

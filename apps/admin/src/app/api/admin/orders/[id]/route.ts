@@ -42,8 +42,8 @@ export async function GET(
         createdAt: order.createdAt.toISOString(),
         items: order.items.map((i) => ({
           id: i.id,
+          productId: i.productId,
           productNameSnapshot: i.productNameSnapshot,
-          skuSnapshot: i.skuSnapshot,
           quantity: i.quantity,
           unitPrice: Number(i.unitPrice),
           totalPrice: Number(i.totalPrice),

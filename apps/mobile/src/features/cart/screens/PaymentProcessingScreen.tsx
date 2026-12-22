@@ -66,7 +66,7 @@ export function PaymentProcessingScreen({
     }, 7000);
   }, []);
 
-  const formatINR = (amount: number) => `â‚¹${amount.toLocaleString("en-IN")}`;
+  const formatINR = (amount: number) => `₹${amount.toLocaleString("en-IN")}`;
 
   const getStatusColor = () => {
     switch (status) {
@@ -82,13 +82,13 @@ export function PaymentProcessingScreen({
   const getStatusIcon = () => {
     switch (status) {
       case "success":
-        return "âœ“";
+        return "✓";
       case "failed":
-        return "âœ•";
+        return "✕";
       case "verifying":
-        return "ðŸ”’";
+        return "🔒";
       default:
-        return "ðŸ’³";
+        return "💳";
     }
   };
 
@@ -135,7 +135,7 @@ export function PaymentProcessingScreen({
 
         {/* Security Info */}
         <View style={styles.securityCard}>
-          <Text style={styles.securityIcon}>ðŸ”’</Text>
+          <Text style={styles.securityIcon}>🔒</Text>
           <View style={styles.securityContent}>
             <Text style={styles.securityTitle}>Secure Payment</Text>
             <Text style={styles.securityText}>

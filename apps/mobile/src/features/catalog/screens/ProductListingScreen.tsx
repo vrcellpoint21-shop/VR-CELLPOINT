@@ -14,7 +14,6 @@ import { CustomerType } from "../../auth/services/auth";
 
 interface Product {
   id: string;
-  sku: string;
   name: string;
   brand: string;
   category: string;
@@ -53,7 +52,7 @@ export function ProductListingScreen({
     return product.retailPrice;
   };
 
-  const formatINR = (amount: number) => `â‚¹${amount.toLocaleString("en-IN")}`;
+  const formatINR = (amount: number) => `₹${amount.toLocaleString("en-IN")}`;
 
   const renderGridItem = ({ item }: { item: Product }) => {
     const applicablePrice = getApplicablePrice(item);
@@ -65,7 +64,7 @@ export function ProductListingScreen({
         style={styles.gridCard}
       >
         <View style={styles.gridImageBox}>
-          <Text style={styles.skuChip}>{item.sku}</Text>
+          <Text style={styles.skuChip}>{item.id}</Text>
         </View>
         <Text style={styles.gridBrand}>{item.brand}</Text>
         <Text style={styles.gridName} numberOfLines={2}>
@@ -91,7 +90,7 @@ export function ProductListingScreen({
         style={styles.listCard}
       >
         <View style={styles.listImageBox}>
-          <Text style={styles.skuChipSmall}>{item.sku}</Text>
+          <Text style={styles.skuChipSmall}>{item.id}</Text>
         </View>
         <View style={styles.listContent}>
           <Text style={styles.listBrand}>{item.brand}</Text>
@@ -123,11 +122,11 @@ export function ProductListingScreen({
           onPress={() => setViewMode(viewMode === "grid" ? "list" : "grid")}
           style={styles.iconButton}
         >
-          <Text style={styles.iconGlyph}>{viewMode === "grid" ? "â˜°" : "âŠž"}</Text>
+          <Text style={styles.iconGlyph}>{viewMode === "grid" ? "☰" : "⊞"}</Text>
         </Pressable>
         {onOpenFilters && (
           <Pressable onPress={onOpenFilters} style={styles.iconButton}>
-            <Text style={styles.iconGlyph}>âš™</Text>
+            <Text style={styles.iconGlyph}>⚙</Text>
           </Pressable>
         )}
       </View>
@@ -139,7 +138,7 @@ export function ProductListingScreen({
         </View>
       ) : products.length === 0 ? (
         <View style={styles.emptyContainer}>
-          <Text style={styles.emptyIcon}>ðŸ“¦</Text>
+          <Text style={styles.emptyIcon}>📦</Text>
           <Text style={styles.emptyTitle}>No products found</Text>
           <Text style={styles.emptySub}>
             Try adjusting your filters or search criteria
@@ -273,7 +272,7 @@ const styles = StyleSheet.create({
   gridImageBox: {
     height: 92,
     borderRadius: 12,
-    backgroundColor: COLORS.surfaceContainerLow,
+    backgroundColor: "#FFFFFF",
     alignItems: "flex-start",
     justifyContent: "flex-end",
     padding: 8,
@@ -331,7 +330,7 @@ const styles = StyleSheet.create({
     width: 80,
     height: 80,
     borderRadius: 10,
-    backgroundColor: COLORS.surfaceContainerLow,
+    backgroundColor: "#FFFFFF",
     alignItems: "flex-start",
     justifyContent: "flex-end",
     padding: 6,

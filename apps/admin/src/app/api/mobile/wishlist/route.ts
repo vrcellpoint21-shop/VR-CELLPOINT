@@ -38,7 +38,6 @@ export async function GET(request: Request) {
     items: rows.map((r) => ({
       id: r.product.id,
       name: r.product.name,
-      sku: r.product.sku,
       brand: r.product.brand.name,
       category: r.product.category.name,
       compatibility: r.product.brand.name,

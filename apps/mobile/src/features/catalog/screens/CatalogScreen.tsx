@@ -10,6 +10,7 @@ import {
   Text,
   TextInput,
   View,
+  useWindowDimensions,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { CustomerType, canViewWholesalePrice } from "../../auth/services/auth";
@@ -23,7 +24,8 @@ import {
   getApplicablePrice,
 } from "../../home/services/home";
 import { COLORS } from "../../../shared/theme/colors";
-import { FloatingCartBar } from "../../../shared/components/FloatingCartBar";
+import { TYPOGRAPHY } from "../../../shared/theme/typography";
+import type { HomeSectionFilterKey } from "../../home/screens/HomeScreen";
 
 interface CatalogScreenProps {
   customerType: CustomerType;
@@ -32,6 +34,8 @@ interface CatalogScreenProps {
   accessToken?: string;
   initialCategory?: string;
   initialCategoryId?: string;
+  initialSection?: HomeSectionFilterKey;
+  initialSectionTitle?: string;
   cartItems?: Array<{ product: HomeProductCard; quantity: number }>;
   onBack: () => void;
   onSelectProduct: (product: HomeProductCard) => void;
@@ -47,6 +51,8 @@ export function CatalogScreen({
   accessToken,
   initialCategory = "All Parts",
   initialCategoryId,
+  initialSection,
+  initialSectionTitle,
   cartItems = [],
   onBack,
   onSelectProduct,
@@ -54,6 +60,8 @@ export function CatalogScreen({
   onUpdateCartQty,
   onOpenCart,
 }: CatalogScreenProps) {
+  const { width: windowWidth } = useWindowDimensions();
+  const cardWidth = Math.floor((windowWidth - 28 - 10) / 2);
   const [products, setProducts] = useState<HomeProductCard[]>([]);
   const [subcategories, setSubcategories] = useState<Array<{ id: string; name: string }>>([]);
   const [loading, setLoading] = useState(false);
@@ -63,20 +71,23 @@ export function CatalogScreen({
   const [rootCategoryId, setRootCategoryId] = useState<string | undefined>(initialCategoryId);
   const [categoryId, setCategoryId] = useState<string | undefined>(initialCategoryId);
   const [category, setCategory] = useState(initialCategory);
+  const [section, setSection] = useState<HomeSectionFilterKey | undefined>(initialSection);
   const [sortBy, setSortBy] = useState<CatalogSortOption>("newest");
 
   useEffect(() => {
     setRootCategoryId(initialCategoryId);
     setCategoryId(initialCategoryId);
     setCategory(initialCategory);
+    setSection(initialSection);
     if (!initialCategoryId) {
       setSubcategories([]);
     }
-  }, [initialCategoryId, initialCategory]);
+  }, [initialCategoryId, initialCategory, initialSection]);
 
   const loadCatalog = async (
     isRefresh = false,
     activeCatId = categoryId,
+    activeSection = section,
     signal?: AbortSignal
   ) => {
     const apiBase = getApiBaseUrl();
@@ -94,7 +105,11 @@ export function CatalogScreen({
     signal?.addEventListener("abort", abortListener);
     try {
       const params = new URLSearchParams();
-      if (activeCatId) params.set("categoryId", activeCatId);
+      if (activeSection) {
+        params.set("section", activeSection);
+      } else if (activeCatId) {
+        params.set("categoryId", activeCatId);
+      }
       const qs = params.toString();
       const res = await fetch(
         `${apiBase}/api/mobile/products${qs ? `?${qs}` : ""}`,
@@ -135,19 +150,20 @@ export function CatalogScreen({
 
   useEffect(() => {
     const controller = new AbortController();
-    void loadCatalog(false, categoryId, controller.signal);
+    void loadCatalog(false, categoryId, section, controller.signal);
     return () => controller.abort();
-  }, [categoryId, accessToken]);
+  }, [categoryId, section, accessToken]);
 
   const visibleProducts = useMemo(() => {
     const filtered = filterHomeProducts(products, query).filter(
       (p) =>
-        categoryId ||
+        Boolean(section) ||
+        Boolean(categoryId) ||
         category === "All Parts" ||
         p.category.toLowerCase() === category.toLowerCase()
     );
     return sortCatalogProducts(filtered, sortBy, customerType);
-  }, [products, query, category, categoryId, sortBy, customerType]);
+  }, [products, query, category, categoryId, section, sortBy, customerType]);
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top", "left", "right", "bottom"]}>
@@ -158,7 +174,7 @@ export function CatalogScreen({
         <TextInput
           value={query}
           onChangeText={setQuery}
-          placeholder="Search SKU, model, display, battery..."
+          placeholder="Search Product ID, model, display, battery..."
           placeholderTextColor={COLORS.onSurfaceVariant}
           returnKeyType="search"
           autoCapitalize="none"
@@ -166,7 +182,28 @@ export function CatalogScreen({
         />
       </View>
 
-      <View style={styles.filterBar}>
+      {section ? (
+        <View
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            paddingHorizontal: 14,
+            paddingVertical: 10,
+            backgroundColor: "#FFFFFF",
+            borderBottomWidth: 1,
+            borderBottomColor: "#E2E8F0",
+          }}
+        >
+          <Text style={{ fontSize: 15, fontWeight: "700", color: COLORS.onSurface }}>
+            {initialSectionTitle ?? "Featured Products"}
+          </Text>
+          <Text style={{ fontSize: 12, fontWeight: "600", color: COLORS.onSurfaceVariant }}>
+            {visibleProducts.length} {visibleProducts.length === 1 ? "Product" : "Products"}
+          </Text>
+        </View>
+      ) : (
+        <View style={styles.filterBar}>
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
@@ -261,8 +298,8 @@ export function CatalogScreen({
           {(
             [
               { key: "newest", label: "Newest" },
-              { key: "price_asc", label: "Price â†‘" },
-              { key: "price_desc", label: "Price â†“" },
+              { key: "price_asc", label: "Price ↑" },
+              { key: "price_desc", label: "Price ↓" },
             ] as const
           ).map((opt) => (
             <Pressable
@@ -285,6 +322,7 @@ export function CatalogScreen({
           ))}
         </View>
       </View>
+      )}
 
       <ScrollView
         style={styles.scroll}
@@ -323,132 +361,127 @@ export function CatalogScreen({
             </Text>
           </View>
         ) : (
-          visibleProducts.map((item) => {
-            const price = getApplicablePrice(item, customerType);
-            return (
-              <Pressable
-                key={item.id}
-                onPress={() => onSelectProduct(item)}
-                style={styles.card}
-              >
-                {item.imageUrl &&
-                (item.imageUrl.startsWith("http") ||
-                  item.imageUrl.startsWith("data:image/")) ? (
-                  <Image
-                    source={{ uri: item.imageUrl }}
-                    style={{ width: 64, height: 64, borderRadius: 10, backgroundColor: COLORS.surfaceContainerLow }}
-                    resizeMode="cover"
-                    accessibilityLabel={item.name}
-                  />
-                ) : null}
-                <View style={styles.cardBody}>
-                  <Text style={styles.sku}>{item.sku}</Text>
-                  <Text style={styles.name}>{item.name}</Text>
-                  <View style={styles.priceRow}>
-                    <Text style={styles.price}>{formatINR(price)}</Text>
-                    <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-                      {canViewWholesalePrice(customerType) ? (
-                        <Pressable
-                          onPress={() =>
-                            void openB2BProductWhatsApp({
-                              product: item,
-                              customerType,
-                              supportPhone,
-                              businessName,
-                            })
-                          }
-                          style={{
-                            backgroundColor: "#16A34A",
-                            paddingHorizontal: 9,
-                            paddingVertical: 6,
-                            borderRadius: 8,
-                            alignItems: "center",
-                            justifyContent: "center",
-                          }}
-                          accessibilityLabel={`Ask admin on WhatsApp about ${item.name}`}
-                        >
-                          <FontAwesome5 name="whatsapp" size={14} color="#FFFFFF" />
-                        </Pressable>
-                      ) : null}
-                      {(cartItems.find((c) => c.product.id === item.id)?.quantity ?? 0) > 0 &&
-                      onUpdateCartQty ? (
-                        <View
-                          style={{
-                            flexDirection: "row",
-                            alignItems: "center",
-                            backgroundColor: COLORS.primary,
-                            borderRadius: 8,
-                            height: 30,
-                            paddingHorizontal: 2,
-                          }}
-                        >
+          <View style={styles.grid}>
+            {visibleProducts.map((item) => {
+              const price = getApplicablePrice(item, customerType);
+              return (
+                <Pressable
+                  key={item.id}
+                  onPress={() => onSelectProduct(item)}
+                  style={[styles.card, { width: cardWidth }]}
+                >
+                  <View style={styles.imageBox}>
+                    {item.imageUrl &&
+                    (item.imageUrl.startsWith("http") ||
+                      item.imageUrl.startsWith("data:image/")) ? (
+                      <Image
+                        source={{ uri: item.imageUrl }}
+                        style={styles.cardImage}
+                        resizeMode="contain"
+                        accessibilityLabel={item.name}
+                      />
+                    ) : (
+                      <FontAwesome5 name="microchip" size={24} color={COLORS.outlineVariant} />
+                    )}
+                  </View>
+                  <View style={styles.cardBody}>
+                    <Text style={styles.sku} numberOfLines={1}>{item.id}</Text>
+                    <Text style={styles.name} numberOfLines={2}>{item.name}</Text>
+                    <View style={styles.priceRow}>
+                      <Text style={styles.price}>{formatINR(price)}</Text>
+                      <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
+                        {canViewWholesalePrice(customerType) ? (
                           <Pressable
-                            onPress={() => {
-                              const curr =
-                                cartItems.find((c) => c.product.id === item.id)?.quantity ?? 1;
-                              onUpdateCartQty(item.id, curr - 1);
-                            }}
-                            style={{ paddingHorizontal: 8, height: "100%", justifyContent: "center" }}
-                          >
-                            <Text style={{ color: "#FFFFFF", fontSize: 14, fontWeight: "800" }}>
-                              âˆ’
-                            </Text>
-                          </Pressable>
-                          <Text
+                            onPress={() =>
+                              void openB2BProductWhatsApp({
+                                product: item,
+                                customerType,
+                                supportPhone,
+                                businessName,
+                              })
+                            }
                             style={{
-                              color: "#FFFFFF",
-                              fontSize: 12,
-                              fontWeight: "800",
-                              minWidth: 16,
-                              textAlign: "center",
+                              backgroundColor: "#16A34A",
+                              paddingHorizontal: 8,
+                              paddingVertical: 6,
+                              borderRadius: 8,
+                              alignItems: "center",
+                              justifyContent: "center",
                             }}
+                            accessibilityLabel={`Ask admin on WhatsApp about ${item.name}`}
                           >
-                            {cartItems.find((c) => c.product.id === item.id)?.quantity ?? 0}
-                          </Text>
-                          <Pressable
-                            onPress={() => {
-                              const curr =
-                                cartItems.find((c) => c.product.id === item.id)?.quantity ?? 0;
-                              const next =
-                                item.stockQty > 0
-                                  ? Math.min(item.stockQty, curr + 1)
-                                  : curr + 1;
-                              onUpdateCartQty(item.id, next);
-                            }}
-                            style={{ paddingHorizontal: 8, height: "100%", justifyContent: "center" }}
-                          >
-                            <Text style={{ color: "#FFFFFF", fontSize: 14, fontWeight: "800" }}>
-                              +
-                            </Text>
+                            <FontAwesome5 name="whatsapp" size={13} color="#FFFFFF" />
                           </Pressable>
-                        </View>
-                      ) : (
-                        <Pressable
-                          onPress={() => onAddToCart(item)}
-                          style={styles.addBtn}
-                        >
-                          <Text style={styles.addBtnText}>+ Add</Text>
-                        </Pressable>
-                      )}
+                        ) : null}
+                        {(cartItems.find((c) => c.product.id === item.id)?.quantity ?? 0) > 0 &&
+                        onUpdateCartQty ? (
+                          <View
+                            style={{
+                              flexDirection: "row",
+                              alignItems: "center",
+                              backgroundColor: COLORS.primary,
+                              borderRadius: 8,
+                              height: 30,
+                              paddingHorizontal: 2,
+                            }}
+                          >
+                            <Pressable
+                              onPress={() => {
+                                const curr =
+                                  cartItems.find((c) => c.product.id === item.id)?.quantity ?? 1;
+                                onUpdateCartQty(item.id, curr - 1);
+                              }}
+                              style={{ paddingHorizontal: 7, height: "100%", justifyContent: "center" }}
+                            >
+                              <Text style={{ color: "#FFFFFF", fontSize: 13, fontWeight: "800" }}>
+                                −
+                              </Text>
+                            </Pressable>
+                            <Text
+                              style={{
+                                color: "#FFFFFF",
+                                fontSize: 12,
+                                fontWeight: "800",
+                                minWidth: 14,
+                                textAlign: "center",
+                              }}
+                            >
+                              {cartItems.find((c) => c.product.id === item.id)?.quantity ?? 0}
+                            </Text>
+                            <Pressable
+                              onPress={() => {
+                                const curr =
+                                  cartItems.find((c) => c.product.id === item.id)?.quantity ?? 0;
+                                const next =
+                                  item.stockQty > 0
+                                    ? Math.min(item.stockQty, curr + 1)
+                                    : curr + 1;
+                                onUpdateCartQty(item.id, next);
+                              }}
+                              style={{ paddingHorizontal: 7, height: "100%", justifyContent: "center" }}
+                            >
+                              <Text style={{ color: "#FFFFFF", fontSize: 13, fontWeight: "800" }}>
+                                +
+                              </Text>
+                            </Pressable>
+                          </View>
+                        ) : (
+                          <Pressable
+                            onPress={() => onAddToCart(item)}
+                            style={styles.addBtn}
+                          >
+                            <Text style={styles.addBtnText}>+ Add</Text>
+                          </Pressable>
+                        )}
+                      </View>
                     </View>
                   </View>
-                </View>
-              </Pressable>
-            );
-          })
+                </Pressable>
+              );
+            })}
+          </View>
         )}
       </ScrollView>
-      {onOpenCart ? (
-        <FloatingCartBar
-          itemCount={cartItems.reduce((sum, i) => sum + i.quantity, 0)}
-          totalAmount={cartItems.reduce(
-            (sum, i) => sum + getApplicablePrice(i.product, customerType) * i.quantity,
-            0
-          )}
-          onPress={onOpenCart}
-          bottomOffset={12}
-        />
-      ) : null}
     </SafeAreaView>
   );
 }
@@ -514,7 +547,12 @@ const styles = StyleSheet.create({
   sortChipText: { fontSize: 11, fontWeight: "600", color: COLORS.onSurfaceVariant },
   sortChipTextActive: { color: COLORS.onPrimaryContainer, fontWeight: "700" },
   scroll: { flex: 1 },
-  scrollContent: { padding: 16, gap: 12 },
+  scrollContent: { padding: 14, gap: 12 },
+  grid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 10,
+  },
   emptyCard: {
     backgroundColor: COLORS.surface,
     borderRadius: 16,
@@ -533,14 +571,29 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: COLORS.surface,
-    borderRadius: 14,
-    padding: 14,
+    borderRadius: 12,
+    padding: 10,
     borderWidth: 1,
     borderColor: COLORS.outlineVariant,
+    justifyContent: "space-between",
   },
-  cardBody: { gap: 4 },
-  sku: { fontSize: 11, fontWeight: "700", color: COLORS.primary },
-  name: { fontSize: 15, fontWeight: "700", color: COLORS.onSurface },
+  imageBox: {
+    width: "100%",
+    height: 112,
+    borderRadius: 10,
+    backgroundColor: "#FFFFFF",
+    alignItems: "center",
+    justifyContent: "center",
+    marginBottom: 8,
+    overflow: "hidden",
+  },
+  cardImage: {
+    width: "100%",
+    height: "100%",
+  },
+  cardBody: { gap: 4, flex: 1, justifyContent: "space-between" },
+  sku: { ...TYPOGRAPHY.meta, fontSize: 10.5, color: COLORS.primary },
+  name: { ...TYPOGRAPHY.cardTitle, color: COLORS.onSurface },
   compat: { fontSize: 12, color: COLORS.onSurfaceVariant },
   priceRow: {
     marginTop: 8,
@@ -548,7 +601,7 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "space-between",
   },
-  price: { fontSize: 16, fontWeight: "800", color: COLORS.onSurface },
+  price: { ...TYPOGRAPHY.price, fontSize: 15, color: COLORS.onSurface },
   addBtn: {
     backgroundColor: COLORS.primaryContainer,
     paddingHorizontal: 12,

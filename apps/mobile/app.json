@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "VRShop1",
+    "name": "VR Mall",
     "slug": "vrshop1",
     "version": "1.0.0",
     "orientation": "portrait",
@@ -25,8 +25,8 @@
       [
         "expo-image-picker",
         {
-          "photosPermission": "Allow VRShop1 to access your photos to upload business documents and shop images.",
-          "cameraPermission": "Allow VRShop1 to use the camera to capture business documents and shop images."
+          "photosPermission": "Allow VR Mall to access your photos to upload business documents and shop images.",
+          "cameraPermission": "Allow VR Mall to use the camera to capture business documents and shop images."
         }
       ]
     ]

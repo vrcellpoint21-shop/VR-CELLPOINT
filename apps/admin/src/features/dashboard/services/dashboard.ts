@@ -45,7 +45,6 @@ export interface RecentOrderRow {
 export interface LowStockAlertItem {
   id: string;
   name: string;
-  sku: string;
   availableStock: number;
 }
 

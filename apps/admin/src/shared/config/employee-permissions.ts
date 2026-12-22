@@ -314,3 +314,92 @@ export const READ_ONLY_EMPLOYEE_PERMISSION_CODES: string[] =
   EMPLOYEE_PERMISSION_MODULES.flatMap((m) =>
     m.actions.filter((a) => a.kind === "read").map((a) => a.code)
   );
+
+export interface EmployeeRolePreset {
+  key: string;
+  label: string;
+  description: string;
+  permissions: string[];
+}
+
+export const EMPLOYEE_ROLE_PRESETS: EmployeeRolePreset[] = [
+  {
+    key: "order_manager",
+    label: "Order & Dispatch Manager",
+    description: "Manage orders, dispatch queue, returns, and view payments",
+    permissions: [
+      "dashboard.read",
+      "customers.read",
+      "orders.read",
+      "orders.write",
+      "returns.read",
+      "returns.write",
+      "payments.read",
+    ],
+  },
+  {
+    key: "inventory_manager",
+    label: "Inventory Manager",
+    description: "View catalog and manage stock movements and adjustments",
+    permissions: [
+      "dashboard.read",
+      "products.read",
+      "inventory.read",
+      "inventory.write",
+    ],
+  },
+  {
+    key: "catalog_manager",
+    label: "Catalog & Pricing Manager",
+    description: "Manage categories, brands, products, and pricing",
+    permissions: [
+      "dashboard.read",
+      "categories.read",
+      "categories.write",
+      "brands.read",
+      "brands.write",
+      "products.read",
+      "products.write",
+      "pricing.read",
+      "pricing.write",
+    ],
+  },
+  {
+    key: "b2b_verifier",
+    label: "B2B Verification Officer",
+    description: "Review and approve/reject B2B customer applications",
+    permissions: [
+      "dashboard.read",
+      "customers.read",
+      "customers.write",
+      "b2b.read",
+      "b2b.write",
+    ],
+  },
+  {
+    key: "support_executive",
+    label: "Support & RMA Executive",
+    description: "Handle customer support tickets, orders, and returns",
+    permissions: [
+      "dashboard.read",
+      "customers.read",
+      "orders.read",
+      "returns.read",
+      "returns.write",
+      "support.read",
+      "support.write",
+    ],
+  },
+  {
+    key: "read_only",
+    label: "Read-Only Viewer",
+    description: "View-only access across modules",
+    permissions: READ_ONLY_EMPLOYEE_PERMISSION_CODES,
+  },
+  {
+    key: "full_staff",
+    label: "Full Store Operations",
+    description: "All operational module permissions",
+    permissions: ALL_EMPLOYEE_PERMISSION_CODES,
+  },
+];

@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 import { getBottomBarPadding } from "../../../shared/utils/safe-area";
+import { useKeyboardHeight } from "../../../shared/hooks/useKeyboardVisible";
 import { COLORS } from "../../../shared/theme/colors";
 
 interface ReturnRequestScreenProps {
@@ -31,6 +32,7 @@ export function ReturnRequestScreen({
   onSubmitReturn,
 }: ReturnRequestScreenProps) {
   const insets = useSafeAreaInsets();
+  const keyboardHeight = useKeyboardHeight();
   const [reason, setReason] = useState(REASONS[0]);
   const [notes, setNotes] = useState("");
 
@@ -46,7 +48,16 @@ export function ReturnRequestScreen({
         </View>
       </View>
 
-      <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={[
+          styles.scrollContent,
+          keyboardHeight > 0 && { paddingBottom: keyboardHeight + 32 },
+        ]}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="none"
+        showsVerticalScrollIndicator={false}
+      >
         <View style={styles.summaryCard}>
           <View style={styles.summaryHeader}>
             <Text style={styles.summaryTitle}>Order #{orderNumber}</Text>
@@ -75,7 +86,7 @@ export function ReturnRequestScreen({
                     active && styles.reasonTextActive,
                   ]}
                 >
-                  {active ? "â— " : "â—‹ "}
+                  {active ? "● " : "○ "}
                   {r}
                 </Text>
               </Pressable>

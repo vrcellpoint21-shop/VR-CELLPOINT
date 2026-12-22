@@ -29,8 +29,8 @@ interface OrderDetailPayload {
     createdAt: string;
     items: Array<{
       id: string;
+      productId: string;
       productNameSnapshot: string;
-      skuSnapshot: string;
       quantity: number;
       unitPrice: number;
       totalPrice: number;
@@ -102,11 +102,11 @@ export function OrderDetailsView({ orderId }: { orderId: string }) {
     const rows = order.items
       .map(
         (i) =>
-          `${i.skuSnapshot} | ${i.productNameSnapshot} | Qty: ${i.quantity} | Unit: ${formatINR(i.unitPrice)} | Total: ${formatINR(i.totalPrice)}`
+          `${i.productId} | ${i.productNameSnapshot} | Qty: ${i.quantity} | Unit: ${formatINR(i.unitPrice)} | Total: ${formatINR(i.totalPrice)}`
       )
       .join("\n");
     const content = [
-      `VRShop1 (VRShop1) â€” GST TAX INVOICE`,
+      `VR Mall (VR Mall) — GST TAX INVOICE`,
       `Order #: ${order.orderNumber}`,
       `Date: ${new Date(order.createdAt).toLocaleString()}`,
       `Status: ${order.status} | Payment: ${order.paymentStatus}`,
@@ -178,7 +178,7 @@ export function OrderDetailsView({ orderId }: { orderId: string }) {
               href="/orders"
               className="rounded-lg border border-outline-variant bg-surface px-3.5 py-2 text-xs font-semibold text-on-surface hover:border-primary"
             >
-              â† Back to Orders
+              ← Back to Orders
             </Link>
           </div>
         </div>
@@ -213,7 +213,7 @@ export function OrderDetailsView({ orderId }: { orderId: string }) {
                 <table className="w-full border-collapse text-left text-sm">
                   <thead className="border-b border-outline-variant text-xs text-on-surface-variant">
                     <tr>
-                      <th className="py-2">SKU</th>
+                      <th className="py-2">Product ID</th>
                       <th className="py-2">Product</th>
                       <th className="py-2">Qty</th>
                       <th className="py-2">Unit</th>
@@ -224,7 +224,7 @@ export function OrderDetailsView({ orderId }: { orderId: string }) {
                     {order.items.map((item) => (
                       <tr key={item.id}>
                         <td className="py-2.5 font-mono text-xs text-primary">
-                          {item.skuSnapshot}
+                          {item.productId}
                         </td>
                         <td className="py-2.5 font-medium">
                           {item.productNameSnapshot}

@@ -1,6 +1,7 @@
 import FontAwesome5 from "@expo/vector-icons/FontAwesome5";
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
+  ActivityIndicator,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -8,6 +9,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { getApiBaseUrl } from "../../../shared/api/client";
 import { COLORS } from "../../../shared/theme/colors";
 
 type ContentType = "terms" | "privacy" | "warranty";
@@ -21,89 +23,108 @@ export function TermsPrivacyWarrantyScreen({
   initialType = "terms",
   onBack,
 }: TermsPrivacyWarrantyScreenProps) {
-  const [selectedType, setSelectedType] = useState<ContentType>(initialType);
+  const [selectedType, setSelectedType] = useState<ContentType>(
+    initialType === "privacy" ? "terms" : initialType
+  );
+  const [returnPolicyTerms, setReturnPolicyTerms] = useState<string>(
+    "Damaged, defective, or incorrect items may be returned or replaced within 7 days of delivery, subject to inspection in original packaging. Approved refunds are processed within 3–5 business days."
+  );
+  const [loadingPolicies, setLoadingPolicies] = useState(false);
+
+  useEffect(() => {
+    const apiBase = getApiBaseUrl();
+    if (!apiBase) return;
+    let active = true;
+    setLoadingPolicies(true);
+    fetch(`${apiBase}/api/mobile/policies`, { cache: "no-store" })
+      .then(async (res) => {
+        if (!res.ok) return;
+        const json = (await res.json()) as {
+          returnPolicyTerms?: string;
+        };
+        if (!active) return;
+        if (typeof json.returnPolicyTerms === "string" && json.returnPolicyTerms.trim()) {
+          setReturnPolicyTerms(json.returnPolicyTerms.trim());
+        }
+      })
+      .catch(() => undefined)
+      .finally(() => {
+        if (active) setLoadingPolicies(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const renderTermsContent = () => (
     <View style={styles.contentSection}>
-      <Text style={styles.sectionTitle}>Terms & Conditions</Text>
-      <Text style={styles.lastUpdated}>Last updated: January 2024</Text>
+      <Text style={styles.sectionTitle}>Terms &amp; Conditions</Text>
+      <Text style={styles.lastUpdated}>Last updated: December 2026</Text>
 
       <View style={styles.section}>
         <Text style={styles.heading}>1. Acceptance of Terms</Text>
         <Text style={styles.paragraph}>
-          By accessing and using VRShop1 mobile app, you accept and agree to be
-          bound by these Terms and Conditions. If you do not agree to these terms,
-          please do not use our services.
+          By accessing and shopping through our mobile application, you agree to
+          be bound by these Terms and Conditions. If you do not agree, please
+          discontinue use of the app.
         </Text>
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.heading}>2. Use of Service</Text>
+        <Text style={styles.heading}>2. Account &amp; Eligibility</Text>
         <Text style={styles.paragraph}>
-          You agree to use the app only for lawful purposes and in accordance with
-          these Terms. You must not use the app:
-        </Text>
-        <Text style={styles.listItem}>
-          ⬢ To violate any applicable local, state, or national law
-        </Text>
-        <Text style={styles.listItem}>
-          ⬢ To transmit any false, misleading, or inaccurate information
-        </Text>
-        <Text style={styles.listItem}>
-          ⬢ To interfere with or disrupt the app or servers
+          You are responsible for maintaining the confidentiality of your account
+          credentials and for all orders and activities placed through your
+          account.
         </Text>
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.heading}>3. Account Registration</Text>
+        <Text style={styles.heading}>3. Product Information &amp; Pricing</Text>
         <Text style={styles.paragraph}>
-          To access certain features, you must register an account. You are
-          responsible for maintaining the confidentiality of your account credentials
-          and for all activities under your account.
+          All prices, offers, and product availability are subject to change
+          without prior notice. In the event of an inadvertent pricing or stock
+          error, we reserve the right to cancel or adjust the order and notify
+          you promptly.
         </Text>
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.heading}>4. Product Information & Pricing</Text>
+        <Text style={styles.heading}>4. Orders &amp; Payments</Text>
         <Text style={styles.paragraph}>
-          We strive to provide accurate product information and pricing. However, we
-          do not warrant that product descriptions, pricing, or other content is
-          accurate, complete, or error-free. We reserve the right to correct errors
-          and change prices without notice.
+          Orders are confirmed upon successful payment authorization or Cash on
+          Delivery confirmation. Approved business (B2B) accounts may also use
+          assigned credit terms where applicable.
         </Text>
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.heading}>5. Payment Terms</Text>
+        <Text style={styles.heading}>5. Shipping &amp; Delivery</Text>
         <Text style={styles.paragraph}>
-          All payments must be made through the approved payment methods. For B2B
-          accounts with credit facility, payment terms will be specified in your
-          account agreement.
+          Estimated delivery timelines vary by pin code and courier availability.
+          Tracking details are available in the Orders section once dispatched.
         </Text>
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.heading}>6. Returns & Refunds</Text>
+        <Text style={styles.heading}>6. Returns, Replacements &amp; Refunds</Text>
+        <Text style={styles.paragraph}>{returnPolicyTerms}</Text>
+      </View>
+
+      <View style={styles.section}>
+        <Text style={styles.heading}>7. Permitted Use</Text>
         <Text style={styles.paragraph}>
-          Please refer to our Return Policy for details on returns, exchanges, and
-          refunds. Defective products may be returned within 7 days of delivery.
+          You agree not to misuse the application, submit false information, or
+          interfere with platform operations or security.
         </Text>
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.heading}>7. Limitation of Liability</Text>
+        <Text style={styles.heading}>8. Limitation of Liability</Text>
         <Text style={styles.paragraph}>
-          VRShop1 shall not be liable for any indirect, incidental, special, or
-          consequential damages arising from your use of the app or products purchased
-          through it.
-        </Text>
-      </View>
-
-      <View style={styles.section}>
-        <Text style={styles.heading}>8. Termination</Text>
-        <Text style={styles.paragraph}>
-          We may terminate or suspend your account immediately, without prior notice,
-          for any breach of these Terms.
+          Our liability for any product purchased is limited to replacement,
+          repair, or refund of the purchase price as applicable under our return
+          and warranty policies.
         </Text>
       </View>
     </View>
@@ -198,91 +219,24 @@ export function TermsPrivacyWarrantyScreen({
 
   const renderWarrantyContent = () => (
     <View style={styles.contentSection}>
-      <Text style={styles.sectionTitle}>Warranty Policy</Text>
-      <Text style={styles.lastUpdated}>Last updated: January 2024</Text>
+      <Text style={styles.sectionTitle}>Return &amp; Refund Policy</Text>
+      <Text style={styles.lastUpdated}>Managed by Store Admin</Text>
 
       <View style={styles.section}>
-        <Text style={styles.heading}>1. Warranty Coverage</Text>
-        <Text style={styles.paragraph}>
-          All mobile spare parts sold by VRShop1 come with manufacturer warranty
-          as specified on each product page. Standard warranty periods:
-        </Text>
-        <Text style={styles.listItem}>⬢ Displays: 6 months</Text>
-        <Text style={styles.listItem}>⬢ Batteries: 3 months</Text>
-        <Text style={styles.listItem}>⬢ Other components: 3-6 months</Text>
+        <Text style={styles.heading}>1. Return &amp; Refund Policy</Text>
+        <Text style={styles.paragraph}>{returnPolicyTerms}</Text>
       </View>
 
       <View style={styles.section}>
-        <Text style={styles.heading}>2. What's Covered</Text>
-        <Text style={styles.paragraph}>
-          The warranty covers manufacturing defects and malfunctions under normal use,
-          including:
-        </Text>
-        <Text style={styles.listItem}>⬢ Component failure due to defects</Text>
-        <Text style={styles.listItem}>⬢ Poor quality materials</Text>
-        <Text style={styles.listItem}>⬢ Manufacturing flaws</Text>
-      </View>
-
-      <View style={styles.section}>
-        <Text style={styles.heading}>3. What's Not Covered</Text>
-        <Text style={styles.paragraph}>
-          The warranty does not cover:
-        </Text>
-        <Text style={styles.listItem}>⬢ Physical damage or mishandling</Text>
-        <Text style={styles.listItem}>⬢ Water damage or liquid exposure</Text>
-        <Text style={styles.listItem}>⬢ Improper installation</Text>
-        <Text style={styles.listItem}>⬢ Wear and tear from normal use</Text>
-        <Text style={styles.listItem}>⬢ Unauthorized repairs or modifications</Text>
-        <Text style={styles.listItem}>⬢ Damage during shipping (after delivery)</Text>
-      </View>
-
-      <View style={styles.section}>
-        <Text style={styles.heading}>4. Warranty Claims Process</Text>
-        <Text style={styles.paragraph}>
-          To file a warranty claim:
+        <Text style={styles.heading}>2. How to Raise a Claim</Text>
+        <Text style={styles.listItem}>
+          1. Open Help &amp; RMA Support from your Account or Orders screen
         </Text>
         <Text style={styles.listItem}>
-          1. Contact support with order number and issue description
+          2. Tap New RMA Claim and enter your order number and Product ID
         </Text>
-        <Text style={styles.listItem}>2. Provide photos/videos of the defect</Text>
-        <Text style={styles.listItem}>3. Ship the product back (if requested)</Text>
         <Text style={styles.listItem}>
-          4. Receive replacement or refund within 7-10 business days
-        </Text>
-      </View>
-
-      <View style={styles.section}>
-        <Text style={styles.heading}>5. Installation Warranty</Text>
-        <Text style={styles.paragraph}>
-          We recommend professional installation. If you choose self-installation, the
-          warranty remains valid only if the product is installed correctly following
-          provided guidelines.
-        </Text>
-      </View>
-
-      <View style={styles.section}>
-        <Text style={styles.heading}>6. Return Shipping</Text>
-        <Text style={styles.paragraph}>
-          For valid warranty claims, we provide prepaid return shipping labels. For
-          claims determined to be non-warranty issues, the customer bears return
-          shipping costs.
-        </Text>
-      </View>
-
-      <View style={styles.section}>
-        <Text style={styles.heading}>7. Extended Warranty</Text>
-        <Text style={styles.paragraph}>
-          Extended warranty plans are available for select products at checkout.
-          Contact sales for B2B bulk warranty options.
-        </Text>
-      </View>
-
-      <View style={styles.section}>
-        <Text style={styles.heading}>8. Disclaimer</Text>
-        <Text style={styles.paragraph}>
-          This warranty is in lieu of all other warranties, express or implied. Our
-          liability is limited to repair, replacement, or refund of the product
-          purchase price.
+          3. Attach defect details so our team can schedule pickup and replacement or refund
         </Text>
       </View>
     </View>
@@ -300,9 +254,8 @@ export function TermsPrivacyWarrantyScreen({
       {/* Tab Selector */}
       <View style={styles.tabsRow}>
         {[
-          { key: "terms" as ContentType, label: "Terms" },
-          { key: "privacy" as ContentType, label: "Privacy" },
-          { key: "warranty" as ContentType, label: "Warranty" },
+          { key: "terms" as ContentType, label: "Terms & Conditions" },
+          { key: "warranty" as ContentType, label: "Return & Refund Policy" },
         ].map((tab) => {
           const active = selectedType === tab.key;
           return (
@@ -326,8 +279,12 @@ export function TermsPrivacyWarrantyScreen({
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
+        {loadingPolicies ? (
+          <View style={{ paddingVertical: 12, alignItems: "center" }}>
+            <ActivityIndicator size="small" color={COLORS.primary} />
+          </View>
+        ) : null}
         {selectedType === "terms" && renderTermsContent()}
-        {selectedType === "privacy" && renderPrivacyContent()}
         {selectedType === "warranty" && renderWarrantyContent()}
 
         {/* Contact Card */}
@@ -335,7 +292,7 @@ export function TermsPrivacyWarrantyScreen({
           <Text style={styles.contactTitle}>Questions or Concerns?</Text>
           <Text style={styles.contactText}>
             If you have any questions about these policies, please contact our support
-            team at support@VRShop1.com or call +91-XXXX-XXXXXX.
+            team at support@VR Mall.com or call +91-XXXX-XXXXXX.
           </Text>
         </View>
       </ScrollView>

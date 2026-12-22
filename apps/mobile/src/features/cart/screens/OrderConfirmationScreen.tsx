@@ -20,7 +20,7 @@ export function OrderConfirmationScreen({
         <View style={styles.stack}>
           <View style={styles.heroCard}>
             <View style={styles.checkCircle}>
-              <Text style={styles.checkGlyph}>âœ“</Text>
+              <Text style={styles.checkGlyph}>✓</Text>
             </View>
             <View style={styles.statusPill}>
               <Text style={styles.statusPillText}>Order Placed</Text>

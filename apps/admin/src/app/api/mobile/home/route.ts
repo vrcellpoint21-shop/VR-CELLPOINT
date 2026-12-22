@@ -4,6 +4,7 @@ import { prisma } from "@/shared/db/prisma";
 import { verifyCustomerToken } from "@/shared/security/auth-security";
 import { filterWholesalePriceForCustomer } from "@/features/catalog/services/catalog";
 import { DEFAULT_APP_SETTINGS } from "@/shared/config/settings";
+import { resolveAbsoluteMediaUrl } from "@/shared/utils/media-url";
 
 export async function GET(request: Request) {
   try {
@@ -36,7 +37,7 @@ export async function GET(request: Request) {
       }
     }
 
-    const [banners, categories, mobileBrands, spareBrands, products, bannerPlacementSetting, platformConfigSetting] =
+    const [banners, categories, mobileBrands, spareBrands, products, bannerPlacementSetting, platformConfigSetting, mobileBrandImageRows, spareBrandImageRows, homeTopBrandsSetting] =
       await Promise.all([
         prisma.banner.findMany({
           where: { isActive: true },
@@ -51,7 +52,6 @@ export async function GET(request: Request) {
         prisma.mobileBrand.findMany({
           where: { isActive: true },
           orderBy: { name: "asc" },
-          take: 24,
         }),
         prisma.brand.findMany({
           where: { isActive: true },
@@ -82,7 +82,7 @@ export async function GET(request: Request) {
             },
           },
           orderBy: { createdAt: "desc" },
-          take: 24,
+          take: 100,
         }),
         prisma.appSetting.findUnique({
           where: { key: "banner_placements" },
@@ -90,6 +90,20 @@ export async function GET(request: Request) {
         }),
         prisma.appSetting.findUnique({
           where: { key: "platform_config" },
+          select: { value: true },
+        }),
+        prisma
+          .$queryRawUnsafe<Array<{ id: string; mobileImageUrl: string | null }>>(
+            `SELECT id, "mobileImageUrl" FROM "MobileBrand"`
+          )
+          .catch(() => [] as Array<{ id: string; mobileImageUrl: string | null }>),
+        prisma
+          .$queryRawUnsafe<Array<{ id: string; mobileImageUrl: string | null }>>(
+            `SELECT id, "mobileImageUrl" FROM "Brand"`
+          )
+          .catch(() => [] as Array<{ id: string; mobileImageUrl: string | null }>),
+        prisma.appSetting.findUnique({
+          where: { key: "home_top_brands" },
           select: { value: true },
         }),
       ]);
@@ -130,7 +144,6 @@ export async function GET(request: Request) {
       return {
         id: p.id,
         name: p.name,
-        sku: p.sku,
         description: p.description ?? "",
         brand: p.brand.name,
         category: p.category.name,
@@ -139,8 +152,10 @@ export async function GET(request: Request) {
         ...(typeof wholesale === "number" ? { wholesalePrice: wholesale } : {}),
         mrp: p.mrp ? Number(p.mrp) : undefined,
         stockQty: p.inventory?.quantity ?? 0,
-        imageUrl: p.images[0]?.url ?? undefined,
-        imageUrls: p.images.map((img) => img.url),
+        imageUrl: resolveAbsoluteMediaUrl(p.images[0]?.url, request.url) ?? undefined,
+        imageUrls: p.images
+          .map((img) => resolveAbsoluteMediaUrl(img.url, request.url))
+          .filter((u): u is string => Boolean(u)),
         isBestSeller: p.isBestSeller,
         isNewArrival: p.isNewArrival,
         badgeText:
@@ -155,8 +170,28 @@ export async function GET(request: Request) {
       };
     };
 
+    const isSpecFlagTrue = (p: (typeof products)[number], key: string) => {
+      if (
+        !p.specifications ||
+        typeof p.specifications !== "object" ||
+        Array.isArray(p.specifications)
+      ) {
+        return false;
+      }
+      const val = (p.specifications as Record<string, unknown>)[key];
+      return val === true || val === "true";
+    };
+
     const flaggedBestSellers = products.filter((p) => p.isBestSeller);
     const flaggedNewArrivals = products.filter((p) => p.isNewArrival);
+    const bestDealsToday = products
+      .filter((p) => isSpecFlagTrue(p, "isBestDealToday"))
+      .slice(0, 12)
+      .map(mapProduct);
+    const offersOfTheDay = products
+      .filter((p) => isSpecFlagTrue(p, "isOfferOfTheDay"))
+      .slice(0, 12)
+      .map(mapProduct);
     const bestSellers = (
       flaggedBestSellers.length > 0 ? flaggedBestSellers : products
     )
@@ -175,9 +210,25 @@ export async function GET(request: Request) {
       spareBrands.map((b) => [b.name.trim().toLowerCase(), b.logoUrl])
     );
 
+    const spareMobileImageById = new Map(
+      spareBrandImageRows.map((r) => [r.id, r.mobileImageUrl])
+    );
+    const spareMobileImageBySlug = new Map(
+      spareBrands.map((b) => [b.slug.toLowerCase(), spareMobileImageById.get(b.id) ?? null])
+    );
+    const spareMobileImageByName = new Map(
+      spareBrands.map((b) => [
+        b.name.trim().toLowerCase(),
+        spareMobileImageById.get(b.id) ?? null,
+      ])
+    );
+
+    const mobileImageById = new Map(
+      mobileBrandImageRows.map((r) => [r.id, r.mobileImageUrl])
+    );
     const mergedBrandsMap = new Map<
       string,
-      { id: string; name: string; logoUrl: string | null }
+      { id: string; name: string; logoUrl: string | null; mobileImageUrl: string | null }
     >();
     for (const mb of mobileBrands) {
       const resolvedLogo =
@@ -185,56 +236,85 @@ export async function GET(request: Request) {
         spareLogoBySlug.get(mb.slug.toLowerCase()) ??
         spareLogoByName.get(mb.name.trim().toLowerCase()) ??
         null;
+      const resolvedMobileImage =
+        spareMobileImageBySlug.get(mb.slug.toLowerCase()) ??
+        spareMobileImageByName.get(mb.name.trim().toLowerCase()) ??
+        mobileImageById.get(mb.id) ??
+        null;
       mergedBrandsMap.set(mb.name.trim().toLowerCase(), {
         id: mb.id,
         name: mb.name,
         logoUrl: resolvedLogo,
+        mobileImageUrl: resolvedMobileImage,
       });
     }
     for (const sb of spareBrands) {
       const key = sb.name.trim().toLowerCase();
-      if (!mergedBrandsMap.has(key) && sb.logoUrl) {
+      if (!mergedBrandsMap.has(key)) {
         mergedBrandsMap.set(key, {
           id: sb.id,
           name: sb.name,
           logoUrl: sb.logoUrl,
+          mobileImageUrl: spareMobileImageById.get(sb.id) ?? null,
         });
       }
     }
-    const mergedBrands = Array.from(mergedBrandsMap.values());
+
+    const configuredHomeIds =
+      homeTopBrandsSetting?.value &&
+      typeof homeTopBrandsSetting.value === "object" &&
+      "brandIds" in homeTopBrandsSetting.value &&
+      Array.isArray((homeTopBrandsSetting.value as { brandIds?: unknown }).brandIds)
+        ? (homeTopBrandsSetting.value as { brandIds: unknown[] }).brandIds.filter(
+            (id): id is string => typeof id === "string"
+          )
+        : [];
+    const spareBrandNameById = new Map(
+      spareBrands.map((b) => [b.id, b.name.trim().toLowerCase()])
+    );
+    const homeOrderByKey = new Map<string, number>();
+    configuredHomeIds.forEach((id, idx) => {
+      const nameKey = spareBrandNameById.get(id);
+      if (nameKey && !homeOrderByKey.has(nameKey)) {
+        homeOrderByKey.set(nameKey, idx);
+      }
+    });
+
+    const mergedBrands = Array.from(mergedBrandsMap.values()).sort((a, b) => {
+      const aIdx = homeOrderByKey.get(a.name.trim().toLowerCase());
+      const bIdx = homeOrderByKey.get(b.name.trim().toLowerCase());
+      if (aIdx !== undefined && bIdx !== undefined) return aIdx - bIdx;
+      if (aIdx !== undefined) return -1;
+      if (bIdx !== undefined) return 1;
+      return a.name.localeCompare(b.name);
+    });
 
     return NextResponse.json({
-      banners:
-        banners.length > 0
-          ? banners.map((b) => ({
-              id: b.id,
-              badge: b.badgeText ?? "VRShop1",
-              title: b.title,
-              subtitle: b.subtitle ?? "",
-              imageUrl: b.imageUrl,
-              placement: bannerPlacements[b.id] ?? "HERO_CAROUSEL",
-              targetType: b.targetType,
-              targetValue: b.targetValue,
-              ctaLabel: "Browse Catalog",
-            }))
-          : [
-              {
-                id: "default-welcome",
-                badge: "GENUINE SPARES",
-                title: "Quality Mobile Spare Parts",
-                subtitle: "OEM-grade displays, batteries & boards with fast dispatch",
-                placement: "HERO_CAROUSEL",
-                ctaLabel: "Browse Catalog",
-              },
-            ],
+      banners: banners.map((b) => ({
+        id: b.id,
+        badge: b.badgeText ?? "VR Mall",
+        title: b.title,
+        subtitle: b.subtitle ?? "",
+        imageUrl: resolveAbsoluteMediaUrl(b.imageUrl, request.url),
+        placement: bannerPlacements[b.id] ?? "HERO_CAROUSEL",
+        targetType: b.targetType,
+        targetValue: b.targetValue,
+        ctaLabel: "Browse Catalog",
+      })),
       categories: categories.map((c) => ({
         id: c.id,
         name: c.name,
-        imageUrl: c.imageUrl,
+        imageUrl: resolveAbsoluteMediaUrl(c.imageUrl, request.url),
         iconName: "smartphone",
         accentBg: "#DBEAFE",
       })),
-      brands: mergedBrands,
+      brands: mergedBrands.map((b) => ({
+        ...b,
+        logoUrl: resolveAbsoluteMediaUrl(b.logoUrl, request.url),
+        mobileImageUrl: resolveAbsoluteMediaUrl(b.mobileImageUrl, request.url),
+      })),
+      bestDealsToday,
+      offersOfTheDay,
       bestSellers,
       newArrivals,
       recentlyViewed: [],

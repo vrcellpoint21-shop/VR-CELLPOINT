@@ -24,6 +24,8 @@ services:
         condition: service_healthy
     env_file:
       - .env
+    volumes:
+      - vrshop1_uploads:/app/storage/uploads
     networks:
       - internal
       - hostedapps_default
@@ -42,6 +44,7 @@ services:
 
 volumes:
   vrshop1_pgdata:
+  vrshop1_uploads:
 
 networks:
   internal:

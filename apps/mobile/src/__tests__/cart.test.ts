@@ -4,9 +4,8 @@ import { HomeProductCard } from "../features/home/services/home";
 
 describe("VRShop1 Mobile Cart & Checkout Helpers", () => {
   const sampleProduct: HomeProductCard = {
-    id: "p1",
+    id: "VR-SAM-DSP-00001",
     name: "Galaxy S23 Ultra Display",
-    sku: "VP-S23U-DSP",
     brand: "Samsung",
     category: "Displays",
     compatibility: "Galaxy S23 Ultra",

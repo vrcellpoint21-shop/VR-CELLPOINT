@@ -15,8 +15,9 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { getBottomBarPadding } from "../../../shared/utils/safe-area";
 import { getApiBaseUrl } from "../../../shared/api/client";
 import { COLORS } from "../../../shared/theme/colors";
+import { CustomerType, canViewWholesalePrice } from "../../auth/services/auth";
 
-// â”€â”€â”€ Types â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Types ────────────────────────────────────────────────────────────────────
 
 interface SupportTicket {
   id: string;
@@ -25,7 +26,7 @@ interface SupportTicket {
   category: string;
   status: "OPEN" | "RMA_APPROVED" | "RESOLVED";
   orderNumber: string;
-  sku: string;
+  productId: string;
   createdAtLabel: string;
   latestMessage: string;
   pickupInfo?: string;
@@ -33,11 +34,12 @@ interface SupportTicket {
 
 interface HelpSupportScreenProps {
   accessToken?: string;
+  customerType?: CustomerType;
   onBack: () => void;
   onOpenReturnRequest?: () => void;
 }
 
-// â”€â”€â”€ Status pill â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Status pill ─────────────────────────────────────────────────────────────
 
 const STATUS_CONFIG: Record<
   SupportTicket["status"],
@@ -74,11 +76,13 @@ const pillStyles = StyleSheet.create({
   text: { fontSize: 11, fontWeight: "700" },
 });
 
-// â”€â”€â”€ New ticket modal (inline sheet) â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── New ticket modal (inline sheet) ─────────────────────────────────────────
 
 interface NewTicketSheetProps {
   accessToken?: string;
   apiBase: string;
+  isB2B?: boolean;
+  initialCategory?: "RMA" | "GST" | null;
   onCreated: (ticket: SupportTicket) => void;
   onClose: () => void;
 }
@@ -86,13 +90,21 @@ interface NewTicketSheetProps {
 function NewTicketSheet({
   accessToken,
   apiBase,
+  isB2B = false,
+  initialCategory = null,
   onCreated,
   onClose,
 }: NewTicketSheetProps) {
-  const [category, setCategory] = useState<"RMA Claim" | "GST Invoice" | "General">("RMA Claim");
+  const [category, setCategory] = useState<"RMA Claim" | "GST Invoice" | "General">(
+    initialCategory === "GST" && isB2B
+      ? "GST Invoice"
+      : initialCategory === "RMA"
+      ? "RMA Claim"
+      : "RMA Claim"
+  );
   const [title, setTitle] = useState("");
   const [orderNumber, setOrderNumber] = useState("");
-  const [sku, setSku] = useState("");
+  const [productId, setProductId] = useState("");
   const [message, setMessage] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -101,7 +113,7 @@ function NewTicketSheet({
     setError(null);
     if (title.trim().length < 5) { setError("Give a brief title (at least 5 chars)."); return; }
     if (orderNumber.trim().length < 2) { setError("Enter your order number."); return; }
-    if (sku.trim().length < 2) { setError("Enter the product SKU."); return; }
+    if (productId.trim().length < 2) { setError("Enter the Product ID."); return; }
     if (message.trim().length < 10) { setError("Describe your issue in at least 10 characters."); return; }
 
     setSubmitting(true);
@@ -113,7 +125,7 @@ function NewTicketSheet({
             "Content-Type": "application/json",
             Authorization: `Bearer ${accessToken}`,
           },
-          body: JSON.stringify({ category, title, orderNumber, sku, message }),
+          body: JSON.stringify({ category, title, orderNumber, productId, message }),
         });
         const json = (await res.json()) as { ticket?: SupportTicket; error?: string };
         if (!res.ok) { setError(json.error ?? "Unable to submit ticket."); return; }
@@ -127,7 +139,7 @@ function NewTicketSheet({
         category,
         status: "OPEN",
         orderNumber: orderNumber.trim(),
-        sku: sku.trim(),
+        productId: productId.trim(),
         createdAtLabel: "Just now",
         latestMessage: message.trim(),
       });
@@ -146,13 +158,13 @@ function NewTicketSheet({
       <View style={sheetStyles.sheet}>
         <ScrollView
           keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="on-drag"
+          keyboardDismissMode="none"
           showsVerticalScrollIndicator={false}
         >
           <View style={sheetStyles.sheetHeader}>
             <Text style={sheetStyles.sheetTitle}>New Support Request</Text>
             <Pressable onPress={onClose} style={sheetStyles.closeBtn} accessibilityLabel="Close">
-              <Text style={sheetStyles.closeGlyph}>âœ•</Text>
+              <Text style={sheetStyles.closeGlyph}>✕</Text>
             </Pressable>
           </View>
 
@@ -164,7 +176,10 @@ function NewTicketSheet({
 
           <Text style={sheetStyles.label}>Category</Text>
           <View style={sheetStyles.catRow}>
-            {(["RMA Claim", "GST Invoice", "General"] as const).map((c) => (
+            {(isB2B
+              ? (["RMA Claim", "GST Invoice", "General"] as const)
+              : (["RMA Claim", "General"] as const)
+            ).map((c) => (
               <Pressable
                 key={c}
                 onPress={() => setCategory(c)}
@@ -183,7 +198,7 @@ function NewTicketSheet({
           <TextInput
             value={title}
             onChangeText={setTitle}
-            placeholder="e.g. DOA display â€“ S23 Ultra order"
+            placeholder="e.g. DOA display – S23 Ultra order"
             returnKeyType="next"
             style={sheetStyles.input}
           />
@@ -201,10 +216,10 @@ function NewTicketSheet({
               />
             </View>
             <View style={sheetStyles.flex1}>
-              <Text style={sheetStyles.label}>SKU</Text>
+              <Text style={sheetStyles.label}>Product ID</Text>
               <TextInput
-                value={sku}
-                onChangeText={setSku}
+                value={productId}
+                onChangeText={setProductId}
                 placeholder="VP-S23U-DSP"
                 autoCapitalize="characters"
                 returnKeyType="next"
@@ -313,30 +328,40 @@ const sheetStyles = StyleSheet.create({
   submitBtnText: { color: COLORS.onPrimary, fontSize: 15, fontWeight: "700" },
 });
 
-// â”€â”€â”€ FAQ items â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── FAQ items ────────────────────────────────────────────────────────────────
 
 const FAQ_ITEMS = [
   {
-    q: "How to test OLED displays before gluing?",
-    a: "Connect the flex cable to the motherboard and test touch, brightness, and dead pixels for 5 minutes before removing the protective film or warranty stamp.",
+    q: "How can I track my order?",
+    a: "Open the Orders tab from the bottom navigation or Account screen to view live shipment updates, dispatch status, and delivery tracking details.",
   },
   {
-    q: "What voids the replacement warranty?",
-    a: "Physical cracks, torn flex cables, adhesive residue, or tampered VRShop1 security seals are not eligible for RMA.",
+    q: "How do I return or replace a damaged or defective item?",
+    a: "Tap New RMA Claim above within 7 days of delivery, enter your order number and SKU, and our support team will schedule a reverse pickup.",
   },
   {
-    q: "How long does RMA pickup take?",
-    a: "BlueDart reverse pickup is typically scheduled within 24â€“48 business hours of RMA approval. Keep the original packaging intact.",
+    q: "How long does delivery take?",
+    a: "Most orders are dispatched within 24 hours and delivered in 2–5 business days depending on your pin code.",
+  },
+  {
+    q: "What payment methods are accepted?",
+    a: "We accept UPI, Credit/Debit Cards, Net Banking, and Cash on Delivery (where available at your delivery location).",
+  },
+  {
+    q: "How long does a refund take after pickup?",
+    a: "Once the returned item passes quality inspection, refunds are processed to your original payment method within 3–5 business days.",
   },
 ];
 
-// â”€â”€â”€ Main screen â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Main screen ──────────────────────────────────────────────────────────────
 
 export function HelpSupportScreen({
   accessToken,
+  customerType = "B2C",
   onBack,
   onOpenReturnRequest,
 }: HelpSupportScreenProps) {
+  const isB2B = canViewWholesalePrice(customerType);
   const insets = useSafeAreaInsets();
   const apiBase = getApiBaseUrl();
 
@@ -349,15 +374,19 @@ export function HelpSupportScreen({
   const loadTickets = useCallback(async () => {
     if (!accessToken || !apiBase) return;
     setLoading(true);
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 12000);
     try {
       const res = await fetch(`${apiBase}/api/mobile/support`, {
         headers: { Authorization: `Bearer ${accessToken}` },
+        signal: controller.signal,
       });
       const json = (await res.json()) as { tickets?: SupportTicket[]; error?: string };
       if (res.ok && json.tickets) setTickets(json.tickets);
     } catch {
-      // Non-fatal â€” show static FAQ even if tickets fail
+      // Non-fatal — show static FAQ even if tickets fail
     } finally {
+      clearTimeout(timeoutId);
       setLoading(false);
     }
   }, [accessToken, apiBase]);
@@ -384,7 +413,7 @@ export function HelpSupportScreen({
         </Pressable>
         <View>
           <Text style={styles.headerTitle}>Help &amp; RMA Support</Text>
-          <Text style={styles.headerSub}>Avg. response: 15 mins â€¢ Monâ€“Sat</Text>
+          <Text style={styles.headerSub}>Avg. response: 15 mins • Mon–Sat</Text>
         </View>
       </View>
 
@@ -393,7 +422,7 @@ export function HelpSupportScreen({
         {loading ? (
           <View style={styles.loadingRow}>
             <ActivityIndicator color={COLORS.primary} />
-            <Text style={styles.loadingText}>Loading your ticketsâ€¦</Text>
+            <Text style={styles.loadingText}>Loading your tickets…</Text>
           </View>
         ) : tickets.length > 0 ? (
           tickets.map((t) => (
@@ -404,7 +433,7 @@ export function HelpSupportScreen({
               </View>
               <Text style={styles.ticketTitle}>{t.title}</Text>
               <Text style={styles.ticketMeta}>
-                Order {t.orderNumber} Â· {t.sku}
+                Order {t.orderNumber} · {t.productId}
               </Text>
               {t.pickupInfo ? (
                 <Pressable
@@ -415,7 +444,7 @@ export function HelpSupportScreen({
                   <Text style={styles.pickupText} numberOfLines={2}>
                     {t.pickupInfo}
                   </Text>
-                  <Text style={styles.pickupArrow}>â€º</Text>
+                  <Text style={styles.pickupArrow}>›</Text>
                 </Pressable>
               ) : (
                 <Text style={styles.ticketLatest} numberOfLines={2}>
@@ -429,7 +458,9 @@ export function HelpSupportScreen({
           <View style={styles.emptyTickets}>
             <Text style={styles.emptyTitle}>No support requests yet</Text>
             <Text style={styles.emptySub}>
-              Use the action cards below to raise an RMA claim or GST invoice query.
+              {isB2B
+                ? "Use the action cards below to raise an RMA claim or GST invoice query."
+                : "Use the action card below to raise an RMA claim or support query."}
             </Text>
           </View>
         ) : null}
@@ -441,24 +472,26 @@ export function HelpSupportScreen({
             style={styles.actionCard}
             accessibilityRole="button"
           >
-            <Text style={styles.actionIcon}>â†©</Text>
+            <FontAwesome5 name="undo" size={18} color={COLORS.primary} />
             <Text style={styles.actionTitle}>New RMA Claim</Text>
             <Text style={styles.actionSub}>DOA or defect</Text>
           </Pressable>
-          <Pressable
-            onPress={() => openNewTicket("GST")}
-            style={styles.actionCard}
-            accessibilityRole="button"
-          >
-            <Text style={styles.actionIcon}>ðŸ§¾</Text>
-            <Text style={styles.actionTitle}>GST &amp; Billing</Text>
-            <Text style={styles.actionSub}>Invoice support</Text>
-          </Pressable>
+          {isB2B ? (
+            <Pressable
+              onPress={() => openNewTicket("GST")}
+              style={styles.actionCard}
+              accessibilityRole="button"
+            >
+              <FontAwesome5 name="file-invoice" size={18} color={COLORS.primary} />
+              <Text style={styles.actionTitle}>GST &amp; Billing</Text>
+              <Text style={styles.actionSub}>Invoice support</Text>
+            </Pressable>
+          ) : null}
         </View>
 
         {/* FAQ */}
         <View style={styles.faqCard}>
-          <Text style={styles.sectionTitle}>Warranty &amp; Testing Rules</Text>
+          <Text style={styles.sectionTitle}>Frequently Asked Questions</Text>
           {FAQ_ITEMS.map((item, i) => {
             const expanded = expandedFaq === i;
             return (
@@ -471,7 +504,7 @@ export function HelpSupportScreen({
               >
                 <View style={styles.faqRow}>
                   <Text style={styles.faqQ}>{item.q}</Text>
-                  <Text style={styles.faqChevron}>{expanded ? "â†‘" : "â†“"}</Text>
+                  <Text style={styles.faqChevron}>{expanded ? "↑" : "↓"}</Text>
                 </View>
                 {expanded ? (
                   <Text style={styles.faqA}>{item.a}</Text>
@@ -494,7 +527,10 @@ export function HelpSupportScreen({
           style={styles.primaryBtn}
           accessibilityRole="button"
         >
-          <Text style={styles.primaryBtnText}>ðŸ’¬  Chat with Support</Text>
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+            <FontAwesome5 name="comment-dots" size={16} color={COLORS.onPrimary} />
+            <Text style={styles.primaryBtnText}>Chat with Support</Text>
+          </View>
         </Pressable>
       </View>
 
@@ -503,6 +539,8 @@ export function HelpSupportScreen({
         <NewTicketSheet
           accessToken={accessToken}
           apiBase={apiBase}
+          isB2B={isB2B}
+          initialCategory={newTicketCategory}
           onCreated={handleTicketCreated}
           onClose={() => setShowNewTicket(false)}
         />

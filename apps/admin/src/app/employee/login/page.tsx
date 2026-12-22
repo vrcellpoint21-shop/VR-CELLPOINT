@@ -44,7 +44,7 @@ export default function EmployeeLoginPage() {
             <BadgeCheck className="h-6 w-6" />
           </div>
           <h1 className="text-xl font-bold text-on-surface">
-            VRShop1 Employee Panel
+            VR Mall Employee Panel
           </h1>
           <p className="text-xs text-on-surface-variant">
             Sign in with the Employee ID and password assigned by Admin

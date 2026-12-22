@@ -1,9 +1,17 @@
 import crypto from "crypto";
 import { SignJWT, jwtVerify } from "jose";
+import { getDevOtpCode, isFixedDevOtpEnabled } from "./sms-provider";
 
 const MAX_OTP_ATTEMPTS = 5;
 const otpAttempts = new Map<string, number>();
 const consumedJtis = new Set<string>();
+
+export type MobileOtpPurpose =
+  | "login_otp"
+  | "register_otp"
+  | "register_verified"
+  | "reset_otp"
+  | "reset_confirmed";
 
 function getOtpSecret(): Uint8Array {
   const secret = process.env.JWT_ACCESS_SECRET;
@@ -16,8 +24,23 @@ function getOtpSecret(): Uint8Array {
   return new TextEncoder().encode("dev-only-vrcell-otp-secret-32chars");
 }
 
+/**
+ * Generates an OTP code:
+ * - In development/testing (when OTP_USE_REAL_SMS !== "true"): returns configurable default ("1234").
+ * - In production: always generates a cryptographically random 4-digit OTP.
+ */
+export function generateOtpCode(): string {
+  if (isFixedDevOtpEnabled()) {
+    return getDevOtpCode();
+  }
+  return String(crypto.randomInt(1000, 10000));
+}
+
+/**
+ * @deprecated Use generateOtpCode(). Kept for backwards compatibility.
+ */
 export function generateSixDigitOtp(): string {
-  return String(crypto.randomInt(100000, 1000000));
+  return generateOtpCode();
 }
 
 function recordAttemptAndConsume(jti: string | undefined, matched: boolean): boolean {
@@ -41,7 +64,7 @@ function recordAttemptAndConsume(jti: string | undefined, matched: boolean): boo
 export async function signOtpChallenge(
   mobileNumber: string,
   otp: string,
-  purpose: "login_otp" | "reset_otp" | "reset_confirmed" = "login_otp"
+  purpose: MobileOtpPurpose = "login_otp"
 ): Promise<string> {
   return new SignJWT({ mobileNumber, otp, purpose })
     .setProtectedHeader({ alg: "HS256" })
@@ -55,7 +78,7 @@ export async function verifyOtpChallenge(
   otpToken: string,
   mobileNumber: string,
   otp: string,
-  purpose: "login_otp" | "reset_otp" | "reset_confirmed" = "login_otp"
+  purpose: MobileOtpPurpose = "login_otp"
 ): Promise<boolean> {
   try {
     const { payload } = await jwtVerify(otpToken, getOtpSecret());

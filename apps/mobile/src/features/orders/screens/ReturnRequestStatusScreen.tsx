@@ -162,13 +162,13 @@ export function ReturnRequestStatusScreen({
           <Text style={styles.cardTitle}>Product Details</Text>
           <View style={styles.productRow}>
             <View style={styles.productPlaceholder}>
-              <Text style={styles.productIcon}>ðŸ“¦</Text>
+              <Text style={styles.productIcon}>📦</Text>
             </View>
             <View style={styles.productInfo}>
               <Text style={styles.productName}>{returnStatus.productName}</Text>
               <Text style={styles.productSku}>SKU: {returnStatus.productSku}</Text>
               <Pressable onPress={onViewOrder}>
-                <Text style={styles.viewOrderLink}>View Order â†’</Text>
+                <Text style={styles.viewOrderLink}>View Order →</Text>
               </Pressable>
             </View>
           </View>
@@ -184,7 +184,7 @@ export function ReturnRequestStatusScreen({
             <Text style={styles.cardTitle}>Pickup Details</Text>
             <View style={styles.pickupInfo}>
               <View style={styles.pickupRow}>
-                <Text style={styles.pickupIcon}>ðŸ“…</Text>
+                <Text style={styles.pickupIcon}>📅</Text>
                 <View style={styles.pickupDetail}>
                   <Text style={styles.pickupLabel}>Scheduled Date</Text>
                   <Text style={styles.pickupValue}>
@@ -193,7 +193,7 @@ export function ReturnRequestStatusScreen({
                 </View>
               </View>
               <View style={styles.pickupRow}>
-                <Text style={styles.pickupIcon}>ðŸ•</Text>
+                <Text style={styles.pickupIcon}>🕐</Text>
                 <View style={styles.pickupDetail}>
                   <Text style={styles.pickupLabel}>Time Slot</Text>
                   <Text style={styles.pickupValue}>
@@ -202,7 +202,7 @@ export function ReturnRequestStatusScreen({
                 </View>
               </View>
               <View style={styles.pickupRow}>
-                <Text style={styles.pickupIcon}>ðŸ“</Text>
+                <Text style={styles.pickupIcon}>📍</Text>
                 <View style={styles.pickupDetail}>
                   <Text style={styles.pickupLabel}>Pickup Address</Text>
                   <Text style={styles.pickupValue}>
@@ -234,7 +234,7 @@ export function ReturnRequestStatusScreen({
         {/* Rejection Reason */}
         {returnStatus.rejectionReason && (
           <View style={styles.rejectionCard}>
-            <Text style={styles.rejectionTitle}>âŒ Return Rejected</Text>
+            <Text style={styles.rejectionTitle}>❌ Return Rejected</Text>
             <Text style={styles.rejectionReason}>
               {returnStatus.rejectionReason}
             </Text>

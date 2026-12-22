@@ -1,6 +1,17 @@
 "use client";
 
 import { ClipboardEvent, DragEvent, useState } from "react";
+import {
+  CompressedUploadResult,
+  compressAndUploadImage,
+  deleteUploadedMedia,
+  formatBytes,
+} from "./image-compression";
+import {
+  ImageGuidelinePresetKey,
+  ImageGuidelineSpec,
+  resolveImageGuideline,
+} from "./image-guidelines";
 
 interface ImagePickerFieldProps {
   value: string;
@@ -8,8 +19,11 @@ interface ImagePickerFieldProps {
   searchQuery?: string;
   placeholder?: string;
   recommendedText?: string;
+  guideline?: ImageGuidelinePresetKey | ImageGuidelineSpec;
+  maxFileSizeMb?: number;
   maxKb?: number;
   compact?: boolean;
+  minimal?: boolean;
   previewAspect?: "square" | "banner";
   onError?: (message: string) => void;
 }
@@ -48,110 +62,57 @@ function extractDroppedImageUrl(dt: DataTransfer): string | null {
   return null;
 }
 
-function readFileAsDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        resolve(reader.result);
-      } else {
-        reject(new Error("Unable to read image file."));
-      }
-    };
-    reader.onerror = () => reject(new Error("Unable to read image file."));
-    reader.readAsDataURL(file);
-  });
-}
-
-function estimateDataUrlKb(dataUrl: string): number {
-  const commaIdx = dataUrl.indexOf(",");
-  if (commaIdx === -1) return 0;
-  const base64Length = dataUrl.length - commaIdx - 1;
-  return Math.round((base64Length * 3) / 4 / 1024);
-}
-
-/**
- * Compresses local images into HD WebP (1080px square or 1600px banner)
- * to save mobile data while preserving crisp high-DPI clarity.
- */
-async function compressToHdWebP(
-  file: File,
-  maxKb: number,
-  previewAspect: "square" | "banner"
-): Promise<{ dataUrl: string; kb: number }> {
-  const rawDataUrl = await readFileAsDataUrl(file);
-  const maxDim = previewAspect === "banner" ? 1600 : 1080;
-
-  return new Promise((resolve, reject) => {
-    const img = new Image();
-    img.onload = () => {
-      const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
-      const width = Math.max(1, Math.round(img.width * scale));
-      const height = Math.max(1, Math.round(img.height * scale));
-      const canvas = document.createElement("canvas");
-      canvas.width = width;
-      canvas.height = height;
-      const ctx = canvas.getContext("2d");
-      if (!ctx) {
-        resolve({ dataUrl: rawDataUrl, kb: Math.round(file.size / 1024) });
-        return;
-      }
-      ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = "high";
-      ctx.drawImage(img, 0, 0, width, height);
-
-      const qualities = [0.85, 0.78, 0.7];
-      let output = canvas.toDataURL("image/webp", qualities[0]);
-      if (!output.startsWith("data:image/webp")) {
-        output = canvas.toDataURL("image/jpeg", qualities[0]);
-      }
-
-      for (let i = 1; i < qualities.length; i++) {
-        if (estimateDataUrlKb(output) <= maxKb) break;
-        const next = canvas.toDataURL("image/webp", qualities[i]);
-        output = next.startsWith("data:image/webp")
-          ? next
-          : canvas.toDataURL("image/jpeg", qualities[i]);
-      }
-
-      resolve({ dataUrl: output, kb: estimateDataUrlKb(output) });
-    };
-    img.onerror = () => reject(new Error("Invalid image file."));
-    img.src = rawDataUrl;
-  });
-}
-
 export function ImagePickerField({
   value,
   onChange,
   searchQuery,
   placeholder = "Paste image URL, upload, or drag & drop image here",
   recommendedText,
+  guideline,
+  maxFileSizeMb,
   maxKb = 512,
   compact = false,
+  minimal = false,
   previewAspect = "square",
   onError,
 }: ImagePickerFieldProps) {
   const [dragging, setDragging] = useState(false);
-  const [compressedKb, setCompressedKb] = useState<number | null>(null);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const [uploadStats, setUploadStats] = useState<CompressedUploadResult | null>(null);
+  const [uploadedDims, setUploadedDims] = useState<{
+    width: number;
+    height: number;
+  } | null>(null);
+
+  const spec = resolveImageGuideline(guideline, previewAspect);
+  const effectiveMaxMb = maxFileSizeMb ?? spec.maxSizeMb;
 
   const handleFile = async (file: File) => {
-    if (!file.type.startsWith("image/")) {
-      onError?.("Please drop or select a valid image file (PNG, JPG, WebP).");
-      return;
-    }
+    setUploadProgress(5);
     try {
-      const { dataUrl, kb } = await compressToHdWebP(
+      const previousUrl = value;
+      const result = await compressAndUploadImage({
         file,
-        maxKb,
-        previewAspect
-      );
-      setCompressedKb(kb);
-      onChange(dataUrl);
-    } catch {
+        spec,
+        maxSourceMb: maxFileSizeMb ?? 1024,
+        targetKb: maxKb,
+        onProgress: (pct) => setUploadProgress(pct),
+      });
+      setUploadStats(result);
+      setUploadedDims({
+        width: result.outputWidth,
+        height: result.outputHeight,
+      });
+      onChange(result.url);
+      if (previousUrl && previousUrl !== result.url) {
+        void deleteUploadedMedia(previousUrl);
+      }
+    } catch (err) {
       onError?.(
-        `Image could not be processed. Keep images under ${maxKb} KB or paste an image URL.`
+        err instanceof Error ? err.message : "Image could not be uploaded."
       );
+    } finally {
+      setTimeout(() => setUploadProgress(null), 500);
     }
   };
 
@@ -168,7 +129,8 @@ export function ImagePickerField({
 
     const droppedUrl = extractDroppedImageUrl(e.dataTransfer);
     if (droppedUrl) {
-      setCompressedKb(null);
+      setUploadStats(null);
+      setUploadedDims(null);
       onChange(droppedUrl);
       return;
     }
@@ -217,48 +179,75 @@ export function ImagePickerField({
       }}
       onDrop={handleDrop}
       onPaste={handlePaste}
-      className={`rounded-lg border-2 border-dashed transition-colors ${
-        dragging
-          ? "border-primary bg-primary-container/25"
-          : "border-outline-variant bg-surface-container-low/60"
-      } ${compact ? "p-2.5 space-y-2" : "p-3 space-y-2"}`}
+      className={
+        minimal
+          ? `rounded-md border transition-colors p-2 space-y-1.5 ${
+              dragging
+                ? "border-blue-500 bg-blue-50/40"
+                : "border-slate-200 bg-white"
+            }`
+          : `rounded-lg border-2 border-dashed transition-colors ${
+              dragging
+                ? "border-primary bg-primary-container/25"
+                : "border-outline-variant bg-surface-container-low/60"
+            } ${compact ? "p-2.5 space-y-2" : "p-3 space-y-2"}`
+      }
     >
-      <div className="flex flex-wrap items-center gap-2">
-        <input
-          type="text"
-          value={value}
-          onChange={(e) => {
-            setCompressedKb(null);
-            onChange(e.target.value);
-          }}
-          placeholder={placeholder}
-          className={`flex-1 min-w-[180px] rounded-lg border border-outline-variant bg-surface px-3 ${
-            compact ? "py-1.5 text-xs" : "py-2 text-xs sm:text-sm"
-          } text-on-surface outline-none focus:border-primary`}
-        />
-        <button
-          type="button"
-          onClick={openGoogleImageSearch}
-          title={
-            searchQuery?.trim()
-              ? `Search Google Images for "${searchQuery.trim()}"`
-              : "Search Google Images"
-          }
-          className={`inline-flex items-center gap-1 rounded-lg border border-primary/40 bg-primary-container/40 font-semibold text-primary hover:bg-primary-container ${
-            compact ? "px-2.5 py-1.5 text-[11px]" : "px-3 py-2 text-xs"
-          }`}
-        >
-          <span>Search Google</span>
-        </button>
+      <div className="flex flex-wrap items-center gap-1.5">
+        {value ? (
+          <div className="flex flex-1 items-center gap-2">
+            <span className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
+              ✓ Uploaded
+            </span>
+          </div>
+        ) : (
+          <>
+            <input
+              type="text"
+              value={value}
+              onChange={(e) => {
+                setUploadStats(null);
+                setUploadedDims(null);
+                onChange(e.target.value);
+              }}
+              placeholder={placeholder}
+              className={`flex-1 min-w-[160px] rounded-md border border-slate-200 bg-white px-2.5 ${
+                minimal || compact ? "h-7 text-xs" : "py-2 text-xs sm:text-sm"
+              } text-slate-900 placeholder:text-slate-400 outline-none focus:border-blue-500`}
+            />
+            <button
+              type="button"
+              onClick={openGoogleImageSearch}
+              title={
+                searchQuery?.trim()
+                  ? `Search Google Images for "${searchQuery.trim()}"`
+                  : "Search Google Images"
+              }
+              className={`inline-flex items-center gap-1 rounded-md border font-medium transition-colors ${
+                minimal
+                  ? "h-7 border-slate-200 bg-slate-50 px-2 text-[11px] text-slate-700 hover:bg-slate-100"
+                  : compact
+                  ? "border-primary/40 bg-primary-container/40 px-2.5 py-1.5 text-[11px] font-semibold text-primary hover:bg-primary-container"
+                  : "border-primary/40 bg-primary-container/40 px-3 py-2 text-xs font-semibold text-primary hover:bg-primary-container"
+              }`}
+            >
+              <span>{minimal ? "Google" : "Search Google"}</span>
+            </button>
+          </>
+        )}
         <label
-          className={`cursor-pointer rounded-lg border border-outline-variant bg-surface font-semibold text-on-surface hover:border-primary ${
-            compact ? "px-2.5 py-1.5 text-[11px]" : "px-3 py-2 text-xs"
+          className={`inline-flex items-center cursor-pointer rounded-md border font-medium transition-colors ${
+            minimal
+              ? "h-7 border-slate-200 bg-white px-2.5 text-[11px] text-slate-800 hover:border-blue-500 hover:text-blue-600"
+              : compact
+              ? "border-outline-variant bg-surface px-2.5 py-1.5 text-[11px] font-semibold text-on-surface hover:border-primary"
+              : "border-outline-variant bg-surface px-3 py-2 text-xs font-semibold text-on-surface hover:border-primary"
           }`}
         >
-          Upload
+          {value ? "Replace" : "Upload"}
           <input
             type="file"
-            accept="image/*"
+            accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
             className="hidden"
             onChange={(e) => {
               const file = e.target.files?.[0];
@@ -270,35 +259,88 @@ export function ImagePickerField({
           <button
             type="button"
             onClick={() => {
-              setCompressedKb(null);
+              const old = value;
+              setUploadStats(null);
+              setUploadedDims(null);
               onChange("");
+              if (old) void deleteUploadedMedia(old);
             }}
-            className={`rounded-lg border border-outline-variant bg-surface text-on-surface-variant hover:text-error ${
-              compact ? "px-2 py-1.5 text-[11px]" : "px-2.5 py-2 text-xs"
+            className={`rounded-md border border-slate-200 bg-white text-slate-500 hover:text-red-600 ${
+              minimal || compact ? "h-7 px-2 text-[11px]" : "px-2.5 py-2 text-xs"
             }`}
           >
-            Clear
+            Remove
           </button>
         ) : null}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[11px] text-on-surface-variant">
-          {dragging
-            ? "Drop image file or Google image here..."
-            : compressedKb !== null
-            ? `Compressed to HD WebP (${compressedKb} KB) • Data-saver ready`
-            : recommendedText ??
-              `Auto-compressed to HD WebP (max ${maxKb} KB) • Drag & drop, paste, or Search Google.`}
+      {uploadProgress !== null ? (
+        <div className="space-y-1">
+          <div className="flex justify-between text-[11px] font-semibold text-primary">
+            <span>Optimizing &amp; uploading...</span>
+            <span>{uploadProgress}%</span>
+          </div>
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-container-highest">
+            <div
+              className="h-full bg-primary transition-all duration-150"
+              style={{ width: `${uploadProgress}%` }}
+            />
+          </div>
+        </div>
+      ) : null}
+
+      {/* Standard Image Size & Upload Guidelines */}
+      {minimal ? (
+        <p className="text-[11px] text-slate-500">
+          {spec.width}×{spec.height} px · {spec.formats} · Max {effectiveMaxMb} MB
         </p>
+      ) : (
+        <div className="rounded-md border border-outline-variant/70 bg-surface/80 px-2.5 py-1.5 text-[11px] text-on-surface-variant flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="font-semibold text-on-surface">
+            Recommended: {spec.width} × {spec.height} px ({spec.aspectRatio})
+          </span>
+          <span>Formats: {spec.formats}</span>
+          <span>Max: {effectiveMaxMb} MB</span>
+          <span>Quality: {spec.recommendedQuality}</span>
+        </div>
+      )}
+
+      {uploadedDims &&
+      (uploadedDims.width !== spec.width ||
+        uploadedDims.height !== spec.height) ? (
+        <div className="rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-[11px] font-medium text-amber-900">
+          Uploaded dimensions: {uploadedDims.width} × {uploadedDims.height} px — recommended{" "}
+          {spec.width} × {spec.height} px ({spec.aspectRatio}) for best clarity.
+        </div>
+      ) : null}
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        {(dragging || uploadStats || Boolean(recommendedText)) ? (
+          <p className="text-[11px] text-on-surface-variant">
+            {dragging
+              ? "Drop image file or Google image here..."
+              : uploadStats
+              ? `Original: ${formatBytes(uploadStats.originalBytes)} → Compressed: ${formatBytes(uploadStats.compressedBytes)} (${uploadStats.compressionPercent}% saved) • ${uploadStats.outputWidth}×${uploadStats.outputHeight} px`
+              : recommendedText}
+          </p>
+        ) : null}
         {value ? (
           previewAspect === "banner" ? (
-            <div className="w-full overflow-hidden rounded-lg border border-outline-variant bg-surface">
+            <div className="w-full overflow-hidden rounded-lg border border-outline-variant bg-surface p-1">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={value}
                 alt="Banner preview"
-                className="aspect-[8/3] max-h-32 w-full object-cover"
+                onLoad={(e) => {
+                  const target = e.currentTarget;
+                  if (target.naturalWidth && target.naturalHeight && !uploadedDims) {
+                    setUploadedDims({
+                      width: target.naturalWidth,
+                      height: target.naturalHeight,
+                    });
+                  }
+                }}
+                className="max-h-36 w-full object-contain"
               />
             </div>
           ) : (
@@ -306,7 +348,16 @@ export function ImagePickerField({
             <img
               src={value}
               alt="Preview"
-              className="h-10 w-10 rounded-lg border border-outline-variant bg-surface object-cover"
+              onLoad={(e) => {
+                const target = e.currentTarget;
+                if (target.naturalWidth && target.naturalHeight && !uploadedDims) {
+                  setUploadedDims({
+                    width: target.naturalWidth,
+                    height: target.naturalHeight,
+                  });
+                }
+              }}
+              className="h-14 w-14 rounded-lg border border-outline-variant bg-surface object-contain p-0.5"
             />
           )
         ) : null}

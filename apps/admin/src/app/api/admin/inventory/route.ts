@@ -18,7 +18,6 @@ export async function GET() {
           product: {
             select: {
               id: true,
-              sku: true,
               name: true,
               brand: { select: { name: true } },
               category: { select: { name: true } },
@@ -30,7 +29,7 @@ export async function GET() {
       }),
       prisma.stockMovement.findMany({
         include: {
-          product: { select: { sku: true, name: true } },
+          product: { select: { id: true, name: true } },
         },
         orderBy: { createdAt: "desc" },
         take: 50,
@@ -41,7 +40,6 @@ export async function GET() {
       items: items.map((inv) => ({
         id: inv.id,
         productId: inv.productId,
-        sku: inv.product.sku,
         productName: inv.product.name,
         brandName: inv.product.brand.name,
         categoryName: inv.product.category.name,
@@ -55,7 +53,6 @@ export async function GET() {
       movements: movements.map((m) => ({
         id: m.id,
         productId: m.productId,
-        sku: m.product.sku,
         productName: m.product.name,
         type: m.type,
         quantityDelta: m.quantityDelta,

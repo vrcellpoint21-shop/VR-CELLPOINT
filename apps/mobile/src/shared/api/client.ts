@@ -15,3 +15,24 @@ export function getApiBaseUrl(): string {
   }
   return raw;
 }
+
+/**
+ * Normalizes media URLs returned by the backend so relative `/api/...` paths or
+ * `http://localhost:3000/...` origins always resolve against `getApiBaseUrl()`.
+ */
+export function resolveMobileMediaUrl(
+  url: string | null | undefined
+): string | null {
+  if (!url) return null;
+  const trimmed = url.trim();
+  if (!trimmed) return null;
+  const apiBase = getApiBaseUrl();
+  if (!apiBase) return trimmed;
+  if (trimmed.startsWith("/")) {
+    return `${apiBase}${trimmed}`;
+  }
+  return trimmed.replace(
+    /^https?:\/\/(?:localhost|127\.0\.0\.1)(?::\d+)?(?=\/)/i,
+    apiBase
+  );
+}

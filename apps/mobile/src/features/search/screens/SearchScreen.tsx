@@ -35,6 +35,7 @@ interface SearchScreenProps {
   onOpenFilters?: () => void;
   onSelectProduct?: (product: HomeProductCard) => void;
   onBack: () => void;
+  onClear?: () => void;
   recentSearches?: string[];
   onClearRecentSearches?: () => void;
   onRemoveRecentSearch?: (query: string) => void;
@@ -61,6 +62,7 @@ export function SearchScreen({
   onOpenFilters,
   onSelectProduct,
   onBack,
+  onClear,
   recentSearches = [],
   onClearRecentSearches,
   onRemoveRecentSearch,
@@ -189,14 +191,20 @@ export function SearchScreen({
             value={searchQuery}
             onChangeText={setSearchQuery}
             onSubmitEditing={handleSearch}
-            placeholder="Search products, SKU, brand, model..."
+            placeholder="Search products, Product ID, brand, model..."
             placeholderTextColor={COLORS.onSurfaceVariant}
             style={styles.searchInput}
             autoFocus
             returnKeyType="search"
           />
           {searchQuery ? (
-            <Pressable onPress={() => setSearchQuery("")} hitSlop={8}>
+            <Pressable
+              onPress={() => {
+                setSearchQuery("");
+                onClear?.();
+              }}
+              hitSlop={8}
+            >
               <FontAwesome5 name="times-circle" size={14} color={COLORS.onSurfaceVariant} />
             </Pressable>
           ) : null}
@@ -296,7 +304,7 @@ export function SearchScreen({
                         {item.name}
                       </Text>
                       <Text style={styles.liveResultMeta} numberOfLines={1}>
-                        {item.brand} ⬢ {item.sku}
+                        {item.brand} ⬢ {item.id}
                       </Text>
                     </View>
                     <Text style={styles.liveResultPrice}>

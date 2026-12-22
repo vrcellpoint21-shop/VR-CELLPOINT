@@ -41,6 +41,11 @@ export default function AdminForgotPasswordPage() {
       // Persist the reset token for the OTP step
       sessionStorage.setItem("admin-reset-email", email);
       sessionStorage.setItem("admin-reset-token", json.resetToken);
+      if (json.devOtp) {
+        sessionStorage.setItem("admin-reset-dev-otp", json.devOtp);
+      } else {
+        sessionStorage.removeItem("admin-reset-dev-otp");
+      }
 
       setFeedback({
         type: "ok",
@@ -66,7 +71,7 @@ export default function AdminForgotPasswordPage() {
           <div className="w-16 h-16 rounded-2xl border border-outline-variant bg-surface-container-low flex items-center justify-center mb-3">
             <Image
               src="/vr-logo.png"
-              alt="VRShop1"
+              alt="VR Mall"
               width={48}
               height={48}
               unoptimized
@@ -107,7 +112,7 @@ export default function AdminForgotPasswordPage() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="admin@VRShop1.com"
+              placeholder="admin@VR Mall.com"
               className="rounded-lg border border-outline-variant bg-surface-container-low px-3.5 py-2.5 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
             />
           </label>

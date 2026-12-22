@@ -3,6 +3,10 @@ import { z } from "zod";
 import { prisma } from "@/shared/db/prisma";
 import { requireStrictAdminSession } from "@/shared/security/admin-guard";
 import { hashPassword } from "@/shared/security/auth-security";
+import {
+  decryptEmployeePassword,
+  encryptEmployeePassword,
+} from "@/shared/security/employee-password";
 import { ALL_EMPLOYEE_PERMISSION_CODES } from "@/shared/config/employee-permissions";
 
 const updateEmployeeSchema = z.object({
@@ -59,6 +63,7 @@ export async function PATCH(
     }
     if (parsed.data.password) {
       data.passwordHash = await hashPassword(parsed.data.password);
+      data.passwordEncrypted = encryptEmployeePassword(parsed.data.password);
     }
 
     const updated = await prisma.employee.update({
@@ -79,6 +84,9 @@ export async function PATCH(
           ? updated.permissions.filter((p): p is string => typeof p === "string")
           : [],
         isActive: updated.isActive,
+        visiblePassword: updated.passwordEncrypted
+          ? decryptEmployeePassword(updated.passwordEncrypted)
+          : null,
         lastLoginAt: updated.lastLoginAt ? updated.lastLoginAt.toISOString() : null,
         createdAt: updated.createdAt.toISOString(),
       },

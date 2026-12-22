@@ -45,7 +45,6 @@ export function validateStockAdjustment(input: {
 export interface InventoryItemRow {
   id: string;
   productId: string;
-  sku: string;
   productName: string;
   brandName: string;
   categoryName: string;
@@ -60,7 +59,6 @@ export interface InventoryItemRow {
 export interface StockMovementRow {
   id: string;
   productId: string;
-  sku: string;
   productName: string;
   type: StockMovementType;
   quantityDelta: number;

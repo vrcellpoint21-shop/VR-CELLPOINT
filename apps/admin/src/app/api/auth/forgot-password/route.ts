@@ -2,10 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/shared/db/prisma";
 import { hashPassword } from "@/shared/security/auth-security";
 import {
-  generateSixDigitOtp,
+  generateOtpCode,
   signOtpChallenge,
   verifyOtpChallenge,
 } from "@/shared/security/otp";
+import { isFixedDevOtpEnabled, sendSmsOtp } from "@/shared/security/sms-provider";
 
 function maskMobileHint(mobile: string, email: string): string {
   const digits = mobile.replace(/\D/g, "");
@@ -68,7 +69,10 @@ export async function POST(request: NextRequest) {
         );
       }
 
-      const otp = generateSixDigitOtp();
+      const otp = generateOtpCode();
+      if (customer.mobileNumber) {
+        await sendSmsOtp(customer.mobileNumber, otp, "reset_password");
+      }
       const resetToken = await signOtpChallenge(
         normalizedIdentifier,
         otp,
@@ -79,7 +83,7 @@ export async function POST(request: NextRequest) {
         ok: true,
         resetToken,
         mobileHint: maskMobileHint(customer.mobileNumber ?? "", customer.email ?? ""),
-        ...(process.env.NODE_ENV !== "production" ? { devOtp: otp } : {}),
+        ...(isFixedDevOtpEnabled() ? { devOtp: otp } : {}),
       });
     }
 

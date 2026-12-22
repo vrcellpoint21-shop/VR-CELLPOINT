@@ -22,7 +22,7 @@ export function buildB2BProductWhatsAppMessage(
       : "I have a B2B enquiry.",
     "I have a question before buying this product:",
     `⬢ Product: ${product.name}`,
-    `⬢ SKU: ${product.sku}`,
+    `⬢ Product ID: ${product.id}`,
     `⬢ Brand: ${product.brand}`,
     `⬢ Category: ${product.category}`,
     `⬢ Price: ${formatINR(price)}`,

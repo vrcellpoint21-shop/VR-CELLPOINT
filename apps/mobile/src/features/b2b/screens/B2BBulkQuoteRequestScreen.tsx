@@ -18,7 +18,7 @@ import { COLORS } from "../../../shared/theme/colors";
 
 export interface QuoteItem {
   id: string;
-  sku: string;
+  productId: string;
   name?: string;
   unitPrice?: number;
   retailPrice?: number;
@@ -34,7 +34,7 @@ interface B2BBulkQuoteRequestScreenProps {
 }
 
 function formatInr(amount: number): string {
-  return `â‚¹${Math.round(amount).toLocaleString("en-IN")}`;
+  return `₹${Math.round(amount).toLocaleString("en-IN")}`;
 }
 
 export function B2BBulkQuoteRequestScreen({
@@ -59,7 +59,7 @@ export function B2BBulkQuoteRequestScreen({
     const cleanSku = skuInput.trim().toUpperCase();
     const qty = Math.max(1, Number(qtyInput) || 1);
     if (cleanSku.length < 2) {
-      setError("Enter a valid SKU code.");
+      setError("Enter a valid Product ID.");
       return;
     }
 
@@ -82,14 +82,14 @@ export function B2BBulkQuoteRequestScreen({
         if (res.ok) {
           const payload = (await res.json()) as {
             items?: Array<{
-              sku?: string;
+              id: string;
               name: string;
               wholesalePrice: number;
               retailPrice: number;
             }>;
           };
           const found =
-            payload.items?.find((p) => p.sku?.toUpperCase() === cleanSku) ??
+            payload.items?.find((p) => p.id.toUpperCase() === cleanSku) ??
             payload.items?.[0];
           if (found) {
             matchedName = found.name;
@@ -103,7 +103,7 @@ export function B2BBulkQuoteRequestScreen({
         ...prev,
         {
           id: `${cleanSku}-${Date.now()}`,
-          sku: cleanSku,
+          productId: cleanSku,
           name: matchedName,
           unitPrice,
           retailPrice,
@@ -113,7 +113,7 @@ export function B2BBulkQuoteRequestScreen({
       setSkuInput("");
       setQtyInput("50");
     } catch {
-      setError("Unable to look up SKU right now.");
+      setError("Unable to look up Product ID right now.");
     } finally {
       setLookingUp(false);
     }
@@ -131,7 +131,7 @@ export function B2BBulkQuoteRequestScreen({
   const handleSubmit = async () => {
     setError(null);
     if (items.length === 0) {
-      setError("Please add at least one SKU item with quantity.");
+      setError("Please add at least one product item with quantity.");
       return;
     }
 
@@ -149,7 +149,7 @@ export function B2BBulkQuoteRequestScreen({
           },
           body: JSON.stringify({
             items: items.map((item) => ({
-              sku: item.sku,
+              productId: item.productId,
               quantity: item.quantity,
             })),
             notes: additionalNotes.trim() || undefined,
@@ -239,7 +239,7 @@ export function B2BBulkQuoteRequestScreen({
               <TextInput
                 value={skuInput}
                 onChangeText={(t) => setSkuInput(t.toUpperCase())}
-                placeholder="SKU (e.g. VRC-S23U-OLED)"
+                placeholder="Product ID (e.g. VR-SAM-DSP-00001)"
                 placeholderTextColor={COLORS.onSurfaceVariant}
                 autoCapitalize="characters"
                 returnKeyType="next"
@@ -285,10 +285,10 @@ export function B2BBulkQuoteRequestScreen({
                   <View style={styles.itemTop}>
                     <View style={styles.itemMeta}>
                       <Text style={styles.itemTitle} numberOfLines={1}>
-                        {item.name ?? item.sku}
+                        {item.name ?? item.productId}
                       </Text>
                       <Text style={[styles.itemSku, styles.monoText]}>
-                        {item.sku}
+                        {item.productId}
                       </Text>
                     </View>
                     <View style={styles.itemRight}>

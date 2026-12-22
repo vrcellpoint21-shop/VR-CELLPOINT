@@ -33,15 +33,11 @@ export async function requireAdminSession(
       };
     }
 
-    if (
-      requiredPermission &&
-      session.roleSlug !== "super_admin" &&
-      !hasPermission(session.permissions, requiredPermission)
-    ) {
+    if (session.roleSlug !== "super_admin") {
       return {
         ok: false,
         response: NextResponse.json(
-          { error: `Missing permission: ${requiredPermission}` },
+          { error: "Only the Super Admin can access Admin Console." },
           { status: 403 }
         ),
       };
@@ -116,11 +112,11 @@ export async function requireStrictAdminSession(
 ): Promise<AdminGuardResult> {
   const res = await requireAdminSession(requiredPermission);
   if (!res.ok) return res;
-  if (res.actorType !== "ADMIN") {
+  if (res.actorType !== "ADMIN" || res.session.roleSlug !== "super_admin") {
     return {
       ok: false,
       response: NextResponse.json(
-        { error: "Admin access required." },
+        { error: "Super Admin access required." },
         { status: 403 }
       ),
     };

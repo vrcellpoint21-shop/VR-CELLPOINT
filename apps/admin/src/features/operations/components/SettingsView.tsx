@@ -10,6 +10,7 @@ import {
 
 export function SettingsView() {
   const [form, setForm] = useState<AppSettingsConfig>(DEFAULT_APP_SETTINGS);
+  const [newWarehouse, setNewWarehouse] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(
@@ -80,12 +81,6 @@ export function SettingsView() {
             >
               Roles &amp; Permissions
             </Link>
-            <Link
-              href="/audit-logs"
-              className="rounded-lg border border-outline-variant bg-surface px-3.5 py-2 text-xs font-semibold text-on-surface hover:border-primary"
-            >
-              Audit Logs
-            </Link>
           </div>
         </div>
 
@@ -154,23 +149,7 @@ export function SettingsView() {
                   />
                 </label>
                 <label className="flex flex-col gap-1 text-xs font-semibold text-on-surface">
-                  Default GST (%)
-                  <input
-                    type="number"
-                    min={0}
-                    max={28}
-                    value={form.defaultGstPercent}
-                    onChange={(e) =>
-                      setForm((prev) => ({
-                        ...prev,
-                        defaultGstPercent: Number(e.target.value),
-                      }))
-                    }
-                    className="rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-sm"
-                  />
-                </label>
-                <label className="flex flex-col gap-1 text-xs font-semibold text-on-surface">
-                  Free Shipping Threshold (â‚¹)
+                  Free Shipping Threshold (₹)
                   <input
                     type="number"
                     min={0}
@@ -185,7 +164,7 @@ export function SettingsView() {
                   />
                 </label>
                 <label className="flex flex-col gap-1 text-xs font-semibold text-on-surface">
-                  Flat Shipping Charge (â‚¹)
+                  Flat Shipping Charge (₹)
                   <input
                     type="number"
                     min={0}
@@ -218,39 +197,102 @@ export function SettingsView() {
 
               <div className="border-t border-outline-variant pt-4">
                 <h2 className="text-sm font-bold text-on-surface">
-                  Policy &amp; Warranty Management
+                  Warehouses
                 </h2>
-                <div className="mt-3 grid grid-cols-1 gap-4 md:grid-cols-3">
-                  <label className="flex flex-col gap-1 text-xs font-semibold text-on-surface">
-                    Return Window (Days)
-                    <input
-                      type="number"
-                      min={0}
-                      max={90}
-                      value={form.returnWindowDays ?? 7}
-                      onChange={(e) =>
+                <p className="mt-0.5 text-xs text-on-surface-variant">
+                  Warehouses configured here appear in the Select Warehouse dropdown when adding products.
+                </p>
+                <div className="mt-3 flex gap-2">
+                  <input
+                    type="text"
+                    value={newWarehouse}
+                    onChange={(e) => setNewWarehouse(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        const trimmed = newWarehouse.trim();
+                        if (!trimmed) return;
                         setForm((prev) => ({
                           ...prev,
-                          returnWindowDays: Number(e.target.value),
-                        }))
+                          warehouses: prev.warehouses.includes(trimmed)
+                            ? prev.warehouses
+                            : [...prev.warehouses, trimmed],
+                        }));
+                        setNewWarehouse("");
                       }
-                      className="rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-sm"
-                    />
-                  </label>
-                  <label className="flex flex-col gap-1 text-xs font-semibold text-on-surface md:col-span-2">
-                    Default Warranty Policy
-                    <input
-                      type="text"
-                      value={form.warrantyTerms ?? ""}
-                      onChange={(e) =>
-                        setForm((prev) => ({
-                          ...prev,
-                          warrantyTerms: e.target.value,
-                        }))
-                      }
-                      className="rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-sm"
-                    />
-                  </label>
+                    }}
+                    placeholder="e.g. Main Warehouse - Hyderabad"
+                    className="flex-1 rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-sm"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const trimmed = newWarehouse.trim();
+                      if (!trimmed) return;
+                      setForm((prev) => ({
+                        ...prev,
+                        warehouses: prev.warehouses.includes(trimmed)
+                          ? prev.warehouses
+                          : [...prev.warehouses, trimmed],
+                      }));
+                      setNewWarehouse("");
+                    }}
+                    className="rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-on-primary hover:bg-secondary"
+                  >
+                    + Add Warehouse
+                  </button>
+                </div>
+                {(form.warehouses ?? []).length > 0 ? (
+                  <div className="mt-2.5 flex flex-wrap gap-2">
+                    {(form.warehouses ?? []).map((w) => (
+                      <span
+                        key={w}
+                        className="inline-flex items-center gap-2 rounded-md border border-outline-variant bg-surface-container-low px-2.5 py-1 text-xs font-medium text-on-surface"
+                      >
+                        {w}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setForm((prev) => ({
+                              ...prev,
+                              warehouses: (prev.warehouses ?? []).filter((x) => x !== w),
+                            }))
+                          }
+                          className="text-error hover:underline"
+                        >
+                          ×
+                        </button>
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="mt-2 text-xs text-on-surface-variant">
+                    No warehouses added yet.
+                  </p>
+                )}
+              </div>
+
+              <div className="border-t border-outline-variant pt-4">
+                <h2 className="text-sm font-bold text-on-surface">
+                  Return &amp; Refund Policy
+                </h2>
+                <p className="mt-0.5 text-xs text-on-surface-variant">
+                  Changes saved here automatically reflect in the Mobile App&apos;s Return &amp; Refund Policy.
+                </p>
+                <div className="mt-3">
+                  <textarea
+                    rows={4}
+                    required
+                    value={form.returnPolicyTerms ?? ""}
+                    onChange={(e) =>
+                      setForm((prev) => ({
+                        ...prev,
+                        returnPolicyTerms: e.target.value,
+                      }))
+                    }
+                    placeholder="Describe return eligibility, inspection, and refund timeline..."
+                    className="w-full rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-sm"
+                  />
                 </div>
               </div>
 

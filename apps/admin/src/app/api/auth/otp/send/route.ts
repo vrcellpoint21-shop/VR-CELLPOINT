@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/shared/db/prisma";
-import { generateSixDigitOtp, signOtpChallenge } from "@/shared/security/otp";
+import { generateOtpCode, signOtpChallenge } from "@/shared/security/otp";
+import { isFixedDevOtpEnabled, sendSmsOtp } from "@/shared/security/sms-provider";
 
 const sendOtpSchema = z.object({
   mobileNumber: z
@@ -38,12 +39,13 @@ export async function POST(request: Request) {
           { status: 409 }
         );
       }
-      const otp = generateSixDigitOtp();
-      const otpToken = await signOtpChallenge(mobileNumber, otp);
+      const otp = generateOtpCode();
+      await sendSmsOtp(mobileNumber, otp, "register");
+      const otpToken = await signOtpChallenge(mobileNumber, otp, "register_otp");
       return NextResponse.json({
         registered: false,
         otpToken,
-        ...(process.env.NODE_ENV !== "production" ? { devOtp: otp } : {}),
+        ...(isFixedDevOtpEnabled() ? { devOtp: otp } : {}),
       });
     }
 
@@ -51,7 +53,7 @@ export async function POST(request: Request) {
       return NextResponse.json({
         registered: false,
         message:
-          "This mobile number is not registered yet. Please register as a Customer or Business Partner.",
+          "This mobile number is not registered yet. Please register as a B2C or B2B Customer.",
       });
     }
 
@@ -62,13 +64,14 @@ export async function POST(request: Request) {
       );
     }
 
-    const otp = generateSixDigitOtp();
-    const otpToken = await signOtpChallenge(mobileNumber, otp);
+    const otp = generateOtpCode();
+    await sendSmsOtp(mobileNumber, otp, "login");
+    const otpToken = await signOtpChallenge(mobileNumber, otp, "login_otp");
 
     return NextResponse.json({
       registered: true,
       otpToken,
-      ...(process.env.NODE_ENV !== "production" ? { devOtp: otp } : {}),
+      ...(isFixedDevOtpEnabled() ? { devOtp: otp } : {}),
     });
   } catch (error) {
     console.error("Send OTP error:", error);

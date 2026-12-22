@@ -22,8 +22,12 @@ import {
   validateB2BRegistration,
 } from "../services/b2b";
 import { getBottomBarPadding } from "../../../shared/utils/safe-area";
-import { saveRegisteredMobile } from "../../../shared/api/session";
-import { useKeyboardVisible } from "../../../shared/hooks/useKeyboardVisible";
+import { saveMobileSession, saveRegisteredMobile } from "../../../shared/api/session";
+import { MobileUser } from "../../auth/services/auth";
+import {
+  useKeyboardHeight,
+  useKeyboardVisible,
+} from "../../../shared/hooks/useKeyboardVisible";
 import { COLORS } from "../../../shared/theme/colors";
 
 interface B2BRegistrationScreenProps {
@@ -81,12 +85,22 @@ export function B2BRegistrationScreen({
 }: B2BRegistrationScreenProps) {
   const insets = useSafeAreaInsets();
   const keyboardVisible = useKeyboardVisible();
+  const keyboardHeight = useKeyboardHeight();
   const [step, setStep] = useState<1 | 2>(1);
   const [businessName, setBusinessName] = useState("");
   const [ownerName, setOwnerName] = useState("");
   const [contactNumber, setContactNumber] = useState("");
   const [email, setEmail] = useState("");
   const [businessType, setBusinessType] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [otpCode, setOtpCode] = useState("");
+  const [otpToken, setOtpToken] = useState<string | null>(null);
+  const [otpVerifiedToken, setOtpVerifiedToken] = useState<string | null>(null);
+  const [devOtpHint, setDevOtpHint] = useState<string | null>(null);
+  const [otpSending, setOtpSending] = useState(false);
+  const [otpVerifying, setOtpVerifying] = useState(false);
   const [postalCode, setPostalCode] = useState("");
   const [city, setCity] = useState("");
   const [stateName, setStateName] = useState("");
@@ -298,6 +312,16 @@ export function B2BRegistrationScreen({
         setErrorMessage("Enter a valid 10-digit contact number.");
         return;
       }
+      if (!accessToken) {
+        if (password.length < 6) {
+          setErrorMessage("Password must be at least 6 characters.");
+          return;
+        }
+        if (password !== confirmPassword) {
+          setErrorMessage("Passwords do not match.");
+          return;
+        }
+      }
       if (businessType.trim().length < 2) {
         setErrorMessage("Enter your business category.");
         return;
@@ -327,8 +351,93 @@ export function B2BRegistrationScreen({
     }
   };
 
+  const handleSendOtp = async () => {
+    setErrorMessage(null);
+    if (!/^\d{10}$/.test(contactNumber.trim())) {
+      setErrorMessage("Enter a valid 10-digit contact number.");
+      return;
+    }
+    const apiBase = getApiBaseUrl();
+    if (!apiBase) {
+      setErrorMessage("API server URL is not configured.");
+      return;
+    }
+    setOtpSending(true);
+    try {
+      const res = await fetch(`${apiBase}/api/auth/otp/send`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mobileNumber: contactNumber.trim(),
+          purpose: "register",
+        }),
+      });
+      const json = (await res.json().catch(() => null)) as {
+        otpToken?: string;
+        devOtp?: string;
+        error?: string;
+      } | null;
+      if (!res.ok || !json?.otpToken) {
+        setErrorMessage(json?.error ?? "Unable to send OTP.");
+        return;
+      }
+      setOtpToken(json.otpToken);
+      setDevOtpHint(json.devOtp ?? null);
+    } catch {
+      setErrorMessage("Network error sending OTP.");
+    } finally {
+      setOtpSending(false);
+    }
+  };
+
+  const handleVerifyOtp = async () => {
+    setErrorMessage(null);
+    const digits = otpCode.replace(/\D/g, "");
+    if (digits.length < 4) {
+      setErrorMessage("Enter the 4-digit OTP.");
+      return;
+    }
+    const apiBase = getApiBaseUrl();
+    if (!apiBase || !otpToken) {
+      setErrorMessage("Please request an OTP first.");
+      return;
+    }
+    setOtpVerifying(true);
+    try {
+      const res = await fetch(`${apiBase}/api/auth/otp/verify`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mobileNumber: contactNumber.trim(),
+          otp: digits,
+          otpToken,
+          purpose: "register",
+        }),
+      });
+      const json = (await res.json().catch(() => null)) as {
+        verified?: boolean;
+        otpVerifiedToken?: string;
+        error?: string;
+        message?: string;
+      } | null;
+      if (!res.ok || !json?.otpVerifiedToken) {
+        setErrorMessage(json?.error ?? json?.message ?? "Invalid or expired OTP.");
+        return;
+      }
+      setOtpVerifiedToken(json.otpVerifiedToken);
+    } catch {
+      setErrorMessage("Network error verifying OTP.");
+    } finally {
+      setOtpVerifying(false);
+    }
+  };
+
   const handleSubmit = async () => {
     setErrorMessage(null);
+    if (!accessToken && !otpVerifiedToken) {
+      setErrorMessage("Please verify your mobile number with OTP before submitting.");
+      return;
+    }
     const validation = validateB2BRegistration({
       businessName,
       ownerName,
@@ -347,43 +456,62 @@ export function B2BRegistrationScreen({
       return;
     }
 
+    const apiBase = getApiBaseUrl();
+    if (!apiBase) {
+      setErrorMessage("API server URL is not configured.");
+      return;
+    }
+
     setSubmitting(true);
     try {
       let referenceCode = `B2B-${Math.floor(1000 + Math.random() * 9000)}`;
-      const apiBase = getApiBaseUrl();
-      if (apiBase) {
-        const res = await fetch(`${apiBase}/api/b2b/register`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
-          },
-          body: JSON.stringify({
-            businessName: businessName.trim(),
-            ownerName: ownerName.trim(),
-            contactNumber: contactNumber.trim(),
-            email: email.trim(),
-            businessType: businessType.trim(),
-            gstNumber: gstNumber.trim().toUpperCase() || null,
-            panNumber: panNumber.trim().toUpperCase() || null,
-            businessAddress: combinedBusinessAddress,
-            googleMapLink: googleMapLink.trim() || null,
-            documents,
-          }),
-        });
-        if (!res.ok) {
-          const payload = (await res.json().catch(() => null)) as {
-            error?: string;
-          } | null;
-          setErrorMessage(payload?.error ?? "Unable to submit B2B application.");
-          return;
-        }
-        const created = (await res.json().catch(() => null)) as {
-          id?: string;
+      const res = await fetch(`${apiBase}/api/b2b/register`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
+        },
+        body: JSON.stringify({
+          businessName: businessName.trim(),
+          ownerName: ownerName.trim(),
+          contactNumber: contactNumber.trim(),
+          email: email.trim(),
+          ...(!accessToken
+            ? {
+                password,
+                otpVerifiedToken,
+              }
+            : {}),
+          businessType: businessType.trim(),
+          gstNumber: gstNumber.trim().toUpperCase() || null,
+          panNumber: panNumber.trim().toUpperCase() || null,
+          businessAddress: combinedBusinessAddress,
+          googleMapLink: googleMapLink.trim() || null,
+          documents,
+        }),
+      });
+      if (!res.ok) {
+        const payload = (await res.json().catch(() => null)) as {
+          error?: string;
         } | null;
-        if (created?.id) {
-          referenceCode = created.id.slice(-8).toUpperCase();
-        }
+        setErrorMessage(payload?.error ?? "Unable to submit B2B application.");
+        return;
+      }
+      const created = (await res.json().catch(() => null)) as {
+        id?: string;
+        accessToken?: string;
+        refreshToken?: string;
+        user?: MobileUser;
+      } | null;
+      if (created?.id) {
+        referenceCode = created.id.slice(-8).toUpperCase();
+      }
+      if (created?.accessToken && created?.refreshToken && created?.user) {
+        await saveMobileSession({
+          accessToken: created.accessToken,
+          refreshToken: created.refreshToken,
+          user: created.user,
+        });
       }
 
       await saveRegisteredMobile(contactNumber.trim());
@@ -500,9 +628,12 @@ export function B2BRegistrationScreen({
       >
         <ScrollView
           style={styles.scroll}
-          contentContainerStyle={styles.scrollContent}
+          contentContainerStyle={[
+            styles.scrollContent,
+            keyboardHeight > 0 && { paddingBottom: keyboardHeight + 32 },
+          ]}
           keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="on-drag"
+          keyboardDismissMode="none"
           showsVerticalScrollIndicator={false}
         >
           {errorMessage ? (
@@ -596,6 +727,47 @@ export function B2BRegistrationScreen({
                   style={styles.inputInner}
                 />
               </View>
+
+              {!accessToken ? (
+                <>
+                  <Text style={styles.label}>
+                    Account Password<Text style={styles.reqStar}> *</Text>
+                  </Text>
+                  <View style={styles.inputBox}>
+                    <FontAwesome5 name="lock" size={14} color={COLORS.onSurfaceVariant} />
+                    <TextInput
+                      value={password}
+                      onChangeText={setPassword}
+                      placeholder="Create password (min 6 chars)"
+                      placeholderTextColor={COLORS.outline}
+                      secureTextEntry={!showPassword}
+                      style={styles.inputInner}
+                    />
+                    <Pressable onPress={() => setShowPassword((v) => !v)} hitSlop={8}>
+                      <FontAwesome5
+                        name={showPassword ? "eye-slash" : "eye"}
+                        size={14}
+                        color={COLORS.onSurfaceVariant}
+                      />
+                    </Pressable>
+                  </View>
+
+                  <Text style={styles.label}>
+                    Confirm Password<Text style={styles.reqStar}> *</Text>
+                  </Text>
+                  <View style={styles.inputBox}>
+                    <FontAwesome5 name="check-circle" size={14} color={COLORS.onSurfaceVariant} />
+                    <TextInput
+                      value={confirmPassword}
+                      onChangeText={setConfirmPassword}
+                      placeholder="Re-enter password"
+                      placeholderTextColor={COLORS.outline}
+                      secureTextEntry={!showPassword}
+                      style={styles.inputInner}
+                    />
+                  </View>
+                </>
+              ) : null}
 
               <Text style={styles.label}>
                 Business Category<Text style={styles.reqStar}> *</Text>
@@ -928,6 +1100,75 @@ export function B2BRegistrationScreen({
                 )}
               </View>
               </View>
+
+              {!accessToken ? (
+                <View style={styles.formCard}>
+                  <View style={styles.cardHeaderRow}>
+                    <View style={styles.cardIconBox}>
+                      <FontAwesome5 name="mobile-alt" size={16} color={COLORS.primary} />
+                    </View>
+                    <View style={{ flex: 1 }}>
+                      <Text style={styles.cardTitle}>Mobile OTP Verification</Text>
+                      <Text style={styles.cardSubtitle}>
+                        Verify +91 {contactNumber} before submitting
+                      </Text>
+                    </View>
+                  </View>
+
+                  {otpVerifiedToken ? (
+                    <View style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 6 }}>
+                      <FontAwesome5 name="check-circle" size={16} color="#059669" />
+                      <Text style={{ fontSize: 13, fontWeight: "700", color: "#059669" }}>
+                        Mobile number verified successfully
+                      </Text>
+                    </View>
+                  ) : (
+                    <>
+                      <View style={{ flexDirection: "row", gap: 8, alignItems: "center" }}>
+                        <View style={[styles.inputBox, { flex: 1, marginBottom: 0 }]}>
+                          <TextInput
+                            value={otpCode}
+                            onChangeText={(t) => setOtpCode(t.replace(/\D/g, "").slice(0, 4))}
+                            placeholder="4-digit OTP"
+                            placeholderTextColor={COLORS.outline}
+                            keyboardType="number-pad"
+                            maxLength={4}
+                            style={styles.inputInner}
+                          />
+                        </View>
+                        <Pressable
+                          onPress={() => void handleSendOtp()}
+                          disabled={otpSending}
+                          style={[styles.photoPickerBtn, { flex: 0, paddingHorizontal: 14 }]}
+                        >
+                          <Text style={styles.photoPickerBtnText}>
+                            {otpSending ? "Sending..." : otpToken ? "Resend" : "Send OTP"}
+                          </Text>
+                        </Pressable>
+                        {otpToken ? (
+                          <Pressable
+                            onPress={() => void handleVerifyOtp()}
+                            disabled={otpVerifying}
+                            style={[
+                              styles.photoPickerBtn,
+                              { flex: 0, paddingHorizontal: 14, backgroundColor: COLORS.primary, borderColor: COLORS.primary },
+                            ]}
+                          >
+                            <Text style={[styles.photoPickerBtnText, { color: "#FFFFFF" }]}>
+                              {otpVerifying ? "..." : "Verify"}
+                            </Text>
+                          </Pressable>
+                        ) : null}
+                      </View>
+                      {devOtpHint ? (
+                        <Text style={{ marginTop: 6, fontSize: 12, fontWeight: "700", color: COLORS.primary }}>
+                          Dev OTP: {devOtpHint}
+                        </Text>
+                      ) : null}
+                    </>
+                  )}
+                </View>
+              ) : null}
             </>
           )}
         </ScrollView>
@@ -943,7 +1184,7 @@ export function B2BRegistrationScreen({
             {step === 1 ? (
               <Pressable onPress={handleNextStep} style={styles.submitBtn}>
                 <Text style={styles.submitBtnText}>
-                  Next: Tax &amp; Documents â†’
+                  Next: Tax &amp; Documents →
                 </Text>
               </Pressable>
             ) : (
@@ -956,7 +1197,7 @@ export function B2BRegistrationScreen({
                   <ActivityIndicator color={COLORS.onPrimary} />
                 ) : (
                   <Text style={styles.submitBtnText}>
-                    Submit B2B Application â†’
+                    Submit B2B Application →
                   </Text>
                 )}
               </Pressable>

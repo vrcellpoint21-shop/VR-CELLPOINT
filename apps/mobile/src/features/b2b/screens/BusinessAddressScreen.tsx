@@ -149,7 +149,7 @@ export function BusinessAddressScreen({
         keyboardDismissMode="on-drag"
       >
         <View style={styles.infoCard}>
-          <Text style={styles.infoIcon}>ðŸ“</Text>
+          <Text style={styles.infoIcon}>📍</Text>
           <Text style={styles.infoText}>
             Enter your registered business address as per official documents
           </Text>
@@ -248,7 +248,7 @@ export function BusinessAddressScreen({
               >
                 {formData.state || "Select state"}
               </Text>
-              <Text style={styles.pickerIcon}>â–¼</Text>
+              <Text style={styles.pickerIcon}>▼</Text>
             </Pressable>
             {showStatePicker && (
               <View style={styles.pickerDropdown}>

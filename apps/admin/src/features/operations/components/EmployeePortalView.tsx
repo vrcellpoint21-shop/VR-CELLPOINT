@@ -63,7 +63,7 @@ const PORTAL_MODULES: PortalModule[] = [
   { key: "dashboard", label: "Dashboard", readPerm: "dashboard.read", icon: LayoutDashboard },
   { key: "customers", label: "Customers", readPerm: "customers.read", writePerm: "customers.write", icon: Users },
   { key: "b2b", label: "B2B Applications", readPerm: "b2b.read", writePerm: "b2b.write", icon: ShieldCheck },
-  { key: "categories", label: "Categories & Models", readPerm: "categories.read", writePerm: "categories.write", icon: Grid2x2 },
+  { key: "categories", label: "Categories & Subcategories", readPerm: "categories.read", writePerm: "categories.write", icon: Grid2x2 },
   { key: "brands", label: "Brands", readPerm: "brands.read", writePerm: "brands.write", icon: BadgeCheck },
   { key: "products", label: "Products", readPerm: "products.read", writePerm: "products.write", icon: Package },
   { key: "models", label: "Mobile Models", readPerm: "models.read", writePerm: "models.write", icon: Smartphone },
@@ -107,8 +107,32 @@ export function EmployeePortalView() {
   };
 
   useEffect(() => {
-    void loadMe();
-  }, []);
+    let cancelled = false;
+    fetch("/api/employee/auth/me")
+      .then(async (res) => {
+        if (cancelled) return;
+        if (!res.ok) {
+          router.replace("/employee/login");
+          return;
+        }
+        const json = (await res.json()) as { employee?: EmployeeProfile };
+        if (cancelled) return;
+        if (!json.employee) {
+          router.replace("/employee/login");
+          return;
+        }
+        setEmployee(json.employee);
+      })
+      .catch(() => {
+        if (!cancelled) router.replace("/employee/login");
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [router]);
 
   const authorizedModules = useMemo(() => {
     if (!employee) return [];
@@ -116,14 +140,10 @@ export function EmployeePortalView() {
     return PORTAL_MODULES.filter((m) => set.has(m.readPerm));
   }, [employee]);
 
-  useEffect(() => {
-    if (authorizedModules.length === 0) {
-      setActiveKey("");
-      return;
-    }
-    if (!authorizedModules.some((m) => m.key === activeKey)) {
-      setActiveKey(authorizedModules[0].key);
-    }
+  const resolvedActiveKey = useMemo(() => {
+    if (authorizedModules.length === 0) return "";
+    if (authorizedModules.some((m) => m.key === activeKey)) return activeKey;
+    return authorizedModules[0].key;
   }, [authorizedModules, activeKey]);
 
   const handleLogout = async () => {
@@ -141,71 +161,124 @@ export function EmployeePortalView() {
     );
   }
 
-  const activeMod = authorizedModules.find((m) => m.key === activeKey);
+  const activeMod = authorizedModules.find((m) => m.key === resolvedActiveKey);
   const isReadOnlyModule =
     activeMod?.writePerm && !employee.permissions.includes(activeMod.writePerm);
 
   return (
-    <div className="min-h-screen flex bg-background text-on-background">
-      {/* Employee Sidebar — strictly filtered to authorized modules */}
-      <aside className="w-64 shrink-0 border-r border-outline-variant bg-surface flex flex-col">
-        <div className="border-b border-outline-variant px-4 py-4">
-          <p className="text-xs font-bold uppercase tracking-wider text-primary">
-            Employee Panel
-          </p>
-          <p className="mt-1 text-sm font-bold text-on-surface">
-            {employee.fullName}
-          </p>
-          <p className="font-mono text-[11px] font-semibold text-on-surface-variant">
-            {employee.employeeId}
-            {employee.designation ? ` • ${employee.designation}` : ""}
-          </p>
+    <div className="h-dvh overflow-hidden flex flex-col lg:flex-row bg-background text-on-background">
+      {/* Mobile Top Header & Horizontal Module Switcher */}
+      <div className="lg:hidden shrink-0 border-b border-outline-variant bg-surface">
+        <div className="flex items-center justify-between gap-2 px-3 py-2.5">
+          <div className="min-w-0">
+            <p className="text-[10px] font-bold uppercase tracking-wider text-primary">
+              Employee Panel
+            </p>
+            <p className="truncate text-xs font-bold text-on-surface">
+              {employee.fullName} ({employee.employeeId})
+            </p>
+          </div>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => void loadMe()}
+              aria-label="Refresh Permissions"
+              className="rounded-md border border-outline-variant p-1.5 text-on-surface hover:border-primary"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleLogout()}
+              className="inline-flex items-center gap-1 rounded-md bg-rose-50 px-2.5 py-1 text-[11px] font-semibold text-rose-700"
+            >
+              <LogOut className="h-3 w-3" />
+              Sign Out
+            </button>
+          </div>
         </div>
-
-        <nav className="flex-1 overflow-y-auto p-3 space-y-1">
+        <div className="flex gap-1.5 overflow-x-auto px-3 pb-2">
           {authorizedModules.map((mod) => {
             const Icon = mod.icon;
-            const active = mod.key === activeKey;
+            const active = mod.key === resolvedActiveKey;
             return (
               <button
                 key={mod.key}
                 type="button"
                 onClick={() => setActiveKey(mod.key)}
-                className={`w-full flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-semibold transition ${
+                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+                  active
+                    ? "bg-primary text-on-primary"
+                    : "border border-outline-variant bg-surface text-on-surface-variant"
+                }`}
+              >
+                <Icon className="h-3 w-3 shrink-0" />
+                <span>{mod.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Desktop Employee Sidebar — strictly filtered to authorized modules */}
+      <aside className="hidden lg:flex w-52 shrink-0 border-r border-outline-variant bg-surface flex-col h-full overflow-hidden">
+        <div className="border-b border-outline-variant px-3 py-3 shrink-0">
+          <p className="text-[10px] font-bold uppercase tracking-wider text-primary">
+            Employee Panel
+          </p>
+          <p className="mt-0.5 truncate text-[13px] font-bold text-on-surface">
+            {employee.fullName}
+          </p>
+          <p className="font-mono text-[11px] font-semibold text-on-surface-variant truncate">
+            {employee.employeeId}
+            {employee.designation ? ` • ${employee.designation}` : ""}
+          </p>
+        </div>
+
+        <nav className="flex-1 min-h-0 overflow-y-auto p-2 space-y-0.5">
+          {authorizedModules.map((mod) => {
+            const Icon = mod.icon;
+            const active = mod.key === resolvedActiveKey;
+            return (
+              <button
+                key={mod.key}
+                type="button"
+                onClick={() => setActiveKey(mod.key)}
+                className={`w-full flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[12px] font-semibold transition ${
                   active
                     ? "bg-primary text-on-primary"
                     : "text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface"
                 }`}
               >
-                <Icon className="h-4 w-4 shrink-0" />
+                <Icon className="h-3.5 w-3.5 shrink-0" />
                 <span className="truncate">{mod.label}</span>
               </button>
             );
           })}
         </nav>
 
-        <div className="border-t border-outline-variant p-3 space-y-2">
+        <div className="border-t border-outline-variant p-2.5 space-y-1.5 shrink-0">
           <button
             type="button"
             onClick={() => void loadMe()}
-            className="w-full flex items-center justify-center gap-2 rounded-lg border border-outline-variant px-3 py-2 text-xs font-semibold text-on-surface hover:border-primary"
+            className="w-full flex items-center justify-center gap-1.5 rounded-md border border-outline-variant px-2.5 py-1.5 text-[11px] font-semibold text-on-surface hover:border-primary"
           >
-            <RefreshCw className="h-3.5 w-3.5" />
+            <RefreshCw className="h-3 w-3" />
             Refresh Permissions
           </button>
           <button
             type="button"
             onClick={() => void handleLogout()}
-            className="w-full flex items-center justify-center gap-2 rounded-lg bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+            className="w-full flex items-center justify-center gap-1.5 rounded-md bg-rose-50 px-2.5 py-1.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-100"
           >
-            <LogOut className="h-3.5 w-3.5" />
+            <LogOut className="h-3 w-3" />
             Sign Out
           </button>
         </div>
       </aside>
 
       {/* Main Authorized Workspace */}
-      <main className="flex-1 min-w-0 p-6 space-y-4 overflow-y-auto">
+      <main className="flex-1 min-w-0 p-3 sm:p-4 lg:p-5 space-y-4 overflow-y-auto overflow-x-hidden">
         {isReadOnlyModule ? (
           <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs font-semibold text-amber-800">
             Read-Only Access: You are authorized to view {activeMod?.label}, while
@@ -227,23 +300,23 @@ export function EmployeePortalView() {
           </div>
         ) : null}
 
-        {activeKey === "dashboard" ? <DashboardView /> : null}
-        {activeKey === "customers" ? <CustomersView /> : null}
-        {activeKey === "b2b" ? <B2BApplicationsView /> : null}
-        {activeKey === "categories" ? <CategoriesBrandsView /> : null}
-        {activeKey === "brands" ? <BrandsView /> : null}
-        {activeKey === "products" ? <ProductsView /> : null}
-        {activeKey === "models" ? <MobileModelsView /> : null}
-        {activeKey === "inventory" ? <InventoryView /> : null}
-        {activeKey === "pricing" ? <PricingView /> : null}
-        {activeKey === "orders" ? <OrdersView /> : null}
-        {activeKey === "warehouse" ? <WarehouseView /> : null}
-        {activeKey === "returns" ? <ReturnsView /> : null}
-        {activeKey === "payments" ? <PaymentsView /> : null}
-        {activeKey === "promotions" ? <PromotionsView /> : null}
-        {activeKey === "banners" ? <BannersView /> : null}
-        {activeKey === "support" ? <SupportView /> : null}
-        {activeKey === "reports" ? <ReportsView /> : null}
+        {resolvedActiveKey === "dashboard" ? <DashboardView /> : null}
+        {resolvedActiveKey === "customers" ? <CustomersView /> : null}
+        {resolvedActiveKey === "b2b" ? <B2BApplicationsView /> : null}
+        {resolvedActiveKey === "categories" ? <CategoriesBrandsView /> : null}
+        {resolvedActiveKey === "brands" ? <BrandsView /> : null}
+        {resolvedActiveKey === "products" ? <ProductsView /> : null}
+        {resolvedActiveKey === "models" ? <MobileModelsView /> : null}
+        {resolvedActiveKey === "inventory" ? <InventoryView /> : null}
+        {resolvedActiveKey === "pricing" ? <PricingView /> : null}
+        {resolvedActiveKey === "orders" ? <OrdersView /> : null}
+        {resolvedActiveKey === "warehouse" ? <WarehouseView /> : null}
+        {resolvedActiveKey === "returns" ? <ReturnsView /> : null}
+        {resolvedActiveKey === "payments" ? <PaymentsView /> : null}
+        {resolvedActiveKey === "promotions" ? <PromotionsView /> : null}
+        {resolvedActiveKey === "banners" ? <BannersView /> : null}
+        {resolvedActiveKey === "support" ? <SupportView /> : null}
+        {resolvedActiveKey === "reports" ? <ReportsView /> : null}
       </main>
     </div>
   );

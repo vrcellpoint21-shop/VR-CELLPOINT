@@ -7,7 +7,7 @@ const quoteRequestSchema = z.object({
   items: z
     .array(
       z.object({
-        sku: z.string().trim().min(2),
+        productId: z.string().trim().min(2),
         quantity: z.number().int().min(1),
       })
     )
@@ -68,29 +68,27 @@ export async function POST(request: Request) {
       );
     }
 
-    const skus = parsed.data.items.map((item) => item.sku.toUpperCase());
+    const productIds = parsed.data.items.map((item) => item.productId.toUpperCase());
     const products = await prisma.product.findMany({
-      where: { sku: { in: skus }, isActive: true },
+      where: { id: { in: productIds }, isActive: true },
       select: {
         id: true,
-        sku: true,
         name: true,
         retailPrice: true,
         wholesalePrice: true,
       },
     });
-    const productBySku = new Map(
-      products.map((product) => [product.sku.toUpperCase(), product])
+    const productById = new Map(
+      products.map((product) => [product.id.toUpperCase(), product])
     );
 
     const enrichedItems = parsed.data.items.map((item) => {
-      const product = productBySku.get(item.sku.toUpperCase());
+      const product = productById.get(item.productId.toUpperCase());
       const unitPrice = product ? Number(product.wholesalePrice) : 0;
       const retailPrice = product ? Number(product.retailPrice) : 0;
       return {
-        sku: item.sku.toUpperCase(),
-        productId: product?.id ?? null,
-        productName: product?.name ?? item.sku.toUpperCase(),
+        productId: product?.id ?? item.productId.toUpperCase(),
+        productName: product?.name ?? item.productId.toUpperCase(),
         quantity: item.quantity,
         unitPrice,
         retailPrice,
@@ -127,7 +125,7 @@ export async function POST(request: Request) {
           customerId: verified.sub,
           type: "B2B_APPLICATION",
           title: `Bulk Quote ${quoteId} Received`,
-          body: `Your bulk quote request for ${enrichedItems.length} SKU(s) has been queued for B2B pricing review.`,
+          body: `Your bulk quote request for ${enrichedItems.length} product(s) has been queued for B2B pricing review.`,
           data: { quoteId, estimatedTotal },
         },
       });

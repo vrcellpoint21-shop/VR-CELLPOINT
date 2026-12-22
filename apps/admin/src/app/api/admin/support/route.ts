@@ -23,7 +23,7 @@ export interface SupportTicket {
   category: "RMA Claim" | "GST Invoice" | "High Priority" | "Resolved";
   status: "OPEN" | "RMA_APPROVED" | "RESOLVED";
   orderNumber: string;
-  sku: string;
+  productId: string;
   createdAtLabel: string;
   messages: SupportMessage[];
 }
@@ -36,7 +36,7 @@ const createTicketSchema = z.object({
   customerType: z.enum(["B2B", "B2C"]),
   category: z.enum(["RMA Claim", "GST Invoice", "High Priority"]),
   orderNumber: z.string().trim().min(2),
-  sku: z.string().trim().min(2),
+  productId: z.string().trim().min(2),
   message: z.string().trim().min(3),
 });
 
@@ -97,7 +97,7 @@ export async function POST(request: Request) {
       category: parsed.data.category,
       status: "OPEN",
       orderNumber: parsed.data.orderNumber,
-      sku: parsed.data.sku,
+      productId: parsed.data.productId,
       createdAtLabel: "Just now",
       messages: [
         {

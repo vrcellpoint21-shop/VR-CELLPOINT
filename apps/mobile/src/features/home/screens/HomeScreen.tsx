@@ -13,10 +13,10 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
-import { getApiBaseUrl } from "../../../shared/api/client";
+import { getApiBaseUrl, resolveMobileMediaUrl } from "../../../shared/api/client";
+import { TYPOGRAPHY, formatDisplayTitle } from "../../../shared/theme/typography";
 import { MobileUser, canViewWholesalePrice, getTierLabel } from "../../auth/services/auth";
 import { openB2BProductWhatsApp } from "../../../shared/utils/whatsapp";
-import { FloatingCartBar } from "../../../shared/components/FloatingCartBar";
 import {
   HomeBanner,
   HomeCategory,
@@ -41,15 +41,25 @@ type BottomTabKey =
 
 type ProductTabKey = "best" | "new" | "offers";
 
+export type HomeSectionFilterKey =
+  | "best_sellers"
+  | "new_arrivals"
+  | "best_deals_today"
+  | "offer_of_the_day";
+
 interface HomeScreenProps {
   user: MobileUser;
   accessToken?: string;
+  deliveryLocationLabel?: string;
+  onOpenDeliveryLocation?: () => void;
   onLogout: () => void;
   onOpenCart?: () => void;
   onOpenOrders?: () => void;
   onOpenCatalog?: () => void;
+  onOpenSection?: (section: HomeSectionFilterKey, title: string) => void;
   onOpenCategories?: () => void;
   onOpenBrands?: () => void;
+  onSelectBrandForModel?: (brandName: string) => void;
   onOpenCategory?: (category: HomeCategory) => void;
   onOpenWishlist?: () => void;
   onOpenProfile?: () => void;
@@ -71,13 +81,6 @@ const BOTTOM_TABS: Array<{ key: BottomTabKey; label: string; icon: string }> = [
   { key: "search", label: "Search", icon: "search" },
   { key: "orders", label: "Orders", icon: "box" },
   { key: "profile", label: "Profile", icon: "user" },
-];
-
-const TRUST_ITEMS = [
-  { icon: "shipping-fast", title: "Fast Dispatch", sub: "Pan-India" },
-  { icon: "shield-alt", title: "Genuine Parts", sub: "OEM Quality" },
-  { icon: "sync-alt", title: "Easy Returns", sub: "Hassle Free" },
-  { icon: "headset", title: "Support", sub: "Quick Help" },
 ];
 
 let cachedHome: {
@@ -131,10 +134,11 @@ export async function fetchHomePayload(
   }
 
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 25000);
+  const timeoutId = setTimeout(() => controller.abort(), 15000);
   const promise = (async (): Promise<HomePayload | null> => {
     try {
       const res = await fetch(`${apiBase}/api/mobile/home`, {
+        cache: "no-store",
         headers: accessToken
           ? { Authorization: `Bearer ${accessToken}` }
           : undefined,
@@ -142,14 +146,49 @@ export async function fetchHomePayload(
       });
       if (!res.ok) throw new Error("Failed to load home feed");
       const data = (await res.json()) as Partial<HomePayload> | null;
+      const normalizeProduct = (p: HomeProductCard): HomeProductCard => ({
+        ...p,
+        imageUrl: resolveMobileMediaUrl(p.imageUrl) ?? undefined,
+        imageUrls: Array.isArray(p.imageUrls)
+          ? p.imageUrls
+            .map((u) => resolveMobileMediaUrl(u))
+            .filter((u): u is string => Boolean(u))
+          : undefined,
+      });
       const normalized: HomePayload = {
-        banners: Array.isArray(data?.banners) ? data.banners : [],
-        categories: Array.isArray(data?.categories) ? data.categories : [],
-        brands: Array.isArray(data?.brands) ? data.brands : [],
-        bestSellers: Array.isArray(data?.bestSellers) ? data.bestSellers : [],
-        newArrivals: Array.isArray(data?.newArrivals) ? data.newArrivals : [],
+        banners: Array.isArray(data?.banners)
+          ? data.banners.map((b) => ({
+            ...b,
+            imageUrl: resolveMobileMediaUrl(b.imageUrl),
+          }))
+          : [],
+        categories: Array.isArray(data?.categories)
+          ? data.categories.map((c) => ({
+            ...c,
+            imageUrl: resolveMobileMediaUrl(c.imageUrl),
+          }))
+          : [],
+        brands: Array.isArray(data?.brands)
+          ? data.brands.map((b) => ({
+            ...b,
+            logoUrl: resolveMobileMediaUrl(b.logoUrl),
+            mobileImageUrl: resolveMobileMediaUrl(b.mobileImageUrl),
+          }))
+          : [],
+        bestDealsToday: Array.isArray(data?.bestDealsToday)
+          ? data.bestDealsToday.map(normalizeProduct)
+          : [],
+        offersOfTheDay: Array.isArray(data?.offersOfTheDay)
+          ? data.offersOfTheDay.map(normalizeProduct)
+          : [],
+        bestSellers: Array.isArray(data?.bestSellers)
+          ? data.bestSellers.map(normalizeProduct)
+          : [],
+        newArrivals: Array.isArray(data?.newArrivals)
+          ? data.newArrivals.map(normalizeProduct)
+          : [],
         recentlyViewed: Array.isArray(data?.recentlyViewed)
-          ? data.recentlyViewed
+          ? data.recentlyViewed.map(normalizeProduct)
           : [],
         wishlistCount:
           typeof data?.wishlistCount === "number" ? data.wishlistCount : 0,
@@ -175,24 +214,50 @@ export async function fetchHomePayload(
   return promise;
 }
 
-export function prefetchHomeFeed(accessToken?: string): void {
-  const tokenKey = accessToken ?? "";
+export function prefetchHomeFeed(
+  accessToken?: string,
+  customerTypeKey = ""
+): void {
+  const tokenKey = `${accessToken ?? ""}:${customerTypeKey}`;
   const isFresh =
     cachedHome &&
     cachedHome.token === tokenKey &&
     Date.now() - cachedHome.fetchedAt < 30000;
   if (isFresh) return;
-  void fetchHomePayload(accessToken).catch(() => undefined);
+  void fetchHomePayload(accessToken, customerTypeKey).catch(() => undefined);
+}
+
+function getCategoryFaIcon(name: string): string {
+  const n = name.toLowerCase();
+  if (n.includes("display") || n.includes("touch") || n.includes("screen")) return "mobile-alt";
+  if (n.includes("batter")) return "battery-full";
+  if (n.includes("cable")) return "plug";
+  if (n.includes("charger") || n.includes("charging")) return "bolt";
+  if (n.includes("camera")) return "camera";
+  if (n.includes("audio") || n.includes("speaker") || n.includes("mic")) return "volume-up";
+  if (n.includes("flex")) return "microchip";
+  if (n.includes("body") || n.includes("housing") || n.includes("panel") || n.includes("frame")) return "shield-alt";
+  if (n.includes("motherboard") || n.includes("ic")) return "memory";
+  if (n.includes("sensor")) return "broadcast-tower";
+  if (n.includes("accessor") || n.includes("earphone")) return "headphones";
+  if (n.includes("tool") || n.includes("repair")) return "tools";
+  if (n.includes("adhesive") || n.includes("consumable") || n.includes("glue")) return "tint";
+  if (n.includes("sim") || n.includes("memory")) return "sim-card";
+  return "th-large";
 }
 
 export function HomeScreen({
   user,
   accessToken,
+  deliveryLocationLabel = "Select Delivery Location",
+  onOpenDeliveryLocation,
   onOpenCart,
   onOpenOrders,
   onOpenCatalog,
+  onOpenSection,
   onOpenCategories,
   onOpenBrands,
+  onSelectBrandForModel,
   onOpenCategory,
   onOpenWishlist,
   onOpenProfile,
@@ -210,17 +275,23 @@ export function HomeScreen({
   const insets = useSafeAreaInsets();
   const { width: windowWidth } = useWindowDimensions();
   const keyboardVisible = useKeyboardVisible();
-  const heroCardWidth = Math.max(280, windowWidth - 32);
+  const heroCardWidth = Math.max(280, windowWidth - 16);
+  const [bannerHeights, setBannerHeights] = useState<Record<string, number>>({});
+  const [bannerErrors, setBannerErrors] = useState<Record<string, boolean>>({});
+  const defaultHeroBannerHeight = Math.max(175, Math.round(heroCardWidth * 0.48));
+  const gridCardWidth = Math.floor((windowWidth - 32 - 10 - 2) / 2);
+  const promoGridCardWidth = Math.floor((windowWidth - 32 - 24 - 10 - 4) / 2);
+  const brandGridWidth = Math.floor((windowWidth - 32 - 24) / 4);
+  const dealGridCardWidth = Math.floor((windowWidth - 60) / 2);
 
-  const tokenKey = accessToken ?? "";
-  const cacheKey = `${tokenKey}:${user.customerType}`;
+  const tokenKey = `${accessToken ?? ""}:${user.customerType}`;
   const [payload, setPayload] = useState<HomePayload>(() =>
-    cachedHome && cachedHome.token === cacheKey
+    cachedHome && cachedHome.token === tokenKey
       ? cachedHome.payload
       : createEmptyHomePayload()
   );
   const [loading, setLoading] = useState(
-    () => !(cachedHome && cachedHome.token === cacheKey)
+    () => !(cachedHome && cachedHome.token === tokenKey)
   );
   const [refreshing, setRefreshing] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -318,7 +389,7 @@ export function HomeScreen({
     if (inFlightRef.current && !isRefresh) return;
     inFlightRef.current = true;
     if (isRefresh) setRefreshing(true);
-    else if (!cachedHome || cachedHome.token !== cacheKey) {
+    else if (!cachedHome || cachedHome.token !== tokenKey) {
       setLoading(true);
     }
 
@@ -329,9 +400,13 @@ export function HomeScreen({
         setStatusNotice(null);
       }
     } catch {
-      setStatusNotice(
-        "Unable to reach live catalog. Pull down to retry."
-      );
+      if (
+        payload.banners.length === 0 &&
+        payload.categories.length === 0 &&
+        payload.bestSellers.length === 0
+      ) {
+        setStatusNotice("Unable to load latest catalog. Pull down to refresh.");
+      }
     } finally {
       inFlightRef.current = false;
       setLoading(false);
@@ -340,14 +415,9 @@ export function HomeScreen({
   };
 
   useEffect(() => {
-    const isFreshCache =
-      cachedHome &&
-      cachedHome.token === cacheKey &&
-      Date.now() - cachedHome.fetchedAt < 30000;
-    if (isFreshCache && cachedHome) {
+    if (cachedHome && cachedHome.token === tokenKey) {
       setPayload(cachedHome.payload);
       setLoading(false);
-      return;
     }
     void loadFeed(false);
   }, [accessToken, user.customerType]);
@@ -375,33 +445,284 @@ export function HomeScreen({
     [payload.newArrivals, searchQuery, selectedCategory, selectedBrand]
   );
 
-  const filteredOffers = useMemo(() => {
-    const combined = [...payload.bestSellers, ...payload.newArrivals];
-    const unique = Array.from(
-      new Map(combined.map((item) => [item.id, item])).values()
+  const renderProductCard = (
+    product: HomeProductCard,
+    keyPrefix: string,
+    cardWidthOverride?: number
+  ) => {
+    const applicablePrice = getApplicablePrice(product, user.customerType);
+    const inStock = product.stockQty > 0;
+    const isWishlisted = wishlistedIds.includes(product.id);
+    const discountPct =
+      product.mrp && product.mrp > applicablePrice
+        ? Math.round(((product.mrp - applicablePrice) / product.mrp) * 100)
+        : 0;
+
+    return (
+      <Pressable
+        key={`${keyPrefix}-${product.id}`}
+        onPress={() => onSelectProduct?.(product)}
+        style={[
+          styles.productCard,
+          { width: cardWidthOverride ?? gridCardWidth },
+        ]}
+      >
+        <View style={styles.productImageBox}>
+          {product.imageUrl &&
+            (product.imageUrl.startsWith("http") ||
+              product.imageUrl.startsWith("data:image/")) ? (
+            <Image
+              source={{ uri: product.imageUrl }}
+              style={styles.productImage}
+              resizeMode="contain"
+              accessibilityLabel={product.name}
+            />
+          ) : (
+            <FontAwesome5
+              name="microchip"
+              size={26}
+              color={COLORS.outlineVariant}
+            />
+          )}
+          <Pressable
+            onPress={() => onToggleWishlist?.(product)}
+            style={styles.wishlistHeartBtn}
+            hitSlop={6}
+            accessibilityLabel="Toggle Wishlist"
+          >
+            <FontAwesome5
+              name="heart"
+              solid={isWishlisted}
+              size={13}
+              color={isWishlisted ? COLORS.error : COLORS.onSurfaceVariant}
+            />
+          </Pressable>
+        </View>
+
+        <Text style={[styles.productName, { minHeight: 36 }]} numberOfLines={2}>
+          {product.name}
+        </Text>
+
+        <View style={styles.priceLine}>
+          <Text style={styles.priceValue} numberOfLines={1}>
+            {formatINR(applicablePrice)}
+          </Text>
+          {product.mrp && product.mrp > applicablePrice ? (
+            <Text style={styles.mrpText} numberOfLines={1}>
+              {formatINR(product.mrp)}
+            </Text>
+          ) : null}
+          {discountPct > 0 ? (
+            <View style={styles.discountBadge}>
+              <Text style={styles.discountBadgeText}>-{discountPct}%</Text>
+            </View>
+          ) : null}
+        </View>
+
+        <View style={styles.cardBottomRow}>
+          {canViewWholesalePrice(user.customerType) ? (
+            <Pressable
+              onPress={() =>
+                void openB2BProductWhatsApp({
+                  product,
+                  customerType: user.customerType,
+                  supportPhone: payload.supportPhone,
+                  businessName: user.businessName || user.fullName,
+                })
+              }
+              style={styles.whatsappCardBtn}
+              accessibilityLabel={`Ask admin on WhatsApp about ${product.name}`}
+            >
+              <FontAwesome5 name="whatsapp" size={14} color="#FFFFFF" />
+            </Pressable>
+          ) : null}
+          {(cartQtyMap[product.id] ?? 0) > 0 && onUpdateCartQty ? (
+            <View style={[styles.cardStepper, { flex: 1, justifyContent: "space-between" }]}>
+              <Pressable
+                onPress={() =>
+                  onUpdateCartQty(
+                    product.id,
+                    (cartQtyMap[product.id] ?? 1) - 1
+                  )
+                }
+                style={styles.cardStepperBtn}
+                accessibilityLabel={`Decrease ${product.name} quantity`}
+              >
+                <Text style={styles.cardStepperGlyph}>−</Text>
+              </Pressable>
+              <Text style={styles.cardStepperVal}>{cartQtyMap[product.id]}</Text>
+              <Pressable
+                onPress={() => {
+                  const curr = cartQtyMap[product.id] ?? 0;
+                  const next = inStock
+                    ? Math.min(product.stockQty, curr + 1)
+                    : curr + 1;
+                  onUpdateCartQty(product.id, next);
+                }}
+                style={styles.cardStepperBtn}
+                accessibilityLabel={`Increase ${product.name} quantity`}
+              >
+                <Text style={styles.cardStepperGlyph}>+</Text>
+              </Pressable>
+            </View>
+          ) : (
+            <Pressable
+              onPress={() => onAddToCart?.(product)}
+              style={[styles.flipkartDealAddBtn, { flex: 1, marginTop: 0 }]}
+              accessibilityLabel={`Add ${product.name} to cart`}
+            >
+              <Text style={styles.flipkartDealAddText}>Add to Cart</Text>
+            </Pressable>
+          )}
+        </View>
+      </Pressable>
     );
-    const discounted = unique.filter((item) => {
-      const price = getApplicablePrice(item, user.customerType);
-      return typeof item.mrp === "number" && item.mrp > price;
-    });
-    return applyFilters(discounted.length > 0 ? discounted : unique);
-  }, [
-    payload.bestSellers,
-    payload.newArrivals,
-    searchQuery,
-    selectedCategory,
-    selectedBrand,
-    user.customerType,
-  ]);
+  };
 
-  const activeProducts =
-    activeProductTab === "best"
-      ? filteredBestSellers
-      : activeProductTab === "new"
-      ? filteredNewArrivals
-      : filteredOffers;
+  const renderSectionDealCard = (
+    item: HomeProductCard,
+    keyPrefix: string,
+    variant: "deal" | "offer"
+  ) => {
+    const price = getApplicablePrice(item, user.customerType);
+    const disc =
+      item.mrp && item.mrp > price
+        ? Math.round(((item.mrp - price) / item.mrp) * 100)
+        : 0;
+    const qty = cartQtyMap[item.id] ?? 0;
+    const isWishlisted = wishlistedIds.includes(item.id);
+    const inStock = item.stockQty > 0;
 
-  // â”€â”€ 5 Flipkart-style Banner Layers â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+    return (
+      <Pressable
+        key={`${keyPrefix}-${item.id}`}
+        onPress={() => onSelectProduct?.(item)}
+        style={[
+          styles.flipkartDealCard,
+          variant === "offer" && styles.offerDealCardBorder,
+        ]}
+      >
+        <View style={styles.flipkartDealImgBox}>
+          {item.imageUrl ? (
+            <Image
+              source={{ uri: item.imageUrl }}
+              style={styles.productImage}
+              resizeMode="contain"
+            />
+          ) : (
+            <FontAwesome5
+              name={variant === "offer" ? "bolt" : "mobile-alt"}
+              size={26}
+              color={COLORS.primary}
+            />
+          )}
+          {disc > 0 || variant === "offer" ? (
+            <View
+              style={
+                variant === "offer" ? styles.offerDayTag : styles.flipkartOffBadge
+              }
+            >
+              <Text
+                style={
+                  variant === "offer"
+                    ? styles.offerDayTagText
+                    : styles.flipkartOffBadgeText
+                }
+              >
+                {disc > 0 ? `${disc}% OFF` : "DEAL"}
+              </Text>
+            </View>
+          ) : null}
+          <Pressable
+            onPress={(e) => {
+              e.stopPropagation();
+              onToggleWishlist?.(item);
+            }}
+            style={styles.wishlistHeartBtn}
+            hitSlop={6}
+            accessibilityLabel="Toggle Wishlist"
+          >
+            <FontAwesome5
+              name="heart"
+              solid={isWishlisted}
+              size={12}
+              color={isWishlisted ? COLORS.error : COLORS.onSurfaceVariant}
+            />
+          </Pressable>
+        </View>
+        <Text style={[styles.productName, { minHeight: 36 }]} numberOfLines={2}>
+          {item.name}
+        </Text>
+        <View style={styles.priceLine}>
+          <Text style={styles.priceValue} numberOfLines={1}>
+            {formatINR(price)}
+          </Text>
+          {item.mrp && item.mrp > price ? (
+            <Text style={styles.mrpText} numberOfLines={1}>
+              {formatINR(item.mrp)}
+            </Text>
+          ) : null}
+        </View>
+        <View style={styles.cardBottomRow}>
+          {canViewWholesalePrice(user.customerType) ? (
+            <Pressable
+              onPress={(e) => {
+                e.stopPropagation();
+                void openB2BProductWhatsApp({
+                  product: item,
+                  customerType: user.customerType,
+                  supportPhone: payload.supportPhone,
+                  businessName: user.businessName || user.fullName,
+                });
+              }}
+              style={styles.whatsappCardBtn}
+              accessibilityLabel={`Ask admin on WhatsApp about ${item.name}`}
+            >
+              <FontAwesome5 name="whatsapp" size={14} color="#FFFFFF" />
+            </Pressable>
+          ) : null}
+          {qty > 0 && onUpdateCartQty ? (
+            <View style={[styles.cardStepper, { flex: 1, justifyContent: "space-between" }]}>
+              <Pressable
+                onPress={(e) => {
+                  e.stopPropagation();
+                  onUpdateCartQty(item.id, qty - 1);
+                }}
+                style={styles.cardStepperBtn}
+              >
+                <Text style={styles.cardStepperGlyph}>−</Text>
+              </Pressable>
+              <Text style={styles.cardStepperVal}>{qty}</Text>
+              <Pressable
+                onPress={(e) => {
+                  e.stopPropagation();
+                  const next = inStock
+                    ? Math.min(item.stockQty, qty + 1)
+                    : qty + 1;
+                  onUpdateCartQty(item.id, next);
+                }}
+                style={styles.cardStepperBtn}
+              >
+                <Text style={styles.cardStepperGlyph}>+</Text>
+              </Pressable>
+            </View>
+          ) : (
+            <Pressable
+              onPress={(e) => {
+                e.stopPropagation();
+                onAddToCart?.(item);
+              }}
+              style={[styles.flipkartDealAddBtn, { flex: 1, marginTop: 0 }]}
+            >
+              <Text style={styles.flipkartDealAddText}>Add to Cart</Text>
+            </Pressable>
+          )}
+        </View>
+      </Pressable>
+    );
+  };
+
+  // ── 5 Flipkart-style Banner Layers ──────────────────────────────────────────
   const heroBanners = useMemo(
     () =>
       payload.banners.filter(
@@ -444,7 +765,7 @@ export function HomeScreen({
     return () => clearInterval(timer);
   }, [heroBanners.length, heroCardWidth]);
 
-  // â”€â”€ 3-Column Category Grid Dimensions (large, crisp category images) â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── 3-Column Category Grid Dimensions (large, crisp category images) ────────
   const cartQtyMap = useMemo(() => {
     const map: Record<string, number> = {};
     for (const item of cartItems) {
@@ -465,7 +786,7 @@ export function HomeScreen({
 
   const CAT_COL_WIDTH = Math.max(72, Math.floor((windowWidth - 32 - 24) / 4));
 
-  // â”€â”€ Continuous Auto-Scrolling Mobile Brand Carousel â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Continuous Auto-Scrolling Mobile Brand Carousel ─────────────────────────
   const brandScrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const brandScrollOffsetRef = useRef(0);
   const brandPausedRef = useRef(false);
@@ -555,7 +876,7 @@ export function HomeScreen({
               accessibilityLabel={`${cat.name} category image`}
             />
           ) : (
-            <Text style={styles.categoryTileGlyph}>â—ˆ</Text>
+            <Text style={styles.categoryTileGlyph}>◈</Text>
           )}
         </View>
         <Text
@@ -565,30 +886,44 @@ export function HomeScreen({
           ]}
           numberOfLines={2}
         >
-          {cat.name}
+          {formatDisplayTitle(cat.name)}
         </Text>
       </Pressable>
     );
   };
 
   return (
-    <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
-      {/* Top App Bar */}
-      <View style={styles.header}>
+    <SafeAreaView style={styles.safeArea} edges={["left", "right"]}>
+      <ScrollView
+        style={styles.scroll}
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        showsVerticalScrollIndicator={false}
+        refreshControl={
+          <RefreshControl
+            refreshing={refreshing}
+            onRefresh={() => void loadFeed(true)}
+            tintColor={COLORS.primary}
+          />
+        }
+      >
+        {/* Header (scrolls with page) */}
+        <View style={[styles.header, { paddingTop: Math.max(insets.top, 8) + 4 }]}>
         <View style={styles.headerTopRow}>
           <View style={styles.brandGroup}>
             <Image
               source={require("../../../../assets/logo.png")}
               style={styles.headerLogo}
               resizeMode="contain"
-              accessibilityLabel="VRShop1 Logo"
+              accessibilityLabel="VR Mall Logo"
             />
             <View style={styles.brandTextWrap}>
               <Text style={styles.headerBrandTitle} numberOfLines={1}>
-                VRShop1
+                VR MALL
               </Text>
               <Text style={styles.headerBrandSub} numberOfLines={1}>
-                Mobile Spare Parts
+                MOBILE SPARE PARTS
               </Text>
             </View>
           </View>
@@ -602,7 +937,7 @@ export function HomeScreen({
               style={styles.iconButton}
               accessibilityLabel="Wishlist"
             >
-              <FontAwesome5 name="heart" size={18} color={COLORS.onSurface} />
+              <FontAwesome5 name="heart" size={17} color="#FFFFFF" />
               {(wishlistCountOverride ?? payload.wishlistCount) > 0 ? (
                 <View style={styles.countBadge}>
                   <Text style={styles.countBadgeText}>
@@ -619,8 +954,8 @@ export function HomeScreen({
             >
               <FontAwesome5
                 name="shopping-cart"
-                size={17}
-                color={COLORS.onSurface}
+                size={16}
+                color="#FFFFFF"
               />
               {(cartCountOverride ?? payload.cartCount) > 0 ? (
                 <View style={styles.countBadge}>
@@ -637,15 +972,15 @@ export function HomeScreen({
         <View style={styles.searchBar}>
           <FontAwesome5
             name="search"
-            size={16}
-            color={COLORS.primary}
+            size={15}
+            color="#64748B"
             style={styles.searchIcon}
           />
           <TextInput
             ref={searchInputRef}
             value={searchQuery}
             onChangeText={setSearchQuery}
-            placeholder="Search for display, battery, SKU or brand..."
+            placeholder="Search mobile spare parts, brands & models"
             placeholderTextColor="#64748B"
             returnKeyType="search"
             onSubmitEditing={() => onOpenSearch?.(searchQuery.trim() || undefined)}
@@ -677,12 +1012,63 @@ export function HomeScreen({
                 <FontAwesome5
                   name="sliders-h"
                   size={15}
-                  color="#475569"
+                  color={COLORS.primary}
                 />
               </Pressable>
             </View>
           )}
         </View>
+
+        {/* Quick Category Strip inside Orange Header */}
+        {payload.categories.length > 0 ? (
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.headerCatStrip}
+          >
+            {payload.categories.slice(0, 10).map((cat) => {
+              const active =
+                selectedCategory.toLowerCase() === cat.name.toLowerCase();
+              return (
+                <Pressable
+                  key={`hdr-cat-${cat.id}`}
+                  onPress={() => {
+                    if (onOpenCategory) {
+                      onOpenCategory(cat);
+                    } else {
+                      setSelectedCategory(active ? "All Parts" : cat.name);
+                    }
+                  }}
+                  style={styles.headerCatItem}
+                >
+                  <View
+                    style={[
+                      styles.headerCatIconBox,
+                      active && styles.headerCatIconBoxActive,
+                    ]}
+                  >
+                    <FontAwesome5
+                      name={getCategoryFaIcon(cat.name)}
+                      size={16}
+                      color={active ? COLORS.primary : "#FFFFFF"}
+                    />
+                  </View>
+                  <Text
+                    style={[
+                      styles.headerCatLabel,
+                      active && styles.headerCatLabelActive,
+                    ]}
+                    numberOfLines={1}
+                  >
+                    {formatDisplayTitle(cat.name.split("&")[0].trim())}
+                  </Text>
+                  {active ? <View style={styles.headerCatUnderline} /> : null}
+                </Pressable>
+              );
+            })}
+          </ScrollView>
+        ) : null}
+
         {searchQuery.trim().length > 0 && homeSuggestions.length > 0 ? (
           <View style={styles.homeSuggestionsBox}>
             {homeSuggestions.map((s) => (
@@ -703,629 +1089,491 @@ export function HomeScreen({
             ))}
           </View>
         ) : null}
-      </View>
+        </View>
 
-      <ScrollView
-        style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        showsVerticalScrollIndicator={false}
-        refreshControl={
-          <RefreshControl
-            refreshing={refreshing}
-            onRefresh={() => void loadFeed(true)}
-            tintColor={COLORS.primary}
-          />
-        }
-      >
-        {statusNotice ? (
-          <View style={styles.noticeBanner}>
-            <Text style={styles.noticeText}>{statusNotice}</Text>
-          </View>
-        ) : null}
-
-        {/* Layer 1: Hero Banner Carousel */}
-        {heroBanners.length > 0 ? (
-          <View style={styles.heroCarouselWrap}>
-            <ScrollView
-              ref={heroScrollRef}
-              horizontal
-              pagingEnabled
-              showsHorizontalScrollIndicator={false}
-              onMomentumScrollEnd={(e) => {
-                const idx = Math.round(
-                  e.nativeEvent.contentOffset.x / heroCardWidth
-                );
-                setHeroSlideIndex(
-                  Math.max(0, Math.min(idx, heroBanners.length - 1))
-                );
-              }}
-            >
-              {heroBanners.map((banner) => {
-                const hasImg =
-                  banner.imageUrl &&
-                  (banner.imageUrl.startsWith("http") ||
-                    banner.imageUrl.startsWith("data:image/"));
-                return (
-                  <Pressable
-                    key={banner.id}
-                    onPress={() => handleBannerPress(banner)}
-                    style={[
-                      styles.heroCard,
-                      { width: heroCardWidth },
-                      hasImg && styles.heroCardFullImage,
-                    ]}
-                  >
-                    {hasImg ? (
-                      <Image
-                        source={{ uri: banner.imageUrl! }}
-                        style={styles.heroFullImage}
-                        resizeMode="cover"
-                        accessibilityLabel={banner.title}
-                      />
-                    ) : (
-                      <>
-                        <View style={styles.heroLeft}>
-                          <View style={styles.heroBadge}>
-                            <Text style={styles.heroBadgeText}>
-                              {banner.badge}
-                            </Text>
-                          </View>
-                          <Text style={styles.heroTitle} numberOfLines={2}>
-                            {banner.title}
-                          </Text>
-                          <Text style={styles.heroSubtitle} numberOfLines={3}>
-                            {banner.subtitle}
-                          </Text>
-                          <View style={styles.heroCta}>
-                            <Text style={styles.heroCtaText}>Shop Now â†’</Text>
-                          </View>
-                        </View>
-
-                        <View style={styles.heroRight}>
-                          <View style={styles.heroStageCircle}>
+        <>
+          {/* Layer 1: Hero Banner Carousel */}
+            {heroBanners.length > 0 ? (
+              <View style={styles.heroCarouselWrap}>
+                <View pointerEvents="none" style={styles.heroBlueBackdrop} />
+                <ScrollView
+                  ref={heroScrollRef}
+                  horizontal
+                  pagingEnabled
+                  showsHorizontalScrollIndicator={false}
+                  onMomentumScrollEnd={(e) => {
+                    const idx = Math.round(
+                      e.nativeEvent.contentOffset.x / heroCardWidth
+                    );
+                    setHeroSlideIndex(
+                      Math.max(0, Math.min(idx, heroBanners.length - 1))
+                    );
+                  }}
+                >
+                  {heroBanners.map((banner) => {
+                    const hasImg =
+                      Boolean(
+                        banner.imageUrl &&
+                        (banner.imageUrl.startsWith("http") ||
+                          banner.imageUrl.startsWith("data:image/"))
+                      ) && !bannerErrors[banner.id];
+                    const computedHeight =
+                      bannerHeights[banner.id] ?? defaultHeroBannerHeight;
+                    const imageSource = banner.imageUrl?.startsWith("data:image/")
+                      ? { uri: banner.imageUrl }
+                      : { uri: banner.imageUrl!, cache: "force-cache" as const };
+                    return (
+                      <Pressable
+                        key={banner.id}
+                        onPress={() => handleBannerPress(banner)}
+                        style={[
+                          styles.heroCard,
+                          { width: heroCardWidth },
+                          hasImg && [
+                            styles.heroCardFullImage,
+                            { height: computedHeight },
+                          ],
+                        ]}
+                      >
+                        {hasImg ? (
+                          <View style={styles.heroImageFill}>
                             <Image
-                              source={require("../../../../assets/login-spare-parts.png")}
-                              style={styles.heroImage}
-                              resizeMode="contain"
+                              source={imageSource}
+                              style={styles.heroContainImage}
+                              resizeMode="cover"
+                              onLoad={(e) => {
+                                const src = e.nativeEvent?.source;
+                                if (src?.width && src?.height) {
+                                  const naturalH = Math.round(
+                                    heroCardWidth * (src.height / src.width)
+                                  );
+                                  const clampedH = Math.max(175, Math.min(280, naturalH));
+                                  setBannerHeights((prev) =>
+                                    prev[banner.id] === clampedH
+                                      ? prev
+                                      : { ...prev, [banner.id]: clampedH }
+                                  );
+                                }
+                              }}
+                              onError={() => {
+                                setBannerErrors((prev) => ({
+                                  ...prev,
+                                  [banner.id]: true,
+                                }));
+                              }}
                               accessibilityLabel={banner.title}
                             />
                           </View>
-                        </View>
-                      </>
-                    )}
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
+                        ) : (
+                          <>
+                            <View style={styles.heroLeft}>
+                              <View style={styles.heroBadge}>
+                                <Text style={styles.heroBadgeText}>
+                                  {banner.badge}
+                                </Text>
+                              </View>
+                              <Text style={styles.heroTitle} numberOfLines={2}>
+                                {banner.title}
+                              </Text>
+                              <Text style={styles.heroSubtitle} numberOfLines={3}>
+                                {banner.subtitle}
+                              </Text>
+                              <View style={styles.heroCta}>
+                                <Text style={styles.heroCtaText}>Shop Now →</Text>
+                              </View>
+                            </View>
 
-            <View style={styles.heroDotsRow}>
-              {(heroBanners.length > 1 ? heroBanners : [heroBanners[0]]).map(
-                (b, idx) => (
-                  <View
-                    key={b.id}
-                    style={[
-                      styles.heroDot,
-                      idx === heroSlideIndex && styles.heroDotActive,
-                    ]}
-                  />
-                )
-              )}
-            </View>
-          </View>
-        ) : null}
+                            <View style={styles.heroRight}>
+                              <View style={styles.heroStageCircle}>
+                                <Image
+                                  source={require("../../../../assets/login-spare-parts.png")}
+                                  style={styles.heroImage}
+                                  resizeMode="contain"
+                                  accessibilityLabel={banner.title}
+                                />
+                              </View>
+                            </View>
+                          </>
+                        )}
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
 
-        {/* 4-Column Trust Bar */}
-        <View style={styles.trustBar}>
-          {TRUST_ITEMS.map((item) => (
-            <View key={item.title} style={styles.trustItem}>
-              <FontAwesome5 name={item.icon} size={15} color={COLORS.primary} />
-              <View style={styles.trustCopy}>
-                <Text style={styles.trustTitle} numberOfLines={1}>
-                  {item.title}
-                </Text>
-                <Text style={styles.trustSub} numberOfLines={1}>
-                  {item.sub}
-                </Text>
-              </View>
-            </View>
-          ))}
-        </View>
-
-        {/* Shop by Category â€” 4-Column Grid */}
-        <View style={styles.sectionBlock}>
-          <View style={styles.sectionHeader}>
-            <View style={styles.sectionTitleGroup}>
-              <View style={styles.accentBar} />
-              <Text style={styles.sectionTitle}>Shop by Category</Text>
-            </View>
-            <Pressable
-              onPress={() => {
-                if (selectedCategory !== "All Parts") {
-                  setSelectedCategory("All Parts");
-                } else {
-                  (onOpenCategories ?? onOpenCatalog)?.();
-                }
-              }}
-            >
-              <Text style={styles.sectionAction}>
-                {selectedCategory !== "All Parts" ? "Show All" : "View All â€º"}
-              </Text>
-            </Pressable>
-          </View>
-
-          {payload.categories.length === 0 ? (
-            loading ? (
-              <View style={styles.categoryGrid}>
-                {[0, 1, 2, 3, 4, 5, 6, 7].map((slot) => (
-                  <View
-                    key={`cat-skel-${slot}`}
-                    style={[
-                      styles.categoryTile,
-                      { width: CAT_COL_WIDTH },
-                    ]}
-                  >
+                <View style={styles.heroDotsRow}>
+                  {heroBanners.map((b, idx) => (
                     <View
+                      key={b.id}
                       style={[
-                        styles.categoryImageWrap,
-                        styles.skeletonFill,
+                        styles.heroDot,
+                        idx === heroSlideIndex && styles.heroDotActive,
                       ]}
                     />
-                    <View style={styles.skeletonLineShort} />
-                  </View>
-                ))}
+                  ))}
+                </View>
               </View>
-            ) : (
-              <Text style={styles.emptyHint}>
-                No featured categories in Admin Panel yet.
-              </Text>
-            )
-          ) : (
-            <View style={styles.categoryGrid}>
-              {payload.categories.slice(0, 8).map((cat) => renderCategoryTile(cat))}
-            </View>
-          )}
-        </View>
+            ) : null}
 
-        {/* Layer 2: Deal / Offer Strip Banner */}
-        {stripBanners.map((banner) => {
-          const hasImg =
-            banner.imageUrl &&
-            (banner.imageUrl.startsWith("http") ||
-              banner.imageUrl.startsWith("data:image/"));
-          return (
-            <Pressable
-              key={banner.id}
-              onPress={() => handleBannerPress(banner)}
-              style={[
-                styles.stripBanner,
-                hasImg && styles.fullImageBannerCard,
-              ]}
-            >
-              {hasImg ? (
-                <Image
-                  source={{ uri: banner.imageUrl! }}
-                  style={styles.stripFullImage}
-                  resizeMode="cover"
-                  accessibilityLabel={banner.title}
-                />
-              ) : (
-                <>
-                  <View style={styles.stripBannerBody}>
-                    <View style={styles.stripBadge}>
-                      <Text style={styles.stripBadgeText}>{banner.badge}</Text>
-                    </View>
-                    <Text style={styles.stripTitle} numberOfLines={1}>
-                      {banner.title}
+            {/* 1. Best Deals Today */}
+            {(payload.bestDealsToday?.length ?? 0) > 0 ? (
+              <View style={styles.flipkartDealsSection}>
+                <View style={styles.flipkartDealsHeader}>
+                  <View>
+                    <Text style={styles.flipkartDealsTitle}>Best Deals Today</Text>
+                    <Text style={styles.flipkartDealsSub}>
+                      Top savings handpicked for you
                     </Text>
-                    {banner.subtitle ? (
-                      <Text style={styles.stripSub} numberOfLines={1}>
-                        {banner.subtitle}
-                      </Text>
-                    ) : null}
                   </View>
-                  <Text style={styles.stripArrow}>â€º</Text>
-                </>
-              )}
-            </Pressable>
-          );
-        })}
+                  <Pressable
+                    onPress={() =>
+                      onOpenSection
+                        ? onOpenSection("best_deals_today", "Best Deals Today")
+                        : onOpenCatalog?.()
+                    }
+                    style={styles.flipkartViewAllBtn}
+                  >
+                    <Text style={styles.flipkartViewAllText}>View All ›</Text>
+                  </Pressable>
+                </View>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.dealHorizontalListPlain}
+                >
+                  {applyFilters(payload.bestDealsToday ?? []).map((item) =>
+                    renderSectionDealCard(item, "bdt", "deal")
+                  )}
+                </ScrollView>
+              </View>
+            ) : null}
 
-        {/* Shop by Mobile Brand */}
-        <View style={styles.sectionBlock}>
-          <View style={styles.sectionHeader}>
-            <Text style={styles.sectionTitle}>Shop by Mobile Brand</Text>
-            <Pressable
-              onPress={() => {
-                if (selectedBrand) setSelectedBrand(null);
-                else (onOpenBrands ?? onOpenCatalog)?.();
-              }}
-            >
-              <Text style={styles.sectionAction}>
-                {selectedBrand ? "Clear" : "View All â€º"}
-              </Text>
-            </Pressable>
-          </View>
-          <ScrollView
-            ref={brandScrollRef}
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.pillsRow}
-            scrollEventThrottle={16}
-            onTouchStart={pauseBrandScroll}
-            onTouchEnd={scheduleBrandResume}
-            onScrollBeginDrag={pauseBrandScroll}
-            onScrollEndDrag={scheduleBrandResume}
-            onScroll={(e) => {
-              brandScrollOffsetRef.current = e.nativeEvent.contentOffset.x;
-            }}
-          >
-            {marqueeBrands.map((brand, idx) => {
-              const active = selectedBrand === brand.name;
+            {/* Layer 2: Deal / Offer Strip Banner */}
+            {stripBanners.map((banner) => {
+              const hasImg =
+                banner.imageUrl &&
+                (banner.imageUrl.startsWith("http") ||
+                  banner.imageUrl.startsWith("data:image/"));
               return (
                 <Pressable
-                  key={`${brand.id}-${idx}`}
-                  onPress={() => setSelectedBrand(active ? null : brand.name)}
-                  accessibilityLabel={brand.name}
-                  style={[styles.brandChip, active && styles.brandChipActive]}
+                  key={banner.id}
+                  onPress={() => handleBannerPress(banner)}
+                  style={[
+                    styles.stripBanner,
+                    hasImg && styles.fullImageBannerCard,
+                  ]}
                 >
-                  {brand.logoUrl ? (
+                  {hasImg ? (
                     <Image
-                      source={{ uri: brand.logoUrl }}
-                      style={styles.brandChipLogo}
-                      resizeMode="contain"
-                      accessibilityLabel={`${brand.name} logo`}
+                      source={{ uri: banner.imageUrl! }}
+                      style={styles.stripFullImage}
+                      resizeMode="cover"
+                      accessibilityLabel={banner.title}
                     />
                   ) : (
-                    <Text
-                      style={[
-                        styles.brandChipText,
-                        active && styles.brandChipTextActive,
-                      ]}
-                      numberOfLines={1}
-                    >
-                      {brand.name}
-                    </Text>
+                    <>
+                      <View style={styles.stripBannerBody}>
+                        <View style={styles.stripBadge}>
+                          <Text style={styles.stripBadgeText}>{banner.badge}</Text>
+                        </View>
+                        <Text style={styles.stripTitle} numberOfLines={1}>
+                          {banner.title}
+                        </Text>
+                        {banner.subtitle ? (
+                          <Text style={styles.stripSub} numberOfLines={1}>
+                            {banner.subtitle}
+                          </Text>
+                        ) : null}
+                      </View>
+                      <Text style={styles.stripArrow}>›</Text>
+                    </>
                   )}
                 </Pressable>
               );
             })}
-          </ScrollView>
-        </View>
 
-        {/* Product Tabs: Best Sellers | New Arrivals | Offers for You */}
-        <View style={styles.sectionBlock}>
-          <View style={styles.productTabsHeader}>
-            <View style={styles.productTabsRow}>
-              {(
-                [
-                  { key: "best", label: "Best Sellers" },
-                  { key: "new", label: "New Arrivals" },
-                  { key: "offers", label: "Offers for You" },
-                ] as const
-              ).map((tab) => {
-                const active = activeProductTab === tab.key;
-                return (
-                  <Pressable
-                    key={tab.key}
-                    onPress={() => setActiveProductTab(tab.key)}
-                    style={[
-                      styles.productTabBtn,
-                      active && styles.productTabBtnActive,
-                    ]}
-                  >
-                    <Text
+            {/* Shop by Mobile Brand & Model (4-Column Grid) */}
+            <View style={styles.sectionBlock}>
+              <View style={styles.sectionHeader}>
+                <Text style={styles.sectionTitle}>Shop by Mobile Brand &amp; Model</Text>
+                {selectedBrand ? (
+                  <Pressable onPress={() => setSelectedBrand(null)}>
+                    <Text style={styles.sectionAction}>Clear</Text>
+                  </Pressable>
+                ) : null}
+              </View>
+              <View style={styles.brandGrid5}>
+                {payload.brands.slice(0, 8).map((brand) => {
+                  const active = selectedBrand === brand.name;
+                  return (
+                    <Pressable
+                      key={`brand-grid-${brand.id}`}
+                      onPress={() => {
+                        if (onSelectBrandForModel) {
+                          onSelectBrandForModel(brand.name);
+                        } else {
+                          setSelectedBrand(active ? null : brand.name);
+                        }
+                      }}
+                      accessibilityLabel={brand.name}
                       style={[
-                        styles.productTabText,
-                        active && styles.productTabTextActive,
+                        styles.brandGridCard,
+                        { width: brandGridWidth },
+                        active && styles.brandChipActive,
                       ]}
                     >
-                      {tab.label}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-            <Pressable onPress={() => onOpenCatalog?.()}>
-              <Text style={styles.sectionAction}>View All â€º</Text>
-            </Pressable>
-          </View>
-
-          {activeProducts.length === 0 ? (
-            loading ? (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.horizontalList}
+                      <View style={styles.brandGridLogoBox}>
+                        {brand.mobileImageUrl ? (
+                          <View style={styles.brandGridCombo}>
+                            {brand.logoUrl ? (
+                              <Image
+                                source={{ uri: brand.logoUrl }}
+                                style={styles.brandGridMiniLogo}
+                                resizeMode="contain"
+                                accessibilityLabel={`${brand.name} logo`}
+                              />
+                            ) : null}
+                            <Image
+                              source={{ uri: brand.mobileImageUrl }}
+                              style={styles.brandGridPhoneImg}
+                              resizeMode="contain"
+                              accessibilityLabel={`${brand.name} mobile`}
+                            />
+                          </View>
+                        ) : brand.logoUrl ? (
+                          <Image
+                            source={{ uri: brand.logoUrl }}
+                            style={styles.brandGridLogo}
+                            resizeMode="contain"
+                            accessibilityLabel={`${brand.name} logo`}
+                          />
+                        ) : (
+                          <Text
+                            style={[
+                              styles.brandGridLabel,
+                              active && styles.brandChipTextActive,
+                            ]}
+                            numberOfLines={2}
+                          >
+                            {brand.name}
+                          </Text>
+                        )}
+                      </View>
+                    </Pressable>
+                  );
+                })}
+              </View>
+              <Pressable
+                onPress={() => (onOpenBrands ?? onOpenCatalog)?.()}
+                style={styles.brandSeeAllBtn}
               >
-                {[0, 1, 2].map((slot) => (
-                  <View key={`prod-skel-${slot}`} style={styles.productCard}>
-                    <View style={[styles.productImageBox, styles.skeletonFill]} />
-                    <View style={styles.skeletonLineLong} />
-                    <View style={styles.skeletonLineShort} />
+                <Text style={styles.brandSeeAllText}>See All</Text>
+                <FontAwesome5 name="chevron-right" size={11} color={COLORS.primary} />
+              </Pressable>
+            </View>
+
+            {/* 3. New Arrivals */}
+            {filteredNewArrivals.length > 0 ? (
+              <View style={styles.sectionBlock}>
+                <View style={styles.sectionHeader}>
+                  <View style={styles.sectionTitleGroup}>
+                    <Text style={styles.sectionTitle}>New Arrivals</Text>
                   </View>
-                ))}
-              </ScrollView>
-            ) : (
+                  <Pressable
+                    onPress={() =>
+                      onOpenSection
+                        ? onOpenSection("new_arrivals", "New Arrivals")
+                        : onOpenCatalog?.()
+                    }
+                  >
+                    <Text style={styles.sectionAction}>View All ›</Text>
+                  </Pressable>
+                </View>
+                <View style={styles.productGrid}>
+                  {filteredNewArrivals
+                    .slice(0, 4)
+                    .map((product) => renderProductCard(product, "new"))}
+                </View>
+              </View>
+            ) : null}
+
+            {/* 3. Offer of the Day */}
+            {(payload.offersOfTheDay?.length ?? 0) > 0 ? (
+              <View style={styles.offerDaySection}>
+                <View pointerEvents="none" style={styles.offerDayTopBand} />
+                <View pointerEvents="none" style={styles.offerDayDecorArc} />
+                <View style={styles.offerDayHeader}>
+                  <View>
+                    <Text style={styles.offerDayTitle}>Offer of the Day</Text>
+                    <Text style={styles.offerDaySub}>
+                      Limited-time price drops
+                    </Text>
+                  </View>
+                  <Pressable
+                    onPress={() =>
+                      onOpenSection
+                        ? onOpenSection("offer_of_the_day", "Offer of the Day")
+                        : onOpenCatalog?.()
+                    }
+                    style={styles.offerDayViewAllBtn}
+                  >
+                    <Text style={styles.offerDayViewAllText}>View All ›</Text>
+                  </Pressable>
+                </View>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.dealHorizontalList}
+                >
+                  {applyFilters(payload.offersOfTheDay ?? []).map((item) =>
+                    renderSectionDealCard(item, "ootd", "offer")
+                  )}
+                </ScrollView>
+              </View>
+            ) : null}
+
+            {/* 4. Best Sellers */}
+            {filteredBestSellers.length > 0 ? (
+              <View style={styles.sectionBlock}>
+                <View style={styles.sectionHeader}>
+                  <View style={styles.sectionTitleGroup}>
+                    <Text style={styles.sectionTitle}>Best Sellers</Text>
+                  </View>
+                  <Pressable
+                    onPress={() =>
+                      onOpenSection
+                        ? onOpenSection("best_sellers", "Best Sellers")
+                        : onOpenCatalog?.()
+                    }
+                  >
+                    <Text style={styles.sectionAction}>View All ›</Text>
+                  </Pressable>
+                </View>
+                <View style={styles.productGrid}>
+                  {filteredBestSellers
+                    .slice(0, 4)
+                    .map((product) => renderProductCard(product, "best"))}
+                </View>
+              </View>
+            ) : !loading ? (
               <View style={styles.emptyCard}>
                 <Text style={styles.emptyTitle}>No products found</Text>
                 <Text style={styles.emptyText}>
                   Try clearing filters or add products in the Admin Panel.
                 </Text>
               </View>
-            )
-          ) : (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.horizontalList}
-            >
-              {activeProducts.map((product) => {
-                const applicablePrice = getApplicablePrice(
-                  product,
-                  user.customerType
-                );
-                const inStock = product.stockQty > 0;
-                const isWishlisted = wishlistedIds.includes(product.id);
-                const discountPct =
-                  product.mrp && product.mrp > applicablePrice
-                    ? Math.round(
-                        ((product.mrp - applicablePrice) / product.mrp) * 100
-                      )
-                    : 0;
+            ) : null}
 
-                return (
-                  <Pressable
-                    key={product.id}
-                    onPress={() => onSelectProduct?.(product)}
-                    style={styles.productCard}
-                  >
-                    <View style={styles.productImageBox}>
-                      {product.imageUrl &&
-                      (product.imageUrl.startsWith("http") ||
-                        product.imageUrl.startsWith("data:image/")) ? (
-                        <Image
-                          source={{ uri: product.imageUrl }}
-                          style={styles.productImage}
-                          resizeMode="contain"
-                          accessibilityLabel={product.name}
-                        />
-                      ) : (
-                        <FontAwesome5
-                          name="microchip"
-                          size={26}
-                          color={COLORS.outlineVariant}
-                        />
-                      )}
+            {/* Layer 3: Mid-Page Showcase Banner */}
+            {midBanners.map((banner) => {
+              const hasImg =
+                banner.imageUrl &&
+                (banner.imageUrl.startsWith("http") ||
+                  banner.imageUrl.startsWith("data:image/"));
+              return (
+                <Pressable
+                  key={banner.id}
+                  onPress={() => handleBannerPress(banner)}
+                  style={styles.midShowcaseBanner}
+                >
+                  {hasImg ? (
+                    <Image
+                      source={{ uri: banner.imageUrl! }}
+                      style={styles.midShowcaseFullImage}
+                      resizeMode="cover"
+                      accessibilityLabel={banner.title}
+                    />
+                  ) : (
+                    <View style={styles.midShowcaseCopy}>
+                      <Text style={styles.midShowcaseBadge}>{banner.badge}</Text>
+                      <Text style={styles.midShowcaseTitle}>{banner.title}</Text>
+                      {banner.subtitle ? (
+                        <Text style={styles.midShowcaseSub}>{banner.subtitle}</Text>
+                      ) : null}
+                    </View>
+                  )}
+                </Pressable>
+              );
+            })}
+
+            {/* Layer 4: Spotlight Cards Slider */}
+            {spotlightBanners.length > 0 ? (
+              <View style={styles.sectionBlock}>
+                <View style={styles.sectionHeader}>
+                  <Text style={styles.sectionTitle}>Featured Spotlights</Text>
+                </View>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.horizontalList}
+                >
+                  {spotlightBanners.map((banner) => {
+                    const hasImg =
+                      banner.imageUrl &&
+                      (banner.imageUrl.startsWith("http") ||
+                        banner.imageUrl.startsWith("data:image/"));
+                    return (
                       <Pressable
-                        onPress={() => onToggleWishlist?.(product)}
-                        style={styles.wishlistHeartBtn}
-                        hitSlop={6}
-                        accessibilityLabel="Toggle Wishlist"
+                        key={banner.id}
+                        onPress={() => handleBannerPress(banner)}
+                        style={styles.spotlightCard}
                       >
-                        <FontAwesome5
-                          name="heart"
-                          solid={isWishlisted}
-                          size={13}
-                          color={
-                            isWishlisted
-                              ? COLORS.error
-                              : COLORS.onSurfaceVariant
-                          }
-                        />
-                      </Pressable>
-                    </View>
-
-                    <Text style={styles.productName} numberOfLines={2}>
-                      {product.name}
-                    </Text>
-
-                    <View style={styles.priceLine}>
-                      <Text style={styles.priceValue} numberOfLines={1}>
-                        {formatINR(applicablePrice)}
-                      </Text>
-                      {product.mrp && product.mrp > applicablePrice ? (
-                        <Text style={styles.mrpText} numberOfLines={1}>
-                          {formatINR(product.mrp)}
-                        </Text>
-                      ) : null}
-                      {discountPct > 0 ? (
-                        <View style={styles.discountBadge}>
-                          <Text style={styles.discountBadgeText}>
-                            -{discountPct}%
-                          </Text>
-                        </View>
-                      ) : null}
-                    </View>
-
-                    <View style={styles.cardBottomRow}>
-                      {canViewWholesalePrice(user.customerType) ? (
-                        <Pressable
-                          onPress={() =>
-                            void openB2BProductWhatsApp({
-                              product,
-                              customerType: user.customerType,
-                              supportPhone: payload.supportPhone,
-                              businessName: user.businessName || user.fullName,
-                            })
-                          }
-                          style={styles.whatsappCardBtn}
-                          accessibilityLabel={`Ask admin on WhatsApp about ${product.name}`}
-                        >
-                          <FontAwesome5 name="whatsapp" size={14} color="#FFFFFF" />
-                        </Pressable>
-                      ) : (
-                        <View />
-                      )}
-                      {(cartQtyMap[product.id] ?? 0) > 0 && onUpdateCartQty ? (
-                        <View style={styles.cardStepper}>
-                          <Pressable
-                            onPress={() =>
-                              onUpdateCartQty(
-                                product.id,
-                                (cartQtyMap[product.id] ?? 1) - 1
-                              )
-                            }
-                            style={styles.cardStepperBtn}
-                            accessibilityLabel={`Decrease ${product.name} quantity`}
-                          >
-                            <Text style={styles.cardStepperGlyph}>âˆ’</Text>
-                          </Pressable>
-                          <Text style={styles.cardStepperVal}>
-                            {cartQtyMap[product.id]}
-                          </Text>
-                          <Pressable
-                            onPress={() => {
-                              const curr = cartQtyMap[product.id] ?? 0;
-                              const next = inStock
-                                ? Math.min(product.stockQty, curr + 1)
-                                : curr + 1;
-                              onUpdateCartQty(product.id, next);
-                            }}
-                            style={styles.cardStepperBtn}
-                            accessibilityLabel={`Increase ${product.name} quantity`}
-                          >
-                            <Text style={styles.cardStepperGlyph}>+</Text>
-                          </Pressable>
-                        </View>
-                      ) : (
-                        <Pressable
-                          onPress={() => onAddToCart?.(product)}
-                          style={styles.addCartBtn}
-                          accessibilityLabel={`Add ${product.name} to cart`}
-                        >
-                          <FontAwesome5
-                            name="cart-plus"
-                            size={13}
-                            color={COLORS.onPrimary}
+                        {hasImg ? (
+                          <Image
+                            source={{ uri: banner.imageUrl! }}
+                            style={styles.spotlightFullImage}
+                            resizeMode="cover"
+                            accessibilityLabel={banner.title}
                           />
-                        </Pressable>
-                      )}
-                    </View>
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-          )}
-        </View>
+                        ) : (
+                          <View style={styles.spotlightBody}>
+                            <Text style={styles.spotlightBadge}>{banner.badge}</Text>
+                            <Text style={styles.spotlightTitle} numberOfLines={2}>
+                              {banner.title}
+                            </Text>
+                          </View>
+                        )}
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+              </View>
+            ) : null}
 
-        {/* Layer 3: Mid-Page Showcase Banner */}
-        {midBanners.map((banner) => {
-          const hasImg =
-            banner.imageUrl &&
-            (banner.imageUrl.startsWith("http") ||
-              banner.imageUrl.startsWith("data:image/"));
-          return (
-            <Pressable
-              key={banner.id}
-              onPress={() => handleBannerPress(banner)}
-              style={styles.midShowcaseBanner}
-            >
-              {hasImg ? (
-                <Image
-                  source={{ uri: banner.imageUrl! }}
-                  style={styles.midShowcaseFullImage}
-                  resizeMode="cover"
-                  accessibilityLabel={banner.title}
-                />
-              ) : (
-                <View style={styles.midShowcaseCopy}>
-                  <Text style={styles.midShowcaseBadge}>{banner.badge}</Text>
-                  <Text style={styles.midShowcaseTitle}>{banner.title}</Text>
-                  {banner.subtitle ? (
-                    <Text style={styles.midShowcaseSub}>{banner.subtitle}</Text>
-                  ) : null}
-                </View>
-              )}
-            </Pressable>
-          );
-        })}
-
-        {/* Layer 4: Spotlight Cards Slider */}
-        {spotlightBanners.length > 0 ? (
-          <View style={styles.sectionBlock}>
-            <View style={styles.sectionHeader}>
-              <Text style={styles.sectionTitle}>Featured Spotlights</Text>
-            </View>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.horizontalList}
-            >
-              {spotlightBanners.map((banner) => {
-                const hasImg =
-                  banner.imageUrl &&
-                  (banner.imageUrl.startsWith("http") ||
-                    banner.imageUrl.startsWith("data:image/"));
-                return (
-                  <Pressable
-                    key={banner.id}
-                    onPress={() => handleBannerPress(banner)}
-                    style={styles.spotlightCard}
-                  >
-                    {hasImg ? (
-                      <Image
-                        source={{ uri: banner.imageUrl! }}
-                        style={styles.spotlightFullImage}
-                        resizeMode="cover"
-                        accessibilityLabel={banner.title}
-                      />
-                    ) : (
-                      <View style={styles.spotlightBody}>
-                        <Text style={styles.spotlightBadge}>{banner.badge}</Text>
-                        <Text style={styles.spotlightTitle} numberOfLines={2}>
-                          {banner.title}
+            {/* Layer 5: Bottom Promo Banner */}
+            {bottomBanners.map((banner) => {
+              const hasImg =
+                banner.imageUrl &&
+                (banner.imageUrl.startsWith("http") ||
+                  banner.imageUrl.startsWith("data:image/"));
+              return (
+                <Pressable
+                  key={banner.id}
+                  onPress={() => handleBannerPress(banner)}
+                  style={styles.bottomPromoBanner}
+                >
+                  {hasImg ? (
+                    <Image
+                      source={{ uri: banner.imageUrl! }}
+                      style={styles.bottomPromoFullImage}
+                      resizeMode="cover"
+                      accessibilityLabel={banner.title}
+                    />
+                  ) : (
+                    <View style={styles.bottomPromoCopy}>
+                      <Text style={styles.bottomPromoBadge}>{banner.badge}</Text>
+                      <Text style={styles.bottomPromoTitle}>{banner.title}</Text>
+                      {banner.subtitle ? (
+                        <Text style={styles.bottomPromoSub}>
+                          {banner.subtitle}
                         </Text>
-                      </View>
-                    )}
-                  </Pressable>
-                );
-              })}
-            </ScrollView>
-          </View>
-        ) : null}
-
-        {/* Layer 5: Bottom Promo Banner */}
-        {bottomBanners.map((banner) => {
-          const hasImg =
-            banner.imageUrl &&
-            (banner.imageUrl.startsWith("http") ||
-              banner.imageUrl.startsWith("data:image/"));
-          return (
-            <Pressable
-              key={banner.id}
-              onPress={() => handleBannerPress(banner)}
-              style={styles.bottomPromoBanner}
-            >
-              {hasImg ? (
-                <Image
-                  source={{ uri: banner.imageUrl! }}
-                  style={styles.bottomPromoFullImage}
-                  resizeMode="cover"
-                  accessibilityLabel={banner.title}
-                />
-              ) : (
-                <View style={styles.bottomPromoCopy}>
-                  <Text style={styles.bottomPromoBadge}>{banner.badge}</Text>
-                  <Text style={styles.bottomPromoTitle}>{banner.title}</Text>
-                  {banner.subtitle ? (
-                    <Text style={styles.bottomPromoSub}>
-                      {banner.subtitle}
-                    </Text>
-                  ) : null}
-                </View>
-              )}
-            </Pressable>
-          );
-        })}
+                      ) : null}
+                    </View>
+                  )}
+                </Pressable>
+              );
+            })}
+          </>
       </ScrollView>
-      <FloatingCartBar
-        itemCount={floatingCartCount}
-        totalAmount={floatingCartTotal}
-        onPress={() => onOpenCart?.()}
-        bottomOffset={8}
-      />
     </SafeAreaView>
   );
 }
@@ -1333,12 +1581,11 @@ export function HomeScreen({
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: COLORS.background },
   header: {
-    backgroundColor: COLORS.surface,
-    paddingHorizontal: 16,
-    paddingTop: 8,
-    paddingBottom: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.outlineVariant,
+    backgroundColor: COLORS.primary,
+    marginHorizontal: -16,
+    marginTop: -16,
+    paddingHorizontal: 14,
+    paddingBottom: 10,
     gap: 10,
   },
   headerTopRow: {
@@ -1362,24 +1609,87 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  menuGlyph: { fontSize: 18, fontWeight: "700", color: COLORS.onSurface },
-  headerLogo: { width: 40, height: 40 },
+  menuGlyph: { fontSize: 18, fontWeight: "700", color: "#FFFFFF" },
+  headerLogo: { width: 34, height: 34, borderRadius: 8, backgroundColor: "#FFFFFF" },
   headerBrandTitle: {
-    fontSize: 18,
+    fontSize: 16,
     fontWeight: "800",
-    color: COLORS.onSurface,
-    lineHeight: 22,
+    color: "#FFFFFF",
+    letterSpacing: 0.4,
+    lineHeight: 20,
   },
   headerBrandSub: {
-    fontSize: 11,
-    color: COLORS.onSurfaceVariant,
-    lineHeight: 14,
+    fontSize: 9.5,
+    fontWeight: "600",
+    color: "#DBEAFE",
+    letterSpacing: 1,
+    lineHeight: 12,
   },
   headerActions: {
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
     flexShrink: 0,
+  },
+  deliveryBar: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 7,
+    backgroundColor: "rgba(0,0,0,0.18)",
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+  },
+  deliveryBarText: {
+    flex: 1,
+    fontSize: 12,
+    color: "#DBEAFE",
+  },
+  deliveryBarBold: {
+    fontWeight: "700",
+    color: "#FFFFFF",
+  },
+  headerCatStrip: {
+    gap: 14,
+    paddingTop: 2,
+    paddingBottom: 2,
+    paddingHorizontal: 2,
+  },
+  headerCatItem: {
+    alignItems: "center",
+    gap: 4,
+    minWidth: 54,
+  },
+  headerCatIconBox: {
+    width: 34,
+    height: 34,
+    borderRadius: 10,
+    backgroundColor: "rgba(255,255,255,0.18)",
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
+  },
+  headerCatIconBoxActive: {
+    backgroundColor: "#FFFFFF",
+  },
+  headerCatImg: {
+    width: 28,
+    height: 28,
+  },
+  headerCatLabel: {
+    fontSize: 10.5,
+    fontWeight: "600",
+    color: "#DBEAFE",
+  },
+  headerCatLabelActive: {
+    color: "#FFFFFF",
+    fontWeight: "700",
+  },
+  headerCatUnderline: {
+    width: 24,
+    height: 2.5,
+    borderRadius: 2,
+    backgroundColor: "#FFFFFF",
   },
   tierBadge: {
     borderRadius: 999,
@@ -1416,18 +1726,16 @@ const styles = StyleSheet.create({
   searchBar: {
     flexDirection: "row",
     alignItems: "center",
-    backgroundColor: "#F8FAFC",
+    backgroundColor: "#FFFFFF",
     borderRadius: 12,
-    borderWidth: 1.2,
-    borderColor: "#BFDBFE",
     paddingHorizontal: 14,
-    height: 46,
+    height: 44,
     gap: 10,
     shadowColor: "#0F172A",
-    shadowOffset: { width: 0, height: 1 },
-    shadowOpacity: 0.05,
-    shadowRadius: 3,
-    elevation: 1,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.08,
+    shadowRadius: 4,
+    elevation: 2,
   },
   searchIcon: { marginRight: 2 },
   searchInput: {
@@ -1497,9 +1805,23 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     textAlign: "center",
   },
-  heroCarouselWrap: { gap: 8 },
+  heroCarouselWrap: {
+    gap: 8,
+    marginHorizontal: -8,
+    position: "relative",
+  },
+  heroBlueBackdrop: {
+    position: "absolute",
+    top: -14,
+    left: -8,
+    right: -8,
+    bottom: 14,
+    backgroundColor: COLORS.primary,
+    borderBottomLeftRadius: 34,
+    borderBottomRightRadius: 34,
+  },
   heroCard: {
-    backgroundColor: "#0047C4",
+    backgroundColor: COLORS.primary,
     borderRadius: 18,
     padding: 16,
     height: 168,
@@ -1510,7 +1832,30 @@ const styles = StyleSheet.create({
   },
   heroCardFullImage: {
     padding: 0,
+    borderRadius: 18,
     backgroundColor: "transparent",
+    overflow: "hidden",
+  },
+  heroImageFill: {
+    width: "100%",
+    height: "100%",
+    borderRadius: 18,
+    overflow: "hidden",
+  },
+  heroContainImage: {
+    width: "100%",
+    height: "100%",
+    borderRadius: 18,
+  },
+  heroBannerLoader: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#F8FAFC",
   },
   heroFullImage: {
     width: "100%",
@@ -1621,7 +1966,7 @@ const styles = StyleSheet.create({
     borderRadius: 2,
     backgroundColor: COLORS.primary,
   },
-  sectionTitle: { fontSize: 16, fontWeight: "800", color: COLORS.onSurface },
+  sectionTitle: { ...TYPOGRAPHY.sectionTitle, color: COLORS.onSurface },
   sectionAction: { fontSize: 12, fontWeight: "700", color: COLORS.primary },
   emptyHint: { fontSize: 12, color: COLORS.onSurfaceVariant },
   categoryGrid: {
@@ -1637,7 +1982,7 @@ const styles = StyleSheet.create({
     width: "100%",
     height: 70,
     borderRadius: 12,
-    backgroundColor: "#FFFFFF",
+    backgroundColor: "transparent",
     padding: 3,
     alignItems: "center",
     justifyContent: "center",
@@ -1671,6 +2016,69 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     backgroundColor: "#F1F5F9",
     marginTop: 4,
+  },
+  brandGrid5: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  brandSeeAllBtn: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: "#BFDBFE",
+    backgroundColor: "#EFF6FF",
+  },
+  brandSeeAllText: {
+    fontSize: 13,
+    fontWeight: "700",
+    color: COLORS.primary,
+  },
+  brandGridCard: {
+    backgroundColor: "transparent",
+    paddingVertical: 2,
+    paddingHorizontal: 0,
+    alignItems: "center",
+  },
+  brandGridLogoBox: {
+    width: "100%",
+    height: 98,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  brandGridCombo: {
+    width: "100%",
+    height: "100%",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 4,
+  },
+  brandGridMiniLogo: {
+    width: "96%",
+    height: 34,
+  },
+  brandGridPhoneImg: {
+    width: "96%",
+    height: 58,
+  },
+  brandGridLogo: {
+    width: "96%",
+    height: "100%",
+  },
+  brandGridInitial: {
+    fontSize: 16,
+    fontWeight: "800",
+    color: COLORS.primary,
+  },
+  brandGridLabel: {
+    fontSize: 10.5,
+    fontWeight: "600",
+    color: "#334155",
+    textAlign: "center",
   },
   pillsRow: { gap: 8, paddingRight: 8 },
   brandChip: {
@@ -1711,13 +2119,29 @@ const styles = StyleSheet.create({
   },
   productTabTextActive: { fontWeight: "800", color: COLORS.primary },
   horizontalList: { gap: 10, paddingRight: 8 },
+  productGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 10,
+  },
+  dealHorizontalList: {
+    paddingHorizontal: 14,
+    gap: 10,
+  },
+  dealHorizontalListPlain: {
+    gap: 10,
+  },
+  dealGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 10,
+    paddingHorizontal: 12,
+  },
   productCard: {
     width: 158,
-    backgroundColor: COLORS.surface,
-    borderRadius: 14,
-    borderWidth: 1,
-    borderColor: COLORS.outlineVariant,
-    padding: 10,
+    backgroundColor: "transparent",
+    borderRadius: 12,
+    padding: 6,
     gap: 5,
   },
   productImageBox: {
@@ -1745,10 +2169,9 @@ const styles = StyleSheet.create({
   wishlistHeartGlyph: { fontSize: 14, color: COLORS.onSurfaceVariant },
   wishlistHeartActive: { color: COLORS.error },
   productName: {
-    fontSize: 12.5,
-    fontWeight: "700",
+    ...TYPOGRAPHY.cardTitle,
     color: COLORS.onSurface,
-    minHeight: 32,
+    minHeight: 36,
   },
   productSku: {
     fontSize: 10,
@@ -1763,13 +2186,12 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   priceValue: {
-    fontSize: 14,
-    fontWeight: "800",
+    ...TYPOGRAPHY.price,
     color: COLORS.onSurface,
     fontVariant: ["tabular-nums"],
   },
   mrpText: {
-    fontSize: 11,
+    ...TYPOGRAPHY.meta,
     color: COLORS.onSurfaceVariant,
     textDecorationLine: "line-through",
     fontVariant: ["tabular-nums"],
@@ -1957,4 +2379,254 @@ const styles = StyleSheet.create({
     color: COLORS.onSurfaceVariant,
   },
   bottomTabLabelActive: { color: COLORS.primary, fontWeight: "700" },
+  flipkartDealsSection: {
+    marginTop: 6,
+    backgroundColor: "transparent",
+    paddingVertical: 4,
+  },
+  flipkartDealsHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 10,
+  },
+  flipkartDealsTitle: {
+    fontSize: 16,
+    fontWeight: "800",
+    color: "#0F172A",
+  },
+  flipkartDealsSub: {
+    fontSize: 11,
+    color: "#475569",
+    marginTop: 1,
+  },
+  flipkartViewAllBtn: {
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  flipkartViewAllText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#FFFFFF",
+  },
+  flipkartDealCard: {
+    width: 158,
+    backgroundColor: "transparent",
+    borderRadius: 12,
+    padding: 6,
+    gap: 6,
+    justifyContent: "space-between",
+  },
+  offerDealCardBorder: {
+    backgroundColor: "#FFFFFF",
+    borderRadius: 14,
+    padding: 10,
+    borderWidth: 1.5,
+    borderColor: "#E2C08D",
+  },
+  flipkartDealImgBox: {
+    height: 112,
+    borderRadius: 10,
+    backgroundColor: "#FFFFFF",
+    alignItems: "center",
+    justifyContent: "center",
+    overflow: "hidden",
+    position: "relative",
+  },
+  flipkartOffBadge: {
+    position: "absolute",
+    top: 6,
+    left: 6,
+    backgroundColor: "#16A34A",
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  flipkartOffBadgeText: {
+    fontSize: 10,
+    fontWeight: "800",
+    color: "#FFFFFF",
+  },
+  flipkartDealAddBtn: {
+    marginTop: 2,
+    backgroundColor: COLORS.primary,
+    borderRadius: 8,
+    paddingVertical: 6,
+    alignItems: "center",
+  },
+  flipkartDealAddText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#FFFFFF",
+  },
+  offerDaySection: {
+    marginTop: 4,
+    backgroundColor: "#F5EDF8",
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: "#E9D5FF",
+    paddingVertical: 14,
+    overflow: "hidden",
+    position: "relative",
+  },
+  offerDayTopBand: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 116,
+    backgroundColor: "#4C1D57",
+  },
+  offerDayDecorArc: {
+    position: "absolute",
+    top: -42,
+    right: -30,
+    width: 130,
+    height: 130,
+    borderRadius: 65,
+    borderWidth: 14,
+    borderColor: "rgba(253, 186, 116, 0.22)",
+  },
+  offerDayHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    paddingHorizontal: 14,
+    marginBottom: 10,
+  },
+  offerDayTitle: {
+    fontSize: 16,
+    fontWeight: "800",
+    color: "#FFFFFF",
+  },
+  offerDaySub: {
+    fontSize: 11,
+    color: "#F3E8FF",
+    marginTop: 1,
+  },
+  offerDayViewAllBtn: {
+    backgroundColor: "#FFFFFF",
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 999,
+  },
+  offerDayViewAllText: {
+    fontSize: 11,
+    fontWeight: "800",
+    color: "#4C1D57",
+  },
+  promoInnerHeader: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    marginBottom: 10,
+  },
+  promoSectionSub: {
+    fontSize: 11,
+    color: "#64748B",
+    marginTop: 1,
+  },
+  newArrivalsSection: {
+    marginTop: 4,
+    backgroundColor: "#F5F3FF",
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: "#DDD6FE",
+    padding: 12,
+    overflow: "hidden",
+    position: "relative",
+  },
+  newArrivalsTopBand: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 82,
+    backgroundColor: "#EDE9FE",
+  },
+  newArrivalsDecorCircle: {
+    position: "absolute",
+    top: -32,
+    right: -24,
+    width: 104,
+    height: 104,
+    borderRadius: 52,
+    backgroundColor: "rgba(124, 58, 237, 0.08)",
+  },
+  newArrivalsViewAllBtn: {
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  newArrivalsViewAllText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#FFFFFF",
+  },
+  bestSellersSection: {
+    marginTop: 4,
+    backgroundColor: "#FFF1F2",
+    borderRadius: 18,
+    borderWidth: 1,
+    borderColor: "#FECDD3",
+    padding: 12,
+    overflow: "hidden",
+    position: "relative",
+  },
+  bestSellersTopBand: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 82,
+    backgroundColor: "#FFE4E6",
+  },
+  bestSellersDecorCircle: {
+    position: "absolute",
+    top: -32,
+    right: -24,
+    width: 104,
+    height: 104,
+    borderRadius: 52,
+    backgroundColor: "rgba(234, 88, 12, 0.08)",
+  },
+  bestSellersViewAllBtn: {
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 11,
+    paddingVertical: 5,
+    borderRadius: 999,
+  },
+  bestSellersViewAllText: {
+    fontSize: 11,
+    fontWeight: "700",
+    color: "#FFFFFF",
+  },
+  offerDayTag: {
+    position: "absolute",
+    top: 6,
+    left: 6,
+    backgroundColor: COLORS.primary,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: 6,
+  },
+  offerDayTagText: {
+    fontSize: 10,
+    fontWeight: "800",
+    color: "#FFFFFF",
+  },
+  initialLoadingBox: {
+    paddingVertical: 96,
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 12,
+  },
+  initialLoadingText: {
+    fontSize: 13,
+    fontWeight: "600",
+    color: COLORS.onSurfaceVariant,
+  },
 });

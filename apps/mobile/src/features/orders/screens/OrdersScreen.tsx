@@ -17,8 +17,9 @@ import { COLORS } from "../../../shared/theme/colors";
 interface OrdersScreenProps {
   orders: OrderConfirmationSummary[];
   cartCount?: number;
+  wishlistCount?: number;
   onBack: () => void;
-  onOpenSearch?: () => void;
+  onOpenWishlist?: () => void;
   onOpenCart?: () => void;
   onRefresh?: () => Promise<void> | void;
   onTrackOrder?: (order: OrderConfirmationSummary) => void;
@@ -70,7 +71,7 @@ function getStatusPill(order: OrderConfirmationSummary): {
     return { label: "Shipped", bg: "#DBEAFE", fg: "#1D4ED8" };
   }
   if (s === "PACKED" || s === "PROCESSING") {
-    return { label: "Packed", bg: "#EDE9FE", fg: "#6D28D9" };
+    return { label: "Packed", bg: COLORS.primaryContainer, fg: COLORS.primary };
   }
   if (s === "CONFIRMED" || order.paymentStatus === "SUCCESS") {
     return { label: "Confirmed", bg: "#DCFCE7", fg: "#15803D" };
@@ -81,8 +82,9 @@ function getStatusPill(order: OrderConfirmationSummary): {
 export function OrdersScreen({
   orders,
   cartCount = 0,
+  wishlistCount = 0,
   onBack,
-  onOpenSearch,
+  onOpenWishlist,
   onOpenCart,
   onRefresh,
   onTrackOrder,
@@ -169,13 +171,20 @@ export function OrdersScreen({
           <Text style={styles.headerSub}>{orders.length} recent orders</Text>
         </View>
         <View style={styles.headerActions}>
-          {onOpenSearch ? (
+          {onOpenWishlist ? (
             <Pressable
-              onPress={onOpenSearch}
+              onPress={onOpenWishlist}
               style={styles.headerIconBtn}
-              accessibilityLabel="Search"
+              accessibilityLabel="Open Wishlist"
             >
-              <FontAwesome5 name="search" size={17} color={COLORS.onSurface} />
+              <FontAwesome5 name="heart" size={17} color={COLORS.onSurface} />
+              {wishlistCount > 0 ? (
+                <View style={styles.cartBadge}>
+                  <Text style={styles.cartBadgeText}>
+                    {wishlistCount > 99 ? "99+" : wishlistCount}
+                  </Text>
+                </View>
+              ) : null}
             </Pressable>
           ) : null}
           {onOpenCart ? (

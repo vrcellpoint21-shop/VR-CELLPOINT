@@ -3,7 +3,7 @@ import { prisma } from "@/shared/db/prisma";
 import { requireAdminSession } from "@/shared/security/admin-guard";
 import { slugify } from "@/features/catalog/services/catalog";
 
-/** GET /api/admin/products/[id] â€” full product detail */
+/** GET /api/admin/products/[id] — full product detail */
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -58,7 +58,6 @@ export async function GET(
         id: product.id,
         name: product.name,
         slug: product.slug,
-        sku: product.sku,
         description: product.description,
         specifications: product.specifications,
         categoryId: product.categoryId,
@@ -80,6 +79,7 @@ export async function GET(
               quantity: product.inventory.quantity,
               reservedQty: product.inventory.reservedQty,
               lowStockThreshold: product.inventory.lowStockThreshold,
+              warehouseLocation: product.inventory.warehouseLocation,
             }
           : null,
         images: product.images.map((img) => ({
@@ -125,7 +125,7 @@ export async function GET(
   }
 }
 
-/** PUT /api/admin/products/[id] â€” update product (edit screen) */
+/** PUT /api/admin/products/[id] — update product (edit screen) */
 export async function PUT(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -137,7 +137,6 @@ export async function PUT(
   try {
     const body = (await request.json()) as {
       name?: string;
-      sku?: string;
       description?: string | null;
       categoryId?: string;
       brandId?: string;
@@ -156,32 +155,19 @@ export async function PUT(
 
     const existing = await prisma.product.findUnique({
       where: { id },
-      select: { id: true, name: true, sku: true },
+      select: { id: true, name: true },
     });
     if (!existing) {
       return NextResponse.json({ error: "Product not found." }, { status: 404 });
-    }
-
-    if (body.sku && body.sku !== existing.sku) {
-      const skuTaken = await prisma.product.findUnique({
-        where: { sku: body.sku },
-        select: { id: true },
-      });
-      if (skuTaken) {
-        return NextResponse.json(
-          { error: `SKU ${body.sku} is already used by another product.` },
-          { status: 409 }
-        );
-      }
     }
 
     const updated = await prisma.$transaction(async (tx) => {
       const data: Record<string, unknown> = {};
       if (body.name?.trim()) {
         data.name = body.name.trim();
-        data.slug = slugify(`${body.name.trim()}-${body.sku ?? existing.sku}`);
+        data.slug = slugify(`${body.name.trim()}-${existing.id}`);
       }
-      if (body.sku?.trim()) data.sku = body.sku.trim();
+      // Product ID remains unchanged after creation
       if (body.description !== undefined)
         data.description = body.description || null;
       if (body.categoryId) data.categoryId = body.categoryId;
@@ -226,6 +212,7 @@ export async function PUT(
         }
       }
 
+      // Replace B2B quantity tiers when provided
       // Replace compatibility set when provided
       if (Array.isArray(body.compatibleModelIds)) {
         await tx.productCompatibility.deleteMany({ where: { productId: id } });
@@ -263,7 +250,7 @@ export async function PUT(
   }
 }
 
-/** DELETE /api/admin/products/[id] â€” archive (soft-delete) */
+/** DELETE /api/admin/products/[id] — delete unused product or archive if ordered */
 export async function DELETE(
   _request: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -273,6 +260,26 @@ export async function DELETE(
 
   const { id } = await params;
   try {
+    const orderItemCount = await prisma.orderItem.count({
+      where: { productId: id },
+    });
+
+    if (orderItemCount === 0) {
+      await prisma.$transaction([
+        prisma.product.delete({ where: { id } }),
+        prisma.auditLog.create({
+          data: {
+            actorType: "ADMIN",
+            actorId: guard.session.sub,
+            action: "PRODUCT_DELETED",
+            entityType: "Product",
+            entityId: id,
+          },
+        }),
+      ]);
+      return NextResponse.json({ ok: true, deleted: true });
+    }
+
     await prisma.$transaction([
       prisma.product.update({ where: { id }, data: { isActive: false } }),
       prisma.auditLog.create({
@@ -285,11 +292,45 @@ export async function DELETE(
         },
       }),
     ]);
-    return NextResponse.json({ ok: true });
+    return NextResponse.json({ ok: true, archived: true });
   } catch (error) {
-    console.error("Product archive error:", error);
+    console.error("Product delete error:", error);
     return NextResponse.json(
-      { error: "Unable to archive the product." },
+      { error: "Unable to delete the product." },
+      { status: 500 }
+    );
+  }
+}
+
+/** PATCH /api/admin/products/[id] — toggle product active/inactive status */
+export async function PATCH(
+  request: Request,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const guard = await requireAdminSession("products.write");
+  if (!guard.ok) return guard.response;
+
+  try {
+    const { id } = await params;
+    const raw = (await request.json()) as { isActive?: unknown };
+    if (typeof raw.isActive !== "boolean") {
+      return NextResponse.json(
+        { error: "isActive boolean is required." },
+        { status: 400 }
+      );
+    }
+
+    const updated = await prisma.product.update({
+      where: { id },
+      data: { isActive: raw.isActive },
+      select: { id: true, isActive: true },
+    });
+
+    return NextResponse.json({ product: updated });
+  } catch (error) {
+    console.error("Product status toggle error:", error);
+    return NextResponse.json(
+      { error: "Unable to update product status." },
       { status: 500 }
     );
   }

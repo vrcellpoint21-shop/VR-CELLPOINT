@@ -106,7 +106,7 @@ export function PANDetailsScreen({
         keyboardDismissMode="on-drag"
       >
         <View style={styles.infoCard}>
-          <Text style={styles.infoIcon}>ðŸ†”</Text>
+          <Text style={styles.infoIcon}>🆔</Text>
           <View style={styles.infoContent}>
             <Text style={styles.infoTitle}>Why PAN is Required</Text>
             <Text style={styles.infoText}>
@@ -199,7 +199,7 @@ export function PANDetailsScreen({
         </View>
 
         <View style={styles.verificationCard}>
-          <Text style={styles.verificationTitle}>âœ“ Verification Process</Text>
+          <Text style={styles.verificationTitle}>✓ Verification Process</Text>
           <Text style={styles.verificationText}>
             Your PAN details will be verified with government databases.
             This usually takes 1-2 business days.
@@ -207,7 +207,7 @@ export function PANDetailsScreen({
         </View>
 
         <View style={styles.secureCard}>
-          <Text style={styles.secureIcon}>ðŸ”’</Text>
+          <Text style={styles.secureIcon}>🔒</Text>
           <Text style={styles.secureText}>
             Your PAN details are encrypted and stored securely. We never share
             this information with third parties.

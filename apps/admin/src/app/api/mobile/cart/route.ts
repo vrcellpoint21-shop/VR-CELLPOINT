@@ -54,7 +54,6 @@ export async function GET(request: Request) {
       product: {
         id: item.product.id,
         name: item.product.name,
-        sku: item.product.sku,
         brand: item.product.brand.name,
         category: item.product.category.name,
         compatibility: item.product.brand.name,

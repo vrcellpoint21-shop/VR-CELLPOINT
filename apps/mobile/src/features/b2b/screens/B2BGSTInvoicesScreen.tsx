@@ -54,7 +54,7 @@ export function B2BGSTInvoicesScreen({
     return matchesSearch && matchesFilter;
   });
 
-  const formatINR = (amount: number) => `â‚¹${amount.toLocaleString("en-IN")}`;
+  const formatINR = (amount: number) => `₹${amount.toLocaleString("en-IN")}`;
 
   return (
     <SafeAreaView style={styles.safeArea} edges={["top", "left", "right"]}>
@@ -71,7 +71,7 @@ export function B2BGSTInvoicesScreen({
       {/* Search & Filters */}
       <View style={styles.filterSection}>
         <View style={styles.searchBar}>
-          <Text style={styles.searchIcon}>âŒ•</Text>
+          <Text style={styles.searchIcon}>⌕</Text>
           <TextInput
             value={searchQuery}
             onChangeText={setSearchQuery}
@@ -81,7 +81,7 @@ export function B2BGSTInvoicesScreen({
           />
           {searchQuery ? (
             <Pressable onPress={() => setSearchQuery("")} hitSlop={8}>
-              <Text style={styles.clearText}>âœ•</Text>
+              <Text style={styles.clearText}>✕</Text>
             </Pressable>
           ) : null}
         </View>
@@ -124,7 +124,7 @@ export function B2BGSTInvoicesScreen({
         {/* Invoices List */}
         {filteredInvoices.length === 0 ? (
           <View style={styles.emptyCard}>
-            <Text style={styles.emptyIcon}>ðŸ“„</Text>
+            <Text style={styles.emptyIcon}>📄</Text>
             <Text style={styles.emptyTitle}>No invoices found</Text>
             <Text style={styles.emptySub}>
               {searchQuery
@@ -208,7 +208,7 @@ export function B2BGSTInvoicesScreen({
                     onPress={() => onDownloadInvoice(invoice.id)}
                     style={styles.downloadButton}
                   >
-                    <Text style={styles.downloadButtonText}>â¬‡ Download PDF</Text>
+                    <Text style={styles.downloadButtonText}>⬇ Download PDF</Text>
                   </Pressable>
                 </View>
               </View>

@@ -84,7 +84,7 @@ export function WarehouseView() {
   };
 
   const handlePrintAwb = (order: DispatchOrderRow) => {
-    const text = `VRShop1 â€” AWB SHIPPING LABEL\nOrder: #${order.orderNumber}\nConsignee: ${order.customerName}\nChannel: ${order.customerTypeSnapshot}\nUnits: ${order.itemCount}\nStatus: ${order.status}`;
+    const text = `VR Mall — AWB SHIPPING LABEL\nOrder: #${order.orderNumber}\nConsignee: ${order.customerName}\nChannel: ${order.customerTypeSnapshot}\nUnits: ${order.itemCount}\nStatus: ${order.status}`;
     const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");

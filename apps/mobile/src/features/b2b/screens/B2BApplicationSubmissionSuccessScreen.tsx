@@ -37,7 +37,7 @@ export function B2BApplicationSubmissionSuccessScreen({
       >
         <View style={styles.successCard}>
           <View style={styles.successIcon}>
-            <Text style={styles.successIconText}>âœ“</Text>
+            <Text style={styles.successIconText}>✓</Text>
           </View>
           <Text style={styles.successTitle}>Application Submitted!</Text>
           <Text style={styles.successMessage}>
@@ -74,7 +74,7 @@ export function B2BApplicationSubmissionSuccessScreen({
           <View style={styles.timeline}>
             <View style={styles.timelineItem}>
               <View style={styles.timelineIcon}>
-                <Text style={styles.timelineIconText}>âœ“</Text>
+                <Text style={styles.timelineIconText}>✓</Text>
               </View>
               <View style={styles.timelineContent}>
                 <Text style={styles.timelineStep}>Application Received</Text>
@@ -121,13 +121,13 @@ export function B2BApplicationSubmissionSuccessScreen({
 
           <View style={styles.estimatedTimeCard}>
             <Text style={styles.estimatedTimeText}>
-              â±ï¸ Estimated verification time: {estimatedVerificationDays} business days
+              ⏱️ Estimated verification time: {estimatedVerificationDays} business days
             </Text>
           </View>
         </View>
 
         <View style={styles.notificationCard}>
-          <Text style={styles.notificationIcon}>ðŸ””</Text>
+          <Text style={styles.notificationIcon}>🔔</Text>
           <View style={styles.notificationContent}>
             <Text style={styles.notificationTitle}>Stay Updated</Text>
             <Text style={styles.notificationText}>
@@ -140,7 +140,7 @@ export function B2BApplicationSubmissionSuccessScreen({
         <View style={styles.actionsGrid}>
           <Pressable onPress={onViewApplication} style={styles.actionCard}>
             <View style={styles.actionIcon}>
-              <Text style={styles.actionIconText}>ðŸ“„</Text>
+              <Text style={styles.actionIconText}>📄</Text>
             </View>
             <Text style={styles.actionTitle}>View Application</Text>
             <Text style={styles.actionDesc}>Check status</Text>
@@ -148,7 +148,7 @@ export function B2BApplicationSubmissionSuccessScreen({
 
           <Pressable onPress={onContactSupport} style={styles.actionCard}>
             <View style={styles.actionIcon}>
-              <Text style={styles.actionIconText}>ðŸ’¬</Text>
+              <Text style={styles.actionIconText}>💬</Text>
             </View>
             <Text style={styles.actionTitle}>Contact Support</Text>
             <Text style={styles.actionDesc}>Get help</Text>

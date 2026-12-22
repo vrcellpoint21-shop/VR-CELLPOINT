@@ -1,31 +1,31 @@
 @import "tailwindcss";
 
 :root {
-  --primary: #0038d8;
+  --primary: #0047c4;
   --on-primary: #ffffff;
-  --primary-container: #dee1ff;
-  --on-primary-container: #001158;
-  --secondary: #005bb2;
+  --primary-container: #dbeafe;
+  --on-primary-container: #1e3a8a;
+  --secondary: #1d4ed8;
   --on-secondary: #ffffff;
-  --secondary-purple: #0077e6;
-  --light-purple: #84cfff;
-  --secondary-container: #d6e3ff;
-  --on-secondary-container: #001b3d;
+  --secondary-purple: #2563eb;
+  --light-purple: #93c5fd;
+  --secondary-container: #eff6ff;
+  --on-secondary-container: #1e40af;
 
-  --background: #f4f7ff;
+  --background: #ffffff;
   --on-background: #121c2c;
   --surface: #ffffff;
   --on-surface: #121c2c;
   --surface-container-lowest: #ffffff;
-  --surface-container-low: #f7f9ff;
-  --surface-container: #eef3ff;
-  --surface-container-high: #e2eaff;
-  --surface-container-highest: #d6e3ff;
-  --surface-variant: #e0e7fa;
+  --surface-container-low: #f8fafc;
+  --surface-container: #f1f5f9;
+  --surface-container-high: #e2e8f0;
+  --surface-container-highest: #e2e8f0;
+  --surface-variant: #e2e8f0;
   --on-surface-variant: #444b5e;
 
   --outline: #6b748b;
-  --outline-variant: #c9d3eb;
+  --outline-variant: #e2e8f0;
 
   --success: #137333;
   --on-success: #ffffff;
@@ -103,16 +103,106 @@
   --spacing-section: 32px;
   --spacing-admin-margin: 24px;
 
-  --font-display: "Mulish", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --font-headline: "Mulish", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --font-title: "Instrument Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --font-body: "Instrument Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --font-label: "Instrument Sans", "Segoe UI", system-ui, -apple-system, sans-serif;
-  --font-mono: "Source Code Pro", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: var(--font-inter), "Inter", system-ui, -apple-system, sans-serif;
+  --font-display: var(--font-inter), "Inter", system-ui, -apple-system, sans-serif;
+  --font-headline: var(--font-inter), "Inter", system-ui, -apple-system, sans-serif;
+  --font-title: var(--font-inter), "Inter", system-ui, -apple-system, sans-serif;
+  --font-body: var(--font-inter), "Inter", system-ui, -apple-system, sans-serif;
+  --font-label: var(--font-inter), "Inter", system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
-body {
-  background: var(--background);
-  color: var(--on-background);
-  font-family: var(--font-body);
+@layer base {
+  body {
+    background: var(--background);
+    color: var(--on-background);
+    font-family: var(--font-body);
+    font-size: 14px;
+    line-height: 1.5;
+    letter-spacing: -0.005em;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1 {
+    font-family: var(--font-display);
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+  }
+
+  h2,
+  h3 {
+    font-family: var(--font-headline);
+    letter-spacing: -0.012em;
+    line-height: 1.3;
+  }
+
+  button,
+  input,
+  select,
+  textarea {
+    font-family: inherit;
+  }
+
+  th {
+    letter-spacing: 0.02em;
+  }
+}
+
+@keyframes vrmall-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes vrmall-modal-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes vrmall-drawer-in {
+  from {
+    opacity: 0.6;
+    transform: translateX(28px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes vrmall-toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-fade-in {
+  animation: vrmall-fade-in 150ms ease-out both;
+}
+
+.animate-modal-in {
+  animation: vrmall-modal-in 170ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-drawer-in {
+  animation: vrmall-drawer-in 200ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.animate-toast-in {
+  animation: vrmall-toast-in 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
 }

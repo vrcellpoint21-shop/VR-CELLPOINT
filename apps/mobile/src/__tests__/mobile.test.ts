@@ -34,7 +34,7 @@ describe("VRShop1 Mobile Auth & Pricing Guards", () => {
       isWholesale: false,
     });
     expect(getTierLabel("B2C")).toEqual({
-      label: "B2C Retail",
+      label: "",
       isWholesale: false,
     });
   });
@@ -58,9 +58,8 @@ describe("VRShop1 Mobile Auth & Pricing Guards", () => {
 
 describe("VRShop1 Mobile Home Helpers", () => {
   const sampleProduct: HomeProductCard = {
-    id: "p1",
+    id: "VR-APP-DSP-00001",
     name: "iPhone 14 Pro OLED Display Assembly",
-    sku: "VR-IP14P-DSP",
     brand: "Apple",
     category: "Displays",
     compatibility: "iPhone 14 Pro A2890",
@@ -88,9 +87,9 @@ describe("VRShop1 Mobile Home Helpers", () => {
     expect(empty.categories).toEqual([]);
   });
 
-  it("filters products by name, SKU, brand, category, or compatibility", () => {
+  it("filters products by name, Product ID, brand, category, or compatibility", () => {
     const list = [sampleProduct];
-    expect(filterHomeProducts(list, "VR-IP14P")).toHaveLength(1);
+    expect(filterHomeProducts(list, "VR-APP-DSP")).toHaveLength(1);
     expect(filterHomeProducts(list, "A2890")).toHaveLength(1);
     expect(filterHomeProducts(list, "Samsung")).toHaveLength(0);
     expect(filterHomeProducts(list, "")).toHaveLength(1);

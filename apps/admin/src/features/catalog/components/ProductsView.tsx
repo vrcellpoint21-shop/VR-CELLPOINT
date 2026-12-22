@@ -3,18 +3,23 @@
 import Link from "next/link";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { AdminShell } from "../../../shared/components/layout/AdminShell";
+import { ActionInfoMenu } from "../../../shared/components/ui/ActionInfoMenu";
+import { AdminPageHeader } from "../../../shared/components/ui/AdminPageHeader";
+import { AdminToast } from "../../../shared/components/ui/AdminToast";
+import { TableSkeleton } from "../../../shared/components/ui/TableSkeleton";
 import { formatINR } from "@/features/catalog/services/pricing";
+import { ProductQuickViewDrawer } from "./ProductQuickViewDrawer";
 
 interface ProductRow {
   id: string;
   name: string;
-  sku: string;
   categoryName: string;
   brandName: string;
   retailPrice: number;
   wholesalePrice: number;
   stockQty: number;
   lowStockThreshold: number;
+  isActive?: boolean;
   compatibleModels: string[];
 }
 
@@ -36,12 +41,15 @@ export function ProductsView() {
   const [showForm, setShowForm] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
+  const [viewProductId, setViewProductId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: "ok" | "err"; text: string } | null>(
     null
   );
 
   const [name, setName] = useState("");
-  const [sku, setSku] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [brandId, setBrandId] = useState("");
   const [retailPrice, setRetailPrice] = useState("");
@@ -98,7 +106,7 @@ export function ProductsView() {
       const matchSearch =
         !q ||
         p.name.toLowerCase().includes(q) ||
-        p.sku.toLowerCase().includes(q) ||
+        p.id.toLowerCase().includes(q) ||
         p.brandName.toLowerCase().includes(q) ||
         p.categoryName.toLowerCase().includes(q);
       const matchCat = !categoryFilter || p.categoryName === categoryFilter;
@@ -124,7 +132,6 @@ export function ProductsView() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           name,
-          sku,
           categoryId,
           brandId,
           retailPrice: Number(retailPrice),
@@ -138,7 +145,6 @@ export function ProductsView() {
         return;
       }
       setName("");
-      setSku("");
       setRetailPrice("");
       setWholesalePrice("");
       setInitialStock("10");
@@ -154,43 +160,21 @@ export function ProductsView() {
 
   return (
     <AdminShell searchQuery={searchQuery} onSearchChange={setSearchQuery}>
-      <div className="flex flex-col gap-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="font-display text-[28px] font-bold leading-tight text-on-surface">
-              Products Catalog
-            </h1>
-            <p className="text-sm text-on-surface-variant">
-              Manage spare parts SKUs, B2C retail &amp; B2B wholesale pricing, and stock.
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <Link
-              href="/products/import"
-              className="rounded-lg border border-outline-variant bg-surface px-3.5 py-2 text-xs font-semibold text-on-surface hover:border-primary"
-            >
-              Bulk CSV Import
-            </Link>
+      <div className="flex flex-col gap-5">
+        <AdminPageHeader
+          title="Products Catalog"
+          subtitle="Manage spare parts Product IDs, B2C retail & B2B wholesale pricing, and stock."
+          actions={
             <Link
               href="/products/new"
-              className="rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-on-primary hover:bg-secondary"
+              className="inline-flex h-9 items-center rounded-lg bg-primary px-4 text-[13px] font-semibold text-white shadow-xs transition hover:bg-secondary active:scale-[0.98]"
             >
               + Add Product
             </Link>
-          </div>
-        </div>
+          }
+        />
 
-        {feedback ? (
-          <div
-            className={`rounded-lg px-4 py-3 text-sm font-medium ${
-              feedback.type === "ok"
-                ? "bg-success-container text-on-success-container"
-                : "bg-error-container text-on-error-container"
-            }`}
-          >
-            {feedback.text}
-          </div>
-        ) : null}
+        <AdminToast feedback={feedback} onDismiss={() => setFeedback(null)} />
 
         {showForm ? (
           <form
@@ -210,17 +194,6 @@ export function ProductsView() {
                   onChange={(e) => setName(e.target.value)}
                   placeholder="e.g. iPhone 14 Pro OLED Display"
                   className="rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-sm"
-                />
-              </label>
-              <label className="flex flex-col gap-1 text-xs font-semibold text-on-surface">
-                SKU
-                <input
-                  type="text"
-                  required
-                  value={sku}
-                  onChange={(e) => setSku(e.target.value.toUpperCase())}
-                  placeholder="e.g. VP-IP14P-DSP"
-                  className="rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 font-mono text-sm uppercase"
                 />
               </label>
               <label className="flex flex-col gap-1 text-xs font-semibold text-on-surface">
@@ -256,7 +229,7 @@ export function ProductsView() {
                 </select>
               </label>
               <label className="flex flex-col gap-1 text-xs font-semibold text-on-surface">
-                Retail Price (â‚¹)
+                Retail Price (₹)
                 <input
                   type="number"
                   required
@@ -267,7 +240,7 @@ export function ProductsView() {
                 />
               </label>
               <label className="flex flex-col gap-1 text-xs font-semibold text-on-surface">
-                Wholesale Price (â‚¹)
+                Wholesale Price (₹)
                 <input
                   type="number"
                   required
@@ -358,11 +331,13 @@ export function ProductsView() {
           ) : null}
         </div>
 
-        <div className="overflow-x-auto rounded-xl border border-outline-variant bg-surface shadow-sm">
+        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-xs">
           {loading ? (
-            <div className="p-8 text-center text-sm text-on-surface-variant">
-              Loading products catalog...
-            </div>
+            <table className="w-full border-collapse text-left">
+              <tbody>
+                <TableSkeleton columns={7} rows={6} />
+              </tbody>
+            </table>
           ) : filteredProducts.length === 0 ? (
             <div className="p-8 text-center">
               <p className="text-sm font-semibold text-on-surface">
@@ -376,7 +351,7 @@ export function ProductsView() {
             <table className="w-full border-collapse text-left">
               <thead className="border-b border-outline-variant bg-surface-container-low">
                 <tr>
-                  <th className="px-4 py-3 text-xs font-semibold text-on-surface-variant">SKU</th>
+                  <th className="px-4 py-3 text-xs font-semibold text-on-surface-variant">Product ID</th>
                   <th className="px-4 py-3 text-xs font-semibold text-on-surface-variant">Product</th>
                   <th className="px-4 py-3 text-xs font-semibold text-on-surface-variant">Category</th>
                   <th className="px-4 py-3 text-xs font-semibold text-on-surface-variant">Retail</th>
@@ -390,7 +365,7 @@ export function ProductsView() {
                   <tr key={p.id} className="hover:bg-surface-container-low">
                     <td className="px-4 py-3 font-mono text-xs text-primary whitespace-nowrap">
                       <Link href={`/products/${p.id}`} className="hover:underline">
-                        {p.sku}
+                        {p.id}
                       </Link>
                     </td>
                     <td className="px-4 py-3 text-sm font-semibold text-on-surface">
@@ -422,14 +397,117 @@ export function ProductsView() {
                       </span>
                     </td>
                     <td className="px-4 py-3 text-right whitespace-nowrap text-xs font-semibold">
-                      <div className="inline-flex items-center gap-3">
-                        <Link href={`/products/${p.id}`} className="text-primary hover:underline">
-                          View
-                        </Link>
-                        <Link href={`/products/${p.id}/edit`} className="text-on-surface-variant hover:text-primary">
-                          Edit
-                        </Link>
-                      </div>
+                      <ActionInfoMenu
+                        label={`Actions for ${p.name}`}
+                        items={[
+                          {
+                            label: "View",
+                            tone: "primary",
+                            onClick: () => setViewProductId(p.id),
+                          },
+                          {
+                            label: "Edit",
+                            href: `/products/${p.id}/edit`,
+                          },
+                          {
+                            label:
+                              togglingId === p.id
+                                ? "Updating..."
+                                : p.isActive === false
+                                  ? "Activate"
+                                  : "Deactivate",
+                            disabled: togglingId === p.id,
+                            onClick: async () => {
+                              const nextActive = p.isActive === false;
+                              setTogglingId(p.id);
+                              setFeedback(null);
+                              try {
+                                const res = await fetch(
+                                  `/api/admin/products/${encodeURIComponent(p.id)}`,
+                                  {
+                                    method: "PATCH",
+                                    headers: { "Content-Type": "application/json" },
+                                    body: JSON.stringify({ isActive: nextActive }),
+                                  }
+                                );
+                                const json = (await res.json().catch(() => ({}))) as {
+                                  error?: string;
+                                };
+                                if (!res.ok) {
+                                  setFeedback({
+                                    type: "err",
+                                    text: json.error ?? `Unable to update ${p.name}.`,
+                                  });
+                                  return;
+                                }
+                                setProducts((prev) =>
+                                  prev.map((item) =>
+                                    item.id === p.id ? { ...item, isActive: nextActive } : item
+                                  )
+                                );
+                                setFeedback({
+                                  type: "ok",
+                                  text: `"${p.name}" ${nextActive ? "activated" : "deactivated"}.`,
+                                });
+                              } catch {
+                                setFeedback({
+                                  type: "err",
+                                  text: "Network error updating product status.",
+                                });
+                              } finally {
+                                setTogglingId(null);
+                              }
+                            },
+                          },
+                          {
+                            label: deletingId === p.id ? "Deleting..." : "Delete",
+                            tone: "danger",
+                            dividerBefore: true,
+                            disabled: deletingId === p.id,
+                            onClick: async () => {
+                              if (!window.confirm(`Delete product "${p.name}"?`)) return;
+                              setDeletingId(p.id);
+                              setFeedback(null);
+                              try {
+                                const res = await fetch(
+                                  `/api/admin/products/${encodeURIComponent(p.id)}`,
+                                  { method: "DELETE" }
+                                );
+                                const json = (await res.json().catch(() => ({}))) as {
+                                  error?: string;
+                                  archived?: boolean;
+                                };
+                                if (!res.ok) {
+                                  setFeedback({
+                                    type: "err",
+                                    text: json.error ?? `Unable to delete ${p.name}.`,
+                                  });
+                                  return;
+                                }
+                                if (viewProductId === p.id) {
+                                  setViewProductId(null);
+                                }
+                                setProducts((prev) =>
+                                  prev.filter((item) => item.id !== p.id)
+                                );
+                                setFeedback({
+                                  type: "ok",
+                                  text: json.archived
+                                    ? `Archived "${p.name}" (linked to past orders).`
+                                    : `Deleted "${p.name}".`,
+                                });
+                              } catch {
+                                setFeedback({
+                                  type: "err",
+                                  text: "Network error deleting product.",
+                                });
+                              } finally {
+                                setDeletingId(null);
+                              }
+                            },
+                          },
+                        ]}
+                      />
                     </td>
                   </tr>
                 ))}
@@ -438,6 +516,11 @@ export function ProductsView() {
           )}
         </div>
       </div>
+
+      <ProductQuickViewDrawer
+        productId={viewProductId}
+        onClose={() => setViewProductId(null)}
+      />
     </AdminShell>
   );
 }

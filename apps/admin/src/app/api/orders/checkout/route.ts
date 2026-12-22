@@ -70,7 +70,6 @@ export async function POST(request: Request) {
         productId: string;
         inventoryId: string;
         productName: string;
-        sku: string;
         quantity: number;
         unitPrice: number;
         totalPrice: number;
@@ -129,7 +128,6 @@ export async function POST(request: Request) {
           productId: product.id,
           inventoryId: product.inventory.id,
           productName: product.name,
-          sku: product.sku,
           quantity,
           unitPrice,
           totalPrice,
@@ -204,7 +202,6 @@ export async function POST(request: Request) {
             create: resolvedItems.map((item) => ({
               productId: item.productId,
               productNameSnapshot: item.productName,
-              skuSnapshot: item.sku,
               quantity: item.quantity,
               unitPrice: item.unitPrice,
               totalPrice: item.totalPrice,

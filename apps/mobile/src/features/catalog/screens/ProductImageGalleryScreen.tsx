@@ -40,7 +40,7 @@ export function ProductImageGalleryScreen({
   const renderImage = ({ item, index }: { item: ProductImage; index: number }) => (
     <View style={styles.imageContainer}>
       <View style={styles.imagePlaceholder}>
-        <Text style={styles.imagePlaceholderText}>ðŸ“·</Text>
+        <Text style={styles.imagePlaceholderText}>📷</Text>
         <Text style={styles.imageLabel}>
           {item.alt || `Image ${index + 1}`}
         </Text>
@@ -62,7 +62,7 @@ export function ProductImageGalleryScreen({
           currentIndex === index && styles.thumbnailPlaceholderActive,
         ]}
       >
-        <Text style={styles.thumbnailIcon}>ðŸ–¼ï¸</Text>
+        <Text style={styles.thumbnailIcon}>🖼️</Text>
       </View>
     </Pressable>
   );
@@ -83,7 +83,7 @@ export function ProductImageGalleryScreen({
         </View>
         {onShare && (
           <Pressable onPress={onShare} style={styles.shareBtn}>
-            <Text style={styles.shareIcon}>â†—</Text>
+            <Text style={styles.shareIcon}>↗</Text>
           </Pressable>
         )}
       </View>
@@ -128,17 +128,17 @@ export function ProductImageGalleryScreen({
 
       <View style={styles.footer}>
         <Pressable style={styles.actionBtn}>
-          <Text style={styles.actionIcon}>ðŸ”</Text>
+          <Text style={styles.actionIcon}>🔍</Text>
           <Text style={styles.actionText}>Zoom</Text>
         </Pressable>
         {onShare && (
           <Pressable style={styles.actionBtn} onPress={onShare}>
-            <Text style={styles.actionIcon}>ðŸ“¤</Text>
+            <Text style={styles.actionIcon}>📤</Text>
             <Text style={styles.actionText}>Share</Text>
           </Pressable>
         )}
         <Pressable style={styles.actionBtn}>
-          <Text style={styles.actionIcon}>ðŸ’¾</Text>
+          <Text style={styles.actionIcon}>💾</Text>
           <Text style={styles.actionText}>Download</Text>
         </Pressable>
       </View>

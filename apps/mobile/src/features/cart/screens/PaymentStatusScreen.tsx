@@ -46,7 +46,7 @@ export function PaymentStatusScreen({
               isFailed ? styles.iconFailed : styles.iconPending,
             ]}
           >
-            <Text style={styles.iconText}>{isFailed ? "âœ•" : "â³"}</Text>
+            <Text style={styles.iconText}>{isFailed ? "✕" : "⏳"}</Text>
           </View>
 
           <Text style={styles.title}>
@@ -55,7 +55,7 @@ export function PaymentStatusScreen({
           <Text style={styles.subtitle}>
             {isFailed
               ? `Your bank declined ${formatINR(amount)} for Order #${orderNumber} due to a UPI timeout. No amount was deducted.`
-              : `Waiting for NEFT / UPI settlement confirmation for ${formatINR(amount)} on Order #${orderNumber}. Usually completes within 2â€“5 minutes.`}
+              : `Waiting for NEFT / UPI settlement confirmation for ${formatINR(amount)} on Order #${orderNumber}. Usually completes within 2–5 minutes.`}
           </Text>
 
           <Pressable

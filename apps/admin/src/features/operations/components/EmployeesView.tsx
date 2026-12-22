@@ -4,6 +4,8 @@ import { useEffect, useState } from "react";
 import {
   CheckCircle2,
   Copy,
+  Eye,
+  EyeOff,
   KeyRound,
   Plus,
   Shield,
@@ -12,9 +14,11 @@ import {
   X,
 } from "lucide-react";
 import { AdminShell } from "@/shared/components/layout/AdminShell";
+import { ActionInfoMenu } from "@/shared/components/ui/ActionInfoMenu";
 import {
   ALL_EMPLOYEE_PERMISSION_CODES,
   EMPLOYEE_PERMISSION_MODULES,
+  EMPLOYEE_ROLE_PRESETS,
   READ_ONLY_EMPLOYEE_PERMISSION_CODES,
 } from "@/shared/config/employee-permissions";
 
@@ -28,6 +32,7 @@ interface EmployeeRow {
   designation: string | null;
   permissions: string[];
   isActive: boolean;
+  visiblePassword?: string | null;
   lastLoginAt: string | null;
   createdAt: string;
 }
@@ -76,7 +81,7 @@ export function EmployeesView() {
 
   // Create form state
   const [showCreate, setShowCreate] = useState(false);
-  const [employeeId, setEmployeeId] = useState("EMP-1001");
+  const [employeeId, setEmployeeId] = useState("");
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [mobileNumber, setMobileNumber] = useState("");
@@ -88,10 +93,17 @@ export function EmployeesView() {
     "orders.read",
   ]);
 
-  // Edit permissions / password modal
+  // Edit employee / permissions / password modal
   const [selectedEmployee, setSelectedEmployee] = useState<EmployeeRow | null>(null);
+  const [editFullName, setEditFullName] = useState("");
+  const [editEmail, setEditEmail] = useState("");
+  const [editMobileNumber, setEditMobileNumber] = useState("");
+  const [editDepartment, setEditDepartment] = useState("");
+  const [editDesignation, setEditDesignation] = useState("");
+  const [editIsActive, setEditIsActive] = useState(true);
   const [editPermissions, setEditPermissions] = useState<string[]>([]);
   const [newPassword, setNewPassword] = useState("");
+  const [maskedPasswords, setMaskedPasswords] = useState<Record<string, boolean>>({});
 
   const loadEmployees = async () => {
     setLoading(true);
@@ -123,7 +135,43 @@ export function EmployeesView() {
   };
 
   useEffect(() => {
-    void loadEmployees();
+    let cancelled = false;
+    fetch("/api/admin/employees")
+      .then(async (res) => {
+        const json = (await res.json()) as {
+          employees?: EmployeeRow[];
+          nextEmployeeId?: string;
+          error?: string;
+        };
+        if (cancelled) return;
+        if (!res.ok) {
+          setFeedback({
+            type: "err",
+            text: json.error ?? "Unable to load employees.",
+          });
+          return;
+        }
+        const list = json.employees ?? [];
+        setEmployees(list);
+        if (list.length === 0) {
+          setShowCreate(true);
+        }
+        if (json.nextEmployeeId) {
+          setNextEmployeeId(json.nextEmployeeId);
+          setEmployeeId(json.nextEmployeeId);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setFeedback({ type: "err", text: "Network error loading employees." });
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const togglePermissionInList = (
@@ -207,12 +255,22 @@ export function EmployeesView() {
 
   const openPermissionDrawer = (emp: EmployeeRow) => {
     setSelectedEmployee(emp);
+    setEditFullName(emp.fullName);
+    setEditEmail(emp.email ?? "");
+    setEditMobileNumber(emp.mobileNumber ?? "");
+    setEditDepartment(emp.department ?? "");
+    setEditDesignation(emp.designation ?? "");
+    setEditIsActive(emp.isActive);
     setEditPermissions(emp.permissions);
     setNewPassword("");
   };
 
   const handleSaveEmployeeChanges = async () => {
     if (!selectedEmployee) return;
+    if (editFullName.trim().length < 2) {
+      setFeedback({ type: "err", text: "Employee full name must be at least 2 characters." });
+      return;
+    }
     setSaving(true);
     setFeedback(null);
     try {
@@ -220,13 +278,19 @@ export function EmployeesView() {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          fullName: editFullName.trim(),
+          email: editEmail.trim() || null,
+          mobileNumber: editMobileNumber.trim() || null,
+          department: editDepartment.trim() || null,
+          designation: editDesignation.trim() || null,
+          isActive: editIsActive,
           permissions: editPermissions,
           ...(newPassword.trim().length >= 6 ? { password: newPassword.trim() } : {}),
         }),
       });
       const json = (await res.json()) as { error?: string; employee?: EmployeeRow };
       if (!res.ok) {
-        setFeedback({ type: "err", text: json.error ?? "Failed to save permissions." });
+        setFeedback({ type: "err", text: json.error ?? "Failed to update employee." });
         return;
       }
       if (json.employee) {
@@ -237,10 +301,10 @@ export function EmployeesView() {
       setSelectedEmployee(null);
       setFeedback({
         type: "ok",
-        text: `Permissions updated for ${selectedEmployee.employeeId}.`,
+        text: `Employee ${selectedEmployee.employeeId} updated.`,
       });
     } catch {
-      setFeedback({ type: "err", text: "Network error saving permissions." });
+      setFeedback({ type: "err", text: "Network error updating employee." });
     } finally {
       setSaving(false);
     }
@@ -419,9 +483,28 @@ export function EmployeesView() {
           <div className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <p className="text-xs font-bold text-on-surface">
-                Module &amp; Activity Permissions ({createPermissions.length} enabled)
+                Role-Based Permissions ({createPermissions.length} enabled)
               </p>
-              <div className="flex gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  aria-label="Apply role preset"
+                  defaultValue=""
+                  onChange={(e) => {
+                    const preset = EMPLOYEE_ROLE_PRESETS.find((r) => r.key === e.target.value);
+                    if (preset) {
+                      setCreatePermissions(preset.permissions);
+                      if (!designation.trim()) setDesignation(preset.label);
+                    }
+                  }}
+                  className="rounded-md border border-outline-variant bg-surface px-2.5 py-1 text-[11px] font-semibold text-on-surface"
+                >
+                  <option value="">Apply Role Preset...</option>
+                  {EMPLOYEE_ROLE_PRESETS.map((preset) => (
+                    <option key={preset.key} value={preset.key}>
+                      {preset.label}
+                    </option>
+                  ))}
+                </select>
                 <button
                   type="button"
                   onClick={() => setCreatePermissions(ALL_EMPLOYEE_PERMISSION_CODES)}
@@ -527,6 +610,7 @@ export function EmployeesView() {
                 <tr>
                   <th className="px-4 py-3 font-semibold">Employee ID</th>
                   <th className="px-4 py-3 font-semibold">Name &amp; Role</th>
+                  <th className="px-4 py-3 font-semibold">Password</th>
                   <th className="px-4 py-3 font-semibold">Authorized Permissions</th>
                   <th className="px-4 py-3 font-semibold">Account Active</th>
                   <th className="px-4 py-3 font-semibold text-right">Actions</th>
@@ -535,8 +619,25 @@ export function EmployeesView() {
               <tbody className="divide-y divide-outline-variant">
                 {employees.map((emp) => (
                   <tr key={emp.id} className="hover:bg-surface-container-low/50">
-                    <td className="px-4 py-3 font-mono font-bold text-primary">
-                      {emp.employeeId}
+                    <td className="px-4 py-3 font-mono font-bold text-primary whitespace-nowrap">
+                      <div className="inline-flex items-center gap-1.5">
+                        <span>{emp.employeeId}</span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            void navigator.clipboard?.writeText(emp.employeeId);
+                            setFeedback({
+                              type: "ok",
+                              text: `Copied Employee ID ${emp.employeeId}.`,
+                            });
+                          }}
+                          className="text-on-surface-variant hover:text-primary"
+                          title="Copy Employee ID"
+                          aria-label="Copy Employee ID"
+                        >
+                          <Copy className="h-3 w-3" />
+                        </button>
+                      </div>
                     </td>
                     <td className="px-4 py-3">
                       <p className="font-bold text-on-surface">{emp.fullName}</p>
@@ -544,6 +645,64 @@ export function EmployeesView() {
                         {[emp.designation, emp.department].filter(Boolean).join(" • ") ||
                           "Staff Member"}
                       </p>
+                    </td>
+                    <td className="px-4 py-3">
+                      {emp.visiblePassword ? (
+                        <div className="inline-flex items-center gap-1.5 rounded-lg border border-outline-variant bg-surface-container-low px-2.5 py-1">
+                          <span className="font-mono text-[11px] font-semibold text-on-surface">
+                            {maskedPasswords[emp.id]
+                              ? "••••••••"
+                              : emp.visiblePassword}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setMaskedPasswords((prev) => ({
+                                ...prev,
+                                [emp.id]: !prev[emp.id],
+                              }))
+                            }
+                            className="text-on-surface-variant hover:text-primary"
+                            title={
+                              maskedPasswords[emp.id]
+                                ? "Show password"
+                                : "Hide password"
+                            }
+                            aria-label="Toggle password visibility"
+                          >
+                            {maskedPasswords[emp.id] ? (
+                              <Eye className="h-3.5 w-3.5" />
+                            ) : (
+                              <EyeOff className="h-3.5 w-3.5" />
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              void navigator.clipboard?.writeText(
+                                emp.visiblePassword ?? ""
+                              );
+                              setFeedback({
+                                type: "ok",
+                                text: `Copied password for ${emp.employeeId}.`,
+                              });
+                            }}
+                            className="text-on-surface-variant hover:text-primary"
+                            title="Copy password"
+                            aria-label="Copy password"
+                          >
+                            <Copy className="h-3 w-3" />
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => openPermissionDrawer(emp)}
+                          className="text-[11px] font-semibold text-primary hover:underline"
+                        >
+                          Set password to view
+                        </button>
+                      )}
                     </td>
                     <td className="px-4 py-3">
                       <span className="inline-flex items-center gap-1 rounded-full bg-primary-container px-2.5 py-0.5 text-[11px] font-bold text-on-primary-container">
@@ -560,24 +719,26 @@ export function EmployeesView() {
                       />
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <div className="inline-flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => openPermissionDrawer(emp)}
-                          className="inline-flex items-center gap-1.5 rounded-lg border border-primary bg-primary/5 px-3 py-1.5 text-[11px] font-bold text-primary hover:bg-primary/10"
-                        >
-                          <Shield className="h-3.5 w-3.5" />
-                          Permissions &amp; Password
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleDeleteEmployee(emp)}
-                          className="rounded-lg border border-outline-variant p-1.5 text-rose-600 hover:border-rose-400"
-                          title="Delete employee"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      </div>
+                      <ActionInfoMenu
+                        label={`Actions for ${emp.fullName}`}
+                        items={[
+                          {
+                            label: "Edit & Permissions",
+                            tone: "primary",
+                            onClick: () => openPermissionDrawer(emp),
+                          },
+                          {
+                            label: emp.isActive ? "Deactivate" : "Activate",
+                            onClick: () => void handleToggleActive(emp),
+                          },
+                          {
+                            label: "Delete",
+                            tone: "danger",
+                            dividerBefore: true,
+                            onClick: () => void handleDeleteEmployee(emp),
+                          },
+                        ]}
+                      />
                     </td>
                   </tr>
                 ))}
@@ -611,12 +772,144 @@ export function EmployeesView() {
             </div>
 
             <div className="overflow-y-auto p-5 space-y-5">
+              {/* Employee Login Credentials Card */}
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/25 bg-primary/5 px-4 py-3">
+                <div className="flex flex-wrap items-center gap-5 text-xs">
+                  <div>
+                    <span className="text-[11px] font-medium text-on-surface-variant block">
+                      Employee ID
+                    </span>
+                    <span className="font-mono font-bold text-primary">
+                      {selectedEmployee.employeeId}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[11px] font-medium text-on-surface-variant block">
+                      Password
+                    </span>
+                    <span className="font-mono font-bold text-on-surface">
+                      {selectedEmployee.visiblePassword ?? "Not set yet — enter a new password below"}
+                    </span>
+                  </div>
+                </div>
+                {selectedEmployee.visiblePassword ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      void navigator.clipboard?.writeText(
+                        `Employee ID: ${selectedEmployee.employeeId}\nPassword: ${selectedEmployee.visiblePassword}`
+                      );
+                      setFeedback({
+                        type: "ok",
+                        text: `Copied credentials for ${selectedEmployee.employeeId}.`,
+                      });
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-primary/30 bg-surface px-3 py-1.5 text-xs font-semibold text-primary hover:bg-primary/10"
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                    Copy Credentials
+                  </button>
+                ) : null}
+              </div>
+
+              {/* Edit Employee Details */}
+              <div className="grid gap-3 rounded-xl border border-outline-variant bg-surface-container-low p-4 sm:grid-cols-3">
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-on-surface">
+                    Full Name *
+                  </label>
+                  <input
+                    value={editFullName}
+                    onChange={(e) => setEditFullName(e.target.value)}
+                    placeholder="Employee full name"
+                    className="w-full rounded-lg border border-outline-variant bg-surface px-3 py-2 text-xs text-on-surface outline-none focus:border-primary"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-on-surface">
+                    Mobile Number
+                  </label>
+                  <input
+                    value={editMobileNumber}
+                    onChange={(e) => setEditMobileNumber(e.target.value)}
+                    placeholder="10-digit mobile"
+                    className="w-full rounded-lg border border-outline-variant bg-surface px-3 py-2 text-xs text-on-surface outline-none focus:border-primary"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-on-surface">
+                    Email
+                  </label>
+                  <input
+                    type="email"
+                    value={editEmail}
+                    onChange={(e) => setEditEmail(e.target.value)}
+                    placeholder="employee@vrmall.in"
+                    className="w-full rounded-lg border border-outline-variant bg-surface px-3 py-2 text-xs text-on-surface outline-none focus:border-primary"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-on-surface">
+                    Department
+                  </label>
+                  <input
+                    value={editDepartment}
+                    onChange={(e) => setEditDepartment(e.target.value)}
+                    placeholder="Department"
+                    className="w-full rounded-lg border border-outline-variant bg-surface px-3 py-2 text-xs text-on-surface outline-none focus:border-primary"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-semibold text-on-surface">
+                    Designation / Role
+                  </label>
+                  <input
+                    value={editDesignation}
+                    onChange={(e) => setEditDesignation(e.target.value)}
+                    placeholder="Designation"
+                    className="w-full rounded-lg border border-outline-variant bg-surface px-3 py-2 text-xs text-on-surface outline-none focus:border-primary"
+                  />
+                </div>
+                <div className="flex items-end justify-between rounded-lg border border-outline-variant bg-surface px-3 py-2">
+                  <div>
+                    <p className="text-xs font-semibold text-on-surface">Account Active</p>
+                    <p className="text-[10px] text-on-surface-variant">
+                      {editIsActive ? "Can sign in" : "Deactivated"}
+                    </p>
+                  </div>
+                  <ToggleSwitch
+                    checked={editIsActive}
+                    onChange={setEditIsActive}
+                    label="Employee active status"
+                  />
+                </div>
+              </div>
+
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs font-bold text-on-surface">
                   {editPermissions.length} of {ALL_EMPLOYEE_PERMISSION_CODES.length}{" "}
                   activities authorized
                 </p>
-                <div className="flex gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    aria-label="Apply role preset to employee"
+                    defaultValue=""
+                    onChange={(e) => {
+                      const preset = EMPLOYEE_ROLE_PRESETS.find((r) => r.key === e.target.value);
+                      if (preset) {
+                        setEditPermissions(preset.permissions);
+                        setEditDesignation(preset.label);
+                      }
+                    }}
+                    className="rounded-md border border-outline-variant bg-surface px-2.5 py-1 text-[11px] font-semibold text-on-surface"
+                  >
+                    <option value="">Apply Role Preset...</option>
+                    {EMPLOYEE_ROLE_PRESETS.map((preset) => (
+                      <option key={preset.key} value={preset.key}>
+                        {preset.label}
+                      </option>
+                    ))}
+                  </select>
                   <button
                     type="button"
                     onClick={() => setEditPermissions(ALL_EMPLOYEE_PERMISSION_CODES)}
@@ -712,7 +1005,7 @@ export function EmployeesView() {
                 onClick={() => void handleSaveEmployeeChanges()}
                 className="rounded-lg bg-primary px-5 py-2 text-xs font-semibold text-on-primary disabled:opacity-60"
               >
-                {saving ? "Saving..." : "Save Permissions"}
+                {saving ? "Saving..." : "Save Employee"}
               </button>
             </div>
           </div>

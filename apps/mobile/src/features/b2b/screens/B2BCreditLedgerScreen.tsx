@@ -33,7 +33,7 @@ interface B2BCreditLedgerScreenProps {
 }
 
 function formatInr(amount: number): string {
-  return `â‚¹${Math.round(amount).toLocaleString("en-IN")}`;
+  return `₹${Math.round(amount).toLocaleString("en-IN")}`;
 }
 
 export function B2BCreditLedgerScreen({
@@ -62,10 +62,13 @@ export function B2BCreditLedgerScreen({
       setLoading(false);
       return;
     }
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 12000);
     try {
       setLoading(true);
       const res = await fetch(`${apiBase}/api/b2b/ledger`, {
         headers: { Authorization: `Bearer ${accessToken}` },
+        signal: controller.signal,
       });
       if (!res.ok) return;
       const data = (await res.json()) as {
@@ -84,7 +87,10 @@ export function B2BCreditLedgerScreen({
       setAvailableCredit(data.availableCredit ?? 0);
       setGstInputCredit(data.gstInputCredit ?? 0);
       setEntries(data.entries ?? []);
+    } catch {
+      // Keep current state on timeout/network failure
     } finally {
+      clearTimeout(timeoutId);
       setLoading(false);
     }
   }, [accessToken]);
@@ -137,12 +143,12 @@ export function B2BCreditLedgerScreen({
               B2B Credit &amp; Ledger
             </Text>
             <Text style={styles.headerSub} numberOfLines={1}>
-              {shopName} â€¢ Net-15
+              {shopName} • Net-15
             </Text>
           </View>
         </View>
         <Pressable onPress={handleStatement} style={styles.statementBtn}>
-          <Text style={styles.statementBtnText}>â†“ Statement</Text>
+          <Text style={styles.statementBtnText}>↓ Statement</Text>
         </Pressable>
       </View>
 
@@ -269,7 +275,7 @@ export function B2BCreditLedgerScreen({
             <Text style={styles.payBtnText}>
               {outstandingDue > 0
                 ? `Pay ${formatInr(outstandingDue)} Due`
-                : "All Ledger Dues Settled âœ“"}
+                : "All Ledger Dues Settled ✓"}
             </Text>
           )}
         </Pressable>

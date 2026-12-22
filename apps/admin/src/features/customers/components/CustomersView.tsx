@@ -3,6 +3,10 @@
 import Link from "next/link";
 import { FormEvent, useEffect, useMemo, useState } from "react";
 import { AdminShell } from "../../../shared/components/layout/AdminShell";
+import { ActionInfoMenu } from "../../../shared/components/ui/ActionInfoMenu";
+import { AdminPageHeader } from "../../../shared/components/ui/AdminPageHeader";
+import { AdminToast } from "../../../shared/components/ui/AdminToast";
+import { TableSkeleton } from "../../../shared/components/ui/TableSkeleton";
 
 interface CustomerRow {
   id: string;
@@ -131,58 +135,44 @@ export function CustomersView() {
 
   return (
     <AdminShell searchQuery={searchQuery} onSearchChange={setSearchQuery}>
-      <div className="flex flex-col gap-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="font-display text-[28px] font-bold leading-tight text-on-surface">
-              Customers Directory
-            </h1>
-            <p className="text-sm text-on-surface-variant">
-              Manage B2C retail buyers, B2B partners, and account suspension status.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {(
-              [
-                { key: "ALL", label: `All (${counts.all})` },
-                { key: "B2C", label: `B2C Retail (${counts.b2c})` },
-                { key: "B2B", label: `B2B Wholesale (${counts.b2b})` },
-              ] as const
-            ).map((pill) => (
+      <div className="flex flex-col gap-5">
+        <AdminPageHeader
+          title="Customers Directory"
+          subtitle="Manage B2C retail buyers, B2B partners, and account suspension status."
+          actions={
+            <div className="flex flex-wrap items-center gap-2">
+              {(
+                [
+                  { key: "ALL", label: `All (${counts.all})` },
+                  { key: "B2C", label: `B2C Retail (${counts.b2c})` },
+                  { key: "B2B", label: `B2B Wholesale (${counts.b2b})` },
+                ] as const
+              ).map((pill) => (
+                <button
+                  key={pill.key}
+                  type="button"
+                  onClick={() => setTypeFilter(pill.key)}
+                  className={`h-8 rounded-full px-3.5 text-[12px] font-semibold transition-colors ${
+                    typeFilter === pill.key
+                      ? "bg-primary text-white"
+                      : "border border-slate-200 bg-white text-slate-600 hover:border-primary"
+                  }`}
+                >
+                  {pill.label}
+                </button>
+              ))}
               <button
-                key={pill.key}
                 type="button"
-                onClick={() => setTypeFilter(pill.key)}
-                className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-                  typeFilter === pill.key
-                    ? "bg-primary text-on-primary"
-                    : "border border-outline-variant bg-surface text-on-surface-variant hover:border-primary"
-                }`}
+                onClick={() => setShowAdd((p) => !p)}
+                className="h-9 rounded-lg bg-primary px-4 text-[13px] font-semibold text-white shadow-xs transition hover:bg-secondary active:scale-[0.98]"
               >
-                {pill.label}
+                {showAdd ? "Close Form" : "+ Add Customer"}
               </button>
-            ))}
-            <button
-              type="button"
-              onClick={() => setShowAdd((p) => !p)}
-              className="rounded-lg bg-primary px-3.5 py-2 text-xs font-semibold text-on-primary hover:bg-secondary"
-            >
-              + Add Customer
-            </button>
-          </div>
-        </div>
+            </div>
+          }
+        />
 
-        {feedback ? (
-          <div
-            className={`rounded-lg px-4 py-3 text-sm font-medium ${
-              feedback.type === "ok"
-                ? "bg-success-container text-on-success-container"
-                : "bg-error-container text-on-error-container"
-            }`}
-          >
-            {feedback.text}
-          </div>
-        ) : null}
+        <AdminToast feedback={feedback} onDismiss={() => setFeedback(null)} />
 
         {showAdd ? (
           <form
@@ -239,8 +229,8 @@ export function CustomersView() {
                 }
                 className="rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-sm text-on-surface"
               >
-                <option value="B2C">B2C â€” Retail</option>
-                <option value="APPROVED_B2B">B2B â€” Wholesale</option>
+                <option value="B2C">B2C — Retail</option>
+                <option value="APPROVED_B2B">B2B — Wholesale</option>
               </select>
             </label>
             <label className="flex flex-col gap-1.5 text-xs font-semibold text-on-surface md:col-span-2">
@@ -269,11 +259,13 @@ export function CustomersView() {
           </form>
         ) : null}
 
-        <div className="overflow-x-auto rounded-xl border border-outline-variant bg-surface shadow-sm">
+        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-xs">
           {loading ? (
-            <div className="p-8 text-center text-sm text-on-surface-variant">
-              Loading customers...
-            </div>
+            <table className="w-full border-collapse text-left">
+              <tbody>
+                <TableSkeleton columns={5} rows={5} />
+              </tbody>
+            </table>
           ) : filtered.length === 0 ? (
             <div className="p-8 text-center">
               <p className="text-sm font-semibold text-on-surface">
@@ -299,8 +291,11 @@ export function CustomersView() {
                   <tr key={c.id} className="hover:bg-surface-container-low">
                     <td className="px-4 py-3 text-sm font-semibold text-on-surface">
                       {c.fullName}
+                      <span className="block font-mono text-[11px] font-medium text-primary">
+                        {c.id}
+                      </span>
                       <span className="block text-xs font-normal text-on-surface-variant">
-                        {c.businessName ? `${c.businessName} Â· ` : ""}
+                        {c.businessName ? `${c.businessName} · ` : ""}
                         {c.email}
                       </span>
                     </td>
@@ -321,24 +316,23 @@ export function CustomersView() {
                       </span>
                     </td>
                     <td className="px-4 py-3 text-sm tabular-nums">{c.orderCount}</td>
-                    <td className="px-4 py-3">
-                      <div className="flex items-center gap-3">
-                        <Link
-                          href={`/customers/${c.id}`}
-                          className="text-xs font-semibold text-primary hover:underline"
-                        >
-                          View
-                        </Link>
-                        <button
-                          type="button"
-                          onClick={() => void toggleStatus(c)}
-                          className={`text-xs font-semibold ${
-                            c.isActive ? "text-error" : "text-success"
-                          } hover:underline`}
-                        >
-                          {c.isActive ? "Suspend" : "Activate"}
-                        </button>
-                      </div>
+                    <td className="px-4 py-3 text-right">
+                      <ActionInfoMenu
+                        label={`Actions for ${c.fullName}`}
+                        items={[
+                          {
+                            label: "View Details",
+                            tone: "primary",
+                            href: `/customers/${c.id}`,
+                          },
+                          {
+                            label: c.isActive ? "Suspend" : "Activate",
+                            tone: c.isActive ? "danger" : "default",
+                            dividerBefore: true,
+                            onClick: () => void toggleStatus(c),
+                          },
+                        ]}
+                      />
                     </td>
                   </tr>
                 ))}

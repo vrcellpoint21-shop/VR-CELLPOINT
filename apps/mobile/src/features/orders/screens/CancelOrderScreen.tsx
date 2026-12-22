@@ -100,8 +100,8 @@ export function CancelOrderScreen({
             Cancel Order #{orderNumber}
           </Text>
           <Text style={styles.headerSub}>
-            {itemCount} {itemCount === 1 ? "item" : "items"} â€¢{" "}
-            {formatINR(totalAmount)} â€¢ {formatPaymentChannel(paymentMethod)}
+            {itemCount} {itemCount === 1 ? "item" : "items"} •{" "}
+            {formatINR(totalAmount)} • {formatPaymentChannel(paymentMethod)}
           </Text>
         </View>
       </View>
@@ -160,7 +160,7 @@ export function CancelOrderScreen({
           </View>
           <View style={styles.rowBetween}>
             <Text style={styles.metaLabel}>Destination</Text>
-            <Text style={styles.metaValue}>Original UPI (2â€“4 hrs)</Text>
+            <Text style={styles.metaValue}>Original UPI (2–4 hrs)</Text>
           </View>
         </View>
       </ScrollView>

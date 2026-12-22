@@ -1,7 +1,16 @@
-import { Component, ErrorInfo, ReactNode, useEffect, useState } from "react";
+import { Component, ErrorInfo, ReactNode, useEffect, useRef, useState } from "react";
 import { StatusBar } from "expo-status-bar";
-import { Alert, BackHandler, Linking, Pressable, Text, View } from "react-native";
+import { Alert, Animated, BackHandler, Easing, Linking, Pressable, Text, TextInput, View } from "react-native";
+import {
+  Inter_400Regular,
+  Inter_500Medium,
+  Inter_600SemiBold,
+  Inter_700Bold,
+  Inter_800ExtraBold,
+  useFonts,
+} from "@expo-google-fonts/inter";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
+import { FloatingCartBar } from "./src/shared/components/FloatingCartBar";
 import { MobileUser } from "./src/features/auth/services/auth";
 import { getApiBaseUrl } from "./src/shared/api/client";
 import { B2BApplicationSummary } from "./src/features/b2b/services/b2b";
@@ -37,6 +46,7 @@ import { CancelOrderScreen } from "./src/features/orders/screens/CancelOrderScre
 import { CartScreen } from "./src/features/cart/screens/CartScreen";
 import { BottomNavBar, BottomNavTabKey } from "./src/shared/components/BottomNavBar";
 import { CategoriesScreen } from "./src/features/catalog/screens/CategoriesScreen";
+import { CategoryBrowserScreen } from "./src/features/catalog/screens/CategoryBrowserScreen";
 import { CatalogScreen } from "./src/features/catalog/screens/CatalogScreen";
 import { CheckoutScreen } from "./src/features/cart/screens/CheckoutScreen";
 import { CouponPromosScreen } from "./src/features/profile/screens/CouponPromosScreen";
@@ -46,7 +56,7 @@ import { FAQScreen } from "./src/features/support/screens/FAQScreen";
 import { ForgotPasswordScreen } from "./src/features/auth/screens/ForgotPasswordScreen";
 import { GSTINDetailsScreen } from "./src/features/b2b/screens/GSTINDetailsScreen";
 import { HelpSupportScreen } from "./src/features/support/screens/HelpSupportScreen";
-import { HomeScreen, clearHomeCache, getCachedHomeProducts, getCachedSupportPhone, prefetchHomeFeed } from "./src/features/home/screens/HomeScreen";
+import { HomeScreen, HomeSectionFilterKey, clearHomeCache, getCachedHomeProducts, getCachedSupportPhone, prefetchHomeFeed } from "./src/features/home/screens/HomeScreen";
 import { LoginScreen } from "./src/features/auth/screens/LoginScreen";
 import { LogoutConfirmationScreen } from "./src/screens/LogoutConfirmationScreen";
 import {
@@ -110,6 +120,7 @@ type ScreenState =
   | "b2b_submit_success"
   | "home"
   | "categories"
+  | "category_browser"
   | "catalog"
   | "search"
   | "search_results"
@@ -227,6 +238,34 @@ class AppErrorBoundary extends Component<
 }
 
 export default function App() {
+  const [fontsLoaded] = useFonts({
+    Inter_400Regular,
+    Inter_500Medium,
+    Inter_600SemiBold,
+    Inter_700Bold,
+    Inter_800ExtraBold,
+  });
+
+  useEffect(() => {
+    if (!fontsLoaded) return;
+    const textWithDefaults = Text as unknown as {
+      defaultProps?: { style?: unknown };
+    };
+    const inputWithDefaults = TextInput as unknown as {
+      defaultProps?: { style?: unknown };
+    };
+    textWithDefaults.defaultProps = textWithDefaults.defaultProps || {};
+    textWithDefaults.defaultProps.style = [
+      { fontFamily: "Inter_400Regular" },
+      textWithDefaults.defaultProps.style,
+    ];
+    inputWithDefaults.defaultProps = inputWithDefaults.defaultProps || {};
+    inputWithDefaults.defaultProps.style = [
+      { fontFamily: "Inter_400Regular" },
+      inputWithDefaults.defaultProps.style,
+    ];
+  }, [fontsLoaded]);
+
   const [nav, setNav] = useState<{
     current: ScreenState;
     history: ScreenState[];
@@ -290,6 +329,19 @@ export default function App() {
     id?: string;
     name: string;
   } | null>(null);
+  const [selectedCatalogSection, setSelectedCatalogSection] = useState<{
+    key: HomeSectionFilterKey;
+    title: string;
+  } | null>(null);
+  const [selectedModelBrand, setSelectedModelBrand] = useState<string | undefined>(
+    undefined
+  );
+  const [selectedCategoryBrowserTarget, setSelectedCategoryBrowserTarget] =
+    useState<{
+      mainId: string;
+      subId?: string;
+      subName?: string;
+    } | null>(null);
   const [addresses, setAddresses] = useState<SavedAddress[]>([]);
   const [lastOrder, setLastOrder] = useState<OrderConfirmationSummary | null>(null);
   const [selectedOrder, setSelectedOrder] = useState<OrderConfirmationSummary | null>(null);
@@ -356,7 +408,11 @@ export default function App() {
   useEffect(() => {
     if (screen !== "product_reviews" || !selectedProduct || !apiBase) return;
     let active = true;
-    void fetch(`${apiBase}/api/mobile/products/${selectedProduct.id}/reviews`)
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 12000);
+    void fetch(`${apiBase}/api/mobile/products/${selectedProduct.id}/reviews`, {
+      signal: controller.signal,
+    })
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!active || !data) return;
@@ -366,9 +422,14 @@ export default function App() {
       })
       .catch(() => {
         // Keep current state on transient network errors
+      })
+      .finally(() => {
+        clearTimeout(timeoutId);
       });
     return () => {
       active = false;
+      clearTimeout(timeoutId);
+      controller.abort();
     };
   }, [screen, selectedProduct, apiBase]);
 
@@ -573,22 +634,32 @@ export default function App() {
     }
   };
 
+  const openFreshSearch = () => {
+    setSearchQuery("");
+    setScreen("search");
+  };
+
   const runProductSearch = async (query: string) => {
     setSearchQuery(query);
     if (!apiBase) return;
     setSearchLoading(true);
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 12000);
     try {
       const headers: Record<string, string> = {};
       if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
       const res = await fetch(
         `${apiBase}/api/mobile/products?q=${encodeURIComponent(query)}`,
-        { headers }
+        { headers, signal: controller.signal }
       );
       if (res.ok) {
         const json = (await res.json()) as { products?: HomeProductCard[] };
         setSearchResults(json.products ?? []);
       }
+    } catch {
+      // Ignore abort/network errors; user can retry search
     } finally {
+      clearTimeout(timeoutId);
       setSearchLoading(false);
     }
   };
@@ -603,13 +674,18 @@ export default function App() {
         setCurrentUser(saved.user);
         const token = saved.accessToken ?? "";
         setAccessToken(token);
-        prefetchHomeFeed(token);
-        void hydrateAuthenticatedState(token);
+        prefetchHomeFeed(token, saved.user.customerType);
+        const initialHydrate = hydrateAuthenticatedState(token)
+          .then(() => true)
+          .catch(() => false);
         if (apiBase) {
-          void refreshMobileAccessToken(apiBase).then((fresh) => {
+          void refreshMobileAccessToken(apiBase).then(async (fresh) => {
             if (fresh && active) {
               setAccessToken(fresh);
-              void hydrateAuthenticatedState(fresh);
+              const alreadyHydrated = await initialHydrate;
+              if (!alreadyHydrated && active) {
+                void hydrateAuthenticatedState(fresh);
+              }
             }
           });
         }
@@ -631,7 +707,7 @@ export default function App() {
     const nextAccess = tokens?.accessToken ?? "";
     const nextRefresh = tokens?.refreshToken ?? "";
     setAccessToken(nextAccess);
-    prefetchHomeFeed(nextAccess);
+    prefetchHomeFeed(nextAccess, user.customerType);
     void saveMobileSession({
       accessToken: nextAccess,
       refreshToken: nextRefresh,
@@ -791,6 +867,41 @@ export default function App() {
       ? "profile"
       : "home";
 
+  const TAB_ORDER: Record<BottomNavTabKey, number> = {
+    home: 0,
+    categories: 1,
+    search: 2,
+    orders: 3,
+    profile: 4,
+  };
+  const prevTabRef = useRef<BottomNavTabKey>(activeBottomTab);
+  const screenFadeAnim = useRef(new Animated.Value(1)).current;
+  const screenSlideAnim = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    const prevIdx = TAB_ORDER[prevTabRef.current];
+    const nextIdx = TAB_ORDER[activeBottomTab];
+    const direction = nextIdx >= prevIdx ? 1 : -1;
+    prevTabRef.current = activeBottomTab;
+
+    screenFadeAnim.setValue(0.75);
+    screenSlideAnim.setValue(direction * 14);
+    Animated.parallel([
+      Animated.timing(screenFadeAnim, {
+        toValue: 1,
+        duration: 210,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(screenSlideAnim, {
+        toValue: 0,
+        duration: 210,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [activeBottomTab, screen, screenFadeAnim, screenSlideAnim]);
+
   const handleBottomTabPress = (tab: BottomNavTabKey) => {
     if (tab === "home") {
       resetScreen("home");
@@ -801,7 +912,7 @@ export default function App() {
       return;
     }
     if (tab === "search") {
-      setScreen("search");
+      openFreshSearch();
       return;
     }
     if (tab === "orders") {
@@ -818,7 +929,13 @@ export default function App() {
       <AppErrorBoundary>
       <StatusBar style="dark" />
       <View style={{ flex: 1 }}>
-      <View style={{ flex: 1 }}>
+      <Animated.View
+        style={{
+          flex: 1,
+          opacity: screenFadeAnim,
+          transform: [{ translateX: screenSlideAnim }],
+        }}
+      >
       {screen === "splash" && <SplashScreen />}
       {screen === "login" && (
         <LoginScreen
@@ -876,22 +993,41 @@ export default function App() {
           onUpdateDocuments={() => setScreen("b2b_register")}
         />
       )}
-      {screen === "home" && currentUser && (
+      {screen === "home" && currentUser && (() => {
+        const defaultAddr = addresses.find((a) => a.isDefault) ?? addresses[0];
+        const deliveryLabel = defaultAddr
+          ? `${defaultAddr.label || "Home"} · ${defaultAddr.city}`
+          : "Select Delivery Location";
+        return (
         <HomeScreen
           user={currentUser}
           accessToken={accessToken}
+          deliveryLocationLabel={deliveryLabel}
+          onOpenDeliveryLocation={() => setScreen("delivery_location")}
           onLogout={handleLogout}
           onOpenCart={() => setScreen("cart")}
           onOpenOrders={() => setScreen("orders")}
           onOpenCatalog={() => {
             setSelectedCatalogCategory(null);
+            setSelectedCatalogSection(null);
+            setScreen("catalog");
+          }}
+          onOpenSection={(sectionKey, sectionTitle) => {
+            setSelectedCatalogCategory(null);
+            setSelectedCatalogSection({ key: sectionKey, title: sectionTitle });
             setScreen("catalog");
           }}
           onOpenCategories={() => setScreen("categories")}
           onOpenBrands={() => setScreen("search_by_brand")}
+          onSelectBrandForModel={(brandName) => {
+            setSelectedModelBrand(brandName);
+            setScreen("search_by_model");
+          }}
           onOpenCategory={(cat) => {
-            setSelectedCatalogCategory({ id: cat.id, name: cat.name });
-            setScreen("catalog");
+            setSelectedCategoryBrowserTarget({
+              mainId: cat.id,
+            });
+            setScreen("category_browser");
           }}
           onOpenWishlist={() => setScreen("wishlist")}
           onOpenProfile={() => setScreen("profile")}
@@ -905,7 +1041,7 @@ export default function App() {
               );
               setScreen("search_results");
             } else {
-              setScreen("search");
+              openFreshSearch();
             }
           }}
           onAddToCart={(p) => handleAddToCart(p, 1)}
@@ -920,18 +1056,66 @@ export default function App() {
           cartCountOverride={cartItems.reduce((s, i) => s + i.quantity, 0)}
           wishlistCountOverride={wishlistItems.length}
         />
-      )}
-      {screen === "categories" && (
-        <CategoriesScreen
+        );
+      })()}
+      {screen === "categories" && (() => {
+        const defaultAddr = addresses.find((a) => a.isDefault) ?? addresses[0];
+        const pickupLabel = defaultAddr
+          ? `${defaultAddr.city} - ${defaultAddr.postalCode}`
+          : "VR CELL POINT";
+        return (
+          <CategoriesScreen
+            customerType={currentUser?.customerType ?? "B2C"}
+            accessToken={accessToken}
+            cartCount={cartItems.reduce((sum, i) => sum + i.quantity, 0)}
+            cartItems={cartItems}
+            pickupLabel={pickupLabel}
+            onBack={goBack}
+            onOpenSearch={openFreshSearch}
+            onOpenSkuSearch={() => setScreen("search_by_sku")}
+            onOpenDeliveryLocation={() => setScreen("delivery_location")}
+            onOpenCart={() => setScreen("cart")}
+            onOpenNotifications={() => setScreen("notifications")}
+            onOpenWishlist={() => setScreen("wishlist")}
+            onSelectProduct={(p) => {
+              setSelectedProduct(p);
+              setScreen("product_details");
+            }}
+            onAddToCart={(p) => handleAddToCart(p, 1)}
+            onUpdateCartQty={handleUpdateCartQty}
+            onSelectCategory={(cat) => {
+              setSelectedCategoryBrowserTarget({
+                mainId: cat.id,
+                subId: cat.subId,
+                subName: cat.subName,
+              });
+              setScreen("category_browser");
+            }}
+          />
+        );
+      })()}
+      {screen === "category_browser" && (
+        <CategoryBrowserScreen
+          customerType={currentUser?.customerType ?? "B2C"}
+          accessToken={accessToken}
+          cartItems={cartItems}
+          wishlistedIds={wishlistItems.map((i) => i.id)}
           cartCount={cartItems.reduce((sum, i) => sum + i.quantity, 0)}
+          initialCategoryId={selectedCategoryBrowserTarget?.mainId}
+          initialSubcategoryId={selectedCategoryBrowserTarget?.subId}
+          initialSubcategoryName={selectedCategoryBrowserTarget?.subName}
           onBack={goBack}
-          onOpenSearch={() => setScreen("search")}
+          onOpenSearch={openFreshSearch}
           onOpenCart={() => setScreen("cart")}
+          onOpenNotifications={() => setScreen("notifications")}
           onOpenWishlist={() => setScreen("wishlist")}
-          onSelectCategory={(cat) => {
-            setSelectedCatalogCategory({ id: cat.id, name: cat.name });
-            setScreen("catalog");
+          onSelectProduct={(p) => {
+            setSelectedProduct(p);
+            setScreen("product_details");
           }}
+          onAddToCart={(p) => handleAddToCart(p, 1)}
+          onUpdateCartQty={handleUpdateCartQty}
+          onToggleWishlist={handleToggleWishlist}
         />
       )}
       {screen === "catalog" && currentUser && (
@@ -942,6 +1126,8 @@ export default function App() {
           accessToken={accessToken}
           initialCategory={selectedCatalogCategory?.name ?? "All Parts"}
           initialCategoryId={selectedCatalogCategory?.id}
+          initialSection={selectedCatalogSection?.key}
+          initialSectionTitle={selectedCatalogSection?.title}
           cartItems={cartItems}
           onBack={goBack}
           onSelectProduct={(p) => {
@@ -985,7 +1171,7 @@ export default function App() {
             suggestedProducts={suggested}
             wishlistedIds={wishlistItems.map((i) => i.id)}
             onBack={goBack}
-            onOpenSearch={() => setScreen("search")}
+            onOpenSearch={openFreshSearch}
             onOpenCart={() => setScreen("cart")}
             onOpenWishlist={() => setScreen("wishlist")}
             onOpenGallery={() => setScreen("product_gallery")}
@@ -994,6 +1180,7 @@ export default function App() {
             onChangeLocation={() => setScreen("saved_addresses")}
             onSelectSuggested={(p) => setSelectedProduct(p)}
             onOpenSuggestedAll={() => {
+              setSelectedCatalogSection(null);
               setSelectedCatalogCategory(null);
               setScreen("catalog");
             }}
@@ -1065,7 +1252,7 @@ export default function App() {
           onOpenSavedAddresses={() => setScreen("saved_addresses")}
           onOpenEditProfile={() => setScreen("edit_profile")}
           onOpenHelpSupport={() => setScreen("help_support")}
-          onOpenSearch={() => setScreen("search")}
+          onOpenSearch={openFreshSearch}
           onOpenCoupons={() => setScreen("coupon_promos")}
           onOpenGSTInvoices={() => setScreen("b2b_gst_invoices")}
           onOpenBulkQuote={() => setScreen("b2b_bulk_quote")}
@@ -1090,6 +1277,7 @@ export default function App() {
       {screen === "help_support" && (
         <HelpSupportScreen
           accessToken={accessToken}
+          customerType={currentUser?.customerType}
           onBack={goBack}
           onOpenReturnRequest={() => setScreen("return_request")}
         />
@@ -1140,13 +1328,12 @@ export default function App() {
                 handleAddToCart(
                   {
                     id: line.productId,
-                    name: line.name ?? line.sku,
-                    sku: line.sku,
+                    name: line.name ?? line.productId,
                     retailPrice: line.retailPrice ?? line.unitPrice ?? 0,
                     wholesalePrice: line.unitPrice ?? 0,
                     stockQty: Math.max(line.quantity, 50),
                     category: "Wholesale",
-                    brand: "VRShop1",
+                    brand: "VR Mall",
                     compatibility: "",
                   },
                   line.quantity
@@ -1243,8 +1430,9 @@ export default function App() {
         <OrdersScreen
           orders={orders}
           cartCount={cartItems.reduce((sum, i) => sum + i.quantity, 0)}
+          wishlistCount={wishlistItems.length}
           onBack={goBack}
-          onOpenSearch={() => setScreen("search")}
+          onOpenWishlist={() => setScreen("wishlist")}
           onOpenCart={() => setScreen("cart")}
           onRefresh={() => hydrateAuthenticatedState(accessToken)}
           onTrackOrder={(order) => {
@@ -1297,6 +1485,7 @@ export default function App() {
           customerType={currentUser?.customerType}
           recentSearches={recentSearches}
           onBack={goBack}
+          onClear={() => setSearchQuery("")}
           onSearch={(q) => {
             void runProductSearch(q);
             setRecentSearches((prev) => [q, ...prev.filter((x) => x !== q)].slice(0, 8));
@@ -1305,7 +1494,6 @@ export default function App() {
           onSelectProduct={(p) => {
             setSelectedProduct({
               id: p.id,
-              sku: p.sku,
               name: p.name,
               brand: p.brand,
               category: p.category,
@@ -1386,7 +1574,6 @@ export default function App() {
           onProductPress={(p) => {
             setSelectedProduct({
               id: p.id,
-              sku: p.sku,
               name: p.name,
               brand: p.brand,
               category: p.category,
@@ -1441,16 +1628,23 @@ export default function App() {
       {screen === "search_by_brand" && (
         <SearchByBrandScreen
           accessToken={accessToken}
+          cartCount={cartItems.reduce((sum, i) => sum + i.quantity, 0)}
+          onOpenCart={() => setScreen("cart")}
           onBack={goBack}
           onSelectBrand={(brand) => {
-            void runProductSearch(brand);
-            setScreen("search_results");
+            setSelectedModelBrand(brand);
+            setScreen("search_by_model");
           }}
         />
       )}
       {screen === "search_by_model" && (
         <SearchByModelScreen
+          initialBrand={selectedModelBrand}
           onBack={goBack}
+          onViewBrandProducts={(brand) => {
+            void runProductSearch(brand);
+            setScreen("search_results");
+          }}
           onSelectModel={(brand, model) => {
             void runProductSearch(`${brand} ${model}`);
             setScreen("search_results");
@@ -1460,8 +1654,8 @@ export default function App() {
       {screen === "search_by_sku" && (
         <SearchBySKUScreen
           onBack={goBack}
-          onSearch={(sku) => {
-            void runProductSearch(sku);
+          onSearch={(productId) => {
+            void runProductSearch(productId);
             setScreen("search_results");
           }}
         />
@@ -1736,7 +1930,11 @@ export default function App() {
             orderNumber={ord.orderNumber}
             currentStatus={mappedStatus}
             trackingEvents={liveEvents}
+            wishlistCount={wishlistItems.length}
+            cartCount={cartItems.reduce((sum, i) => sum + i.quantity, 0)}
             onBack={goBack}
+            onOpenWishlist={() => setScreen("wishlist")}
+            onOpenCart={() => setScreen("cart")}
             onContactSupport={() => setScreen("help_support")}
           />
         );
@@ -1940,7 +2138,7 @@ export default function App() {
           onSubmitRequest={(limit) => {
             Alert.alert(
               "Request Submitted",
-              `Credit limit increase to â‚¹${limit.toLocaleString("en-IN")} requested.`
+              `Credit limit increase to ₹${limit.toLocaleString("en-IN")} requested.`
             );
             setScreen("profile");
           }}
@@ -2088,7 +2286,28 @@ export default function App() {
           </View>
         </SafeAreaView>
       )}
-      </View>
+      </Animated.View>
+      {currentUser &&
+      cartItems.length > 0 &&
+      ![
+        "splash",
+        "login",
+        "register",
+        "forgot_password",
+        "cart",
+        "checkout",
+        "payment_processing",
+        "payment_status",
+        "order_confirmation",
+      ].includes(screen) ? (
+        <FloatingCartBar
+          cartItems={cartItems}
+          customerType={currentUser.customerType}
+          onUpdateCartQty={handleUpdateCartQty}
+          onOpenCart={() => setScreen("cart")}
+          bottomOffset={showBottomNav ? 4 : 10}
+        />
+      ) : null}
       {showBottomNav ? (
         <BottomNavBar
           activeTab={activeBottomTab}

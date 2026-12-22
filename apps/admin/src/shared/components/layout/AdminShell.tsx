@@ -22,6 +22,31 @@ export function AdminShell({
 }: AdminShellProps) {
   const pathname = usePathname();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+
+  useEffect(() => {
+    const frameId = window.requestAnimationFrame(() => {
+      try {
+        const saved = window.localStorage.getItem("vrmall-sidebar-collapsed");
+        if (saved === "1") setSidebarCollapsed(true);
+      } catch {
+        // Ignore storage errors
+      }
+    });
+    return () => window.cancelAnimationFrame(frameId);
+  }, []);
+
+  const handleToggleCollapse = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem("vrmall-sidebar-collapsed", next ? "1" : "0");
+      } catch {
+        // Ignore storage errors
+      }
+      return next;
+    });
+  };
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
@@ -38,14 +63,16 @@ export function AdminShell({
   }
 
   return (
-    <div className="min-h-screen flex bg-background text-on-background">
+    <div className="h-dvh overflow-hidden flex bg-background text-on-background">
       <AdminSidebar
         pendingB2BCount={pendingB2BCount}
         mobileOpen={mobileOpen}
         onCloseMobile={() => setMobileOpen(false)}
+        collapsed={sidebarCollapsed}
+        onToggleCollapse={handleToggleCollapse}
       />
 
-      <div className="flex-1 flex flex-col min-w-0">
+      <div className="flex-1 flex flex-col min-w-0 h-full overflow-hidden">
         <AdminTopbar
           onOpenMobileMenu={() => setMobileOpen(true)}
           searchQuery={searchQuery}
@@ -53,7 +80,9 @@ export function AdminShell({
           alertCount={alertCount}
         />
 
-        <main className="p-4 lg:p-6 flex flex-col gap-6">{children}</main>
+        <main className="flex-1 overflow-y-auto overflow-x-hidden overscroll-contain p-3 sm:p-4 lg:p-5 flex flex-col gap-4 max-w-full">
+          {children}
+        </main>
       </div>
     </div>
   );

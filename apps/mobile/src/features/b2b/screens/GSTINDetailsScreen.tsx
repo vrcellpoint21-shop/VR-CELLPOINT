@@ -108,7 +108,7 @@ export function GSTINDetailsScreen({
         keyboardDismissMode="on-drag"
       >
         <View style={styles.infoCard}>
-          <Text style={styles.infoIcon}>ðŸ“‹</Text>
+          <Text style={styles.infoIcon}>📋</Text>
           <View style={styles.infoContent}>
             <Text style={styles.infoTitle}>GST Registration</Text>
             <Text style={styles.infoText}>
@@ -151,7 +151,7 @@ export function GSTINDetailsScreen({
                 </View>
                 <View style={styles.radioContent}>
                   <Text style={styles.radioLabel}>Composition Scheme</Text>
-                  <Text style={styles.radioHint}>Turnover below â‚¹1.5 Cr</Text>
+                  <Text style={styles.radioHint}>Turnover below ₹1.5 Cr</Text>
                 </View>
               </Pressable>
 
@@ -166,7 +166,7 @@ export function GSTINDetailsScreen({
                 </View>
                 <View style={styles.radioContent}>
                   <Text style={styles.radioLabel}>Not GST Registered</Text>
-                  <Text style={styles.radioHint}>Turnover below â‚¹40 Lakhs</Text>
+                  <Text style={styles.radioHint}>Turnover below ₹40 Lakhs</Text>
                 </View>
               </Pressable>
             </View>
@@ -239,22 +239,22 @@ export function GSTINDetailsScreen({
         </View>
 
         <View style={styles.benefitsCard}>
-          <Text style={styles.benefitsTitle}>âœ“ Benefits with GST</Text>
+          <Text style={styles.benefitsTitle}>✓ Benefits with GST</Text>
           <View style={styles.benefitsList}>
             <View style={styles.benefitItem}>
-              <Text style={styles.benefitIcon}>â€¢</Text>
+              <Text style={styles.benefitIcon}>•</Text>
               <Text style={styles.benefitText}>
                 Get GST invoices for all purchases
               </Text>
             </View>
             <View style={styles.benefitItem}>
-              <Text style={styles.benefitIcon}>â€¢</Text>
+              <Text style={styles.benefitIcon}>•</Text>
               <Text style={styles.benefitText}>
                 Claim input tax credit
               </Text>
             </View>
             <View style={styles.benefitItem}>
-              <Text style={styles.benefitIcon}>â€¢</Text>
+              <Text style={styles.benefitIcon}>•</Text>
               <Text style={styles.benefitText}>
                 Easier business accounting
               </Text>
@@ -263,7 +263,7 @@ export function GSTINDetailsScreen({
         </View>
 
         <View style={styles.secureCard}>
-          <Text style={styles.secureIcon}>ðŸ”’</Text>
+          <Text style={styles.secureIcon}>🔒</Text>
           <Text style={styles.secureText}>
             Your GST details are encrypted and verified with GSTN database.
             We ensure complete data security.

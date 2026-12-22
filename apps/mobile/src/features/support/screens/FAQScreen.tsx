@@ -82,7 +82,7 @@ const FAQ_DATA: FAQItem[] = [
     id: "11",
     category: "Shipping",
     question: "What are the shipping charges?",
-    answer: "Shipping is free for orders above â‚¹500. For orders below â‚¹500, standard shipping charges of â‚¹50 apply. Express delivery available for â‚¹100 extra.",
+    answer: "Shipping is free for orders above ₹500. For orders below ₹500, standard shipping charges of ₹50 apply. Express delivery available for ₹100 extra.",
   },
   {
     id: "12",
@@ -123,7 +123,7 @@ export function FAQScreen({ onBack, onContactSupport }: FAQScreenProps) {
       {/* Search Bar */}
       <View style={styles.searchSection}>
         <View style={styles.searchBar}>
-          <Text style={styles.searchIcon}>âŒ•</Text>
+          <Text style={styles.searchIcon}>⌕</Text>
           <TextInput
             value={searchQuery}
             onChangeText={setSearchQuery}
@@ -133,7 +133,7 @@ export function FAQScreen({ onBack, onContactSupport }: FAQScreenProps) {
           />
           {searchQuery ? (
             <Pressable onPress={() => setSearchQuery("")} hitSlop={8}>
-              <Text style={styles.clearText}>âœ•</Text>
+              <Text style={styles.clearText}>✕</Text>
             </Pressable>
           ) : null}
         </View>
@@ -175,7 +175,7 @@ export function FAQScreen({ onBack, onContactSupport }: FAQScreenProps) {
       >
         {filteredFAQs.length === 0 ? (
           <View style={styles.emptyCard}>
-            <Text style={styles.emptyIcon}>â“</Text>
+            <Text style={styles.emptyIcon}>❓</Text>
             <Text style={styles.emptyTitle}>No FAQs found</Text>
             <Text style={styles.emptySub}>
               Try adjusting your search or category filter
@@ -195,7 +195,7 @@ export function FAQScreen({ onBack, onContactSupport }: FAQScreenProps) {
                     <View style={styles.faqCategoryBadge}>
                       <Text style={styles.faqCategoryText}>{faq.category}</Text>
                     </View>
-                    <Text style={styles.expandIcon}>{isExpanded ? "âˆ’" : "+"}</Text>
+                    <Text style={styles.expandIcon}>{isExpanded ? "−" : "+"}</Text>
                   </View>
 
                   <Text style={styles.faqQuestion}>{faq.question}</Text>

@@ -35,15 +35,15 @@ interface UploadBusinessDocumentsScreenProps {
 const getDocumentIcon = (type: DocumentUpload["type"]): string => {
   switch (type) {
     case "pan":
-      return "ðŸ†”";
+      return "🆔";
     case "gst":
-      return "ðŸ“‹";
+      return "📋";
     case "address":
-      return "ðŸ“";
+      return "📍";
     case "incorporation":
-      return "ðŸ“„";
+      return "📄";
     default:
-      return "ðŸ“Ž";
+      return "📎";
   }
 };
 
@@ -99,13 +99,13 @@ export function UploadBusinessDocumentsScreen({
         </View>
         {document.file && (
           <Text style={styles.fileName}>
-            {document.file.name} Â· {(document.file.size / 1024).toFixed(1)} KB
+            {document.file.name} · {(document.file.size / 1024).toFixed(1)} KB
           </Text>
         )}
         <View style={styles.documentActions}>
           {document.isUploaded ? (
             <>
-              <Text style={styles.uploadedText}>âœ“ Uploaded</Text>
+              <Text style={styles.uploadedText}>✓ Uploaded</Text>
               <Pressable onPress={() => onRemoveDocument(document.id)}>
                 <Text style={styles.removeText}>Remove</Text>
               </Pressable>
@@ -168,14 +168,14 @@ export function UploadBusinessDocumentsScreen({
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.infoCard}>
-          <Text style={styles.infoIcon}>ðŸ“„</Text>
+          <Text style={styles.infoIcon}>📄</Text>
           <View style={styles.infoContent}>
             <Text style={styles.infoTitle}>Document Requirements</Text>
             <Text style={styles.infoText}>
-              â€¢ Upload clear, readable copies{"\n"}
-              â€¢ Supported formats: PDF, JPG, PNG{"\n"}
-              â€¢ Max file size: 5 MB per document{"\n"}
-              â€¢ Documents will be verified within 24-48 hours
+              • Upload clear, readable copies{"\n"}
+              • Supported formats: PDF, JPG, PNG{"\n"}
+              • Max file size: 5 MB per document{"\n"}
+              • Documents will be verified within 24-48 hours
             </Text>
           </View>
         </View>
@@ -204,7 +204,7 @@ export function UploadBusinessDocumentsScreen({
         )}
 
         <View style={styles.tipCard}>
-          <Text style={styles.tipTitle}>ðŸ’¡ Quick Tip</Text>
+          <Text style={styles.tipTitle}>💡 Quick Tip</Text>
           <Text style={styles.tipText}>
             Uploading all documents now will help us verify your account faster.
             You can also complete this later from your profile settings.
@@ -212,7 +212,7 @@ export function UploadBusinessDocumentsScreen({
         </View>
 
         <View style={styles.secureCard}>
-          <Text style={styles.secureIcon}>ðŸ”’</Text>
+          <Text style={styles.secureIcon}>🔒</Text>
           <Text style={styles.secureText}>
             All documents are encrypted and stored securely. We use
             bank-level security to protect your business information.

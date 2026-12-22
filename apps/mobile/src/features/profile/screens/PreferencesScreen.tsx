@@ -81,9 +81,9 @@ export function PreferencesScreen({ onBack, onLogout }: PreferencesScreenProps) 
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.aboutCard}>
-          <Text style={styles.sectionTitle}>About VRShop1</Text>
+          <Text style={styles.sectionTitle}>About VR Mall</Text>
           <Text style={styles.aboutText}>
-            VRShop1 supplies verified OEM &amp; service-pack mobile spare parts
+            VR Mall supplies verified OEM &amp; service-pack mobile spare parts
             across India for both individual repairs and authorized B2B repair
             centres.
           </Text>

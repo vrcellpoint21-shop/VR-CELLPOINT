@@ -136,7 +136,7 @@ export function PaymentsView() {
                   {webhooks.map((w) => (
                     <tr key={w.id}>
                       <td className="py-2 pr-4 font-mono font-semibold">{w.eventType}</td>
-                      <td className="py-2 pr-4 font-mono">{w.gatewayOrderId ?? "â€”"}</td>
+                      <td className="py-2 pr-4 font-mono">{w.gatewayOrderId ?? "—"}</td>
                       <td className="py-2 pr-4">
                         <span
                           className={`rounded-full px-2 py-0.5 font-semibold ${

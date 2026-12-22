@@ -22,7 +22,7 @@ export interface LoginValidationResult {
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const MOBILE_REGEX = /^\d{10}$/;
-const OTP_REGEX = /^\d{6}$/;
+const OTP_REGEX = /^\d{4,6}$/;
 
 export function validateMobileNumber(mobile: string): {
   valid: boolean;
@@ -43,7 +43,7 @@ export function validateOtpCode(otp: string): {
 } {
   const digits = otp.trim();
   if (!OTP_REGEX.test(digits)) {
-    return { valid: false, error: "Enter the 6-digit OTP." };
+    return { valid: false, error: "Enter the 4-digit OTP." };
   }
   return { valid: true, normalized: digits };
 }
@@ -110,5 +110,5 @@ export function getTierLabel(customerType: CustomerType): {
   if (customerType === "SUSPENDED") {
     return { label: "Account Suspended", isWholesale: false };
   }
-  return { label: "B2C Retail", isWholesale: false };
+  return { label: "", isWholesale: false };
 }

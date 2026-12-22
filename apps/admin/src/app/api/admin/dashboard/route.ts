@@ -38,7 +38,7 @@ export async function GET() {
         },
       }),
       prisma.inventory.findMany({
-        include: { product: { select: { id: true, sku: true, name: true } } },
+        include: { product: { select: { id: true, name: true } } },
         take: 100,
       }),
       prisma.order.findMany({
@@ -65,7 +65,6 @@ export async function GET() {
       .map((i) => ({
         id: i.product.id,
         name: i.product.name,
-        sku: i.product.sku,
         availableStock: Math.max(0, i.quantity - i.reservedQty),
       }));
 

@@ -15,6 +15,11 @@ export default function AdminVerifyOtpPage() {
   const [otp, setOtp] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [resending, setResending] = useState(false);
+  const [devOtpHint, setDevOtpHint] = useState<string | null>(() =>
+    typeof window !== "undefined"
+      ? sessionStorage.getItem("admin-reset-dev-otp")
+      : null
+  );
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -75,8 +80,11 @@ export default function AdminVerifyOtpPage() {
         return;
       }
       sessionStorage.setItem("admin-reset-token", json.resetToken);
+      if (json.devOtp) {
+        sessionStorage.setItem("admin-reset-dev-otp", json.devOtp);
+        setDevOtpHint(json.devOtp);
+      }
       setOtp("");
-      if (json.devOtp) setError(`New OTP sent. (Dev OTP: ${json.devOtp})`);
     } catch {
       setError("Unable to reach the server.");
     } finally {
@@ -91,7 +99,7 @@ export default function AdminVerifyOtpPage() {
           <div className="w-16 h-16 rounded-2xl border border-outline-variant bg-surface-container-low flex items-center justify-center mb-3">
             <Image
               src="/vr-logo.png"
-              alt="VRShop1"
+              alt="VR Mall"
               width={48}
               height={48}
               unoptimized
@@ -105,6 +113,12 @@ export default function AdminVerifyOtpPage() {
             Step 2 of 3 — OTP Verification
           </p>
         </div>
+
+        {devOtpHint ? (
+          <div className="mb-4 rounded-lg border border-primary/30 bg-primary-container/40 px-4 py-2.5 text-center text-xs font-bold text-primary">
+            Dev OTP: {devOtpHint}
+          </div>
+        ) : null}
 
         {error ? (
           <div

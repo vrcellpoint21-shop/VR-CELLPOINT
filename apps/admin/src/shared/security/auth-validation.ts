@@ -12,7 +12,8 @@ export const customerRegisterSchema = z.object({
     .string()
     .trim()
     .regex(/^\d{10}$/, "10-digit mobile number is required"),
-  password: z.string().min(6, "Password must be at least 6 characters").optional(),
+  password: z.string().min(6, "Password must be at least 6 characters"),
+  otpVerifiedToken: z.string().min(10, "Mobile OTP verification is required"),
   accountType: z.enum(["B2C", "B2B"]).default("B2C"),
   addressDetails: z
     .object({
@@ -40,6 +41,7 @@ export const customerRegisterSchema = z.object({
 export const customerLoginSchema = z.object({
   identifier: z.string().trim().min(3, "Email or mobile number is required"),
   password: z.string().min(6, "Password must be at least 6 characters"),
+  loginScope: z.enum(["B2C", "B2B"]).optional(),
 });
 
 export const refreshTokenSchema = z.object({

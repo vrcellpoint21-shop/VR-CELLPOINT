@@ -67,13 +67,13 @@ export function AdditionalInformationRequestScreen({
   const getRequestIcon = (type: InformationRequest["type"]): string => {
     switch (type) {
       case "text":
-        return "âœï¸";
+        return "✍️";
       case "document":
-        return "ðŸ“„";
+        return "📄";
       case "clarification":
-        return "â“";
+        return "❓";
       default:
-        return "ðŸ“";
+        return "📝";
     }
   };
 
@@ -97,7 +97,7 @@ export function AdditionalInformationRequestScreen({
         keyboardDismissMode="on-drag"
       >
         <View style={styles.infoCard}>
-          <Text style={styles.infoIcon}>â„¹ï¸</Text>
+          <Text style={styles.infoIcon}>ℹ️</Text>
           <View style={styles.infoContent}>
             <Text style={styles.infoTitle}>Information Required</Text>
             <Text style={styles.infoText}>
@@ -151,7 +151,7 @@ export function AdditionalInformationRequestScreen({
               <View style={styles.uploadSection}>
                 {responses[request.id] === "uploaded" ? (
                   <View style={styles.uploadedBox}>
-                    <Text style={styles.uploadedIcon}>âœ“</Text>
+                    <Text style={styles.uploadedIcon}>✓</Text>
                     <Text style={styles.uploadedText}>Document uploaded</Text>
                   </View>
                 ) : (

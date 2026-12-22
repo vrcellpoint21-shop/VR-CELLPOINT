@@ -65,7 +65,7 @@ export function SearchBySKUScreen({
             />
             {onScanBarcode && (
               <Pressable onPress={onScanBarcode} style={styles.scanButton}>
-                <Text style={styles.scanIcon}>ðŸ“·</Text>
+                <Text style={styles.scanIcon}>📷</Text>
               </Pressable>
             )}
           </View>
@@ -80,15 +80,15 @@ export function SearchBySKUScreen({
 
         {/* Info Card */}
         <View style={styles.infoCard}>
-          <Text style={styles.infoTitle}>ðŸ“‹ About SKU Search</Text>
+          <Text style={styles.infoTitle}>📋 About SKU Search</Text>
           <Text style={styles.infoText}>
             SKU (Stock Keeping Unit) is a unique product code. Use this for exact
             product matching. Find SKU codes on:
           </Text>
-          <Text style={styles.infoItem}>â€¢ Product packaging</Text>
-          <Text style={styles.infoItem}>â€¢ Previous invoices</Text>
-          <Text style={styles.infoItem}>â€¢ Product labels</Text>
-          <Text style={styles.infoItem}>â€¢ Our catalog PDFs</Text>
+          <Text style={styles.infoItem}>• Product packaging</Text>
+          <Text style={styles.infoItem}>• Previous invoices</Text>
+          <Text style={styles.infoItem}>• Product labels</Text>
+          <Text style={styles.infoItem}>• Our catalog PDFs</Text>
         </View>
 
         {/* Recent SKUs */}
@@ -105,7 +105,7 @@ export function SearchBySKUScreen({
                   }}
                   style={styles.skuCard}
                 >
-                  <Text style={styles.skuIcon}>ðŸ”–</Text>
+                  <Text style={styles.skuIcon}>🔖</Text>
                   <Text style={styles.skuCode}>{skuCode}</Text>
                 </Pressable>
               ))}

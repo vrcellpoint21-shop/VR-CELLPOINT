@@ -52,7 +52,7 @@ export function RecentSearchesScreen({
       style={styles.searchItem}
     >
       <View style={styles.searchIcon}>
-        <Text style={styles.searchIconText}>ðŸ•</Text>
+        <Text style={styles.searchIconText}>🕐</Text>
       </View>
       <View style={styles.searchContent}>
         <Text style={styles.searchQuery}>{item.query}</Text>
@@ -60,7 +60,7 @@ export function RecentSearchesScreen({
           <Text style={styles.searchTime}>{formatTimeAgo(item.timestamp)}</Text>
           {item.resultCount !== undefined && (
             <>
-              <Text style={styles.searchMetaDivider}>Â·</Text>
+              <Text style={styles.searchMetaDivider}>·</Text>
               <Text style={styles.searchResults}>
                 {item.resultCount} result{item.resultCount !== 1 ? "s" : ""}
               </Text>
@@ -73,7 +73,7 @@ export function RecentSearchesScreen({
         hitSlop={8}
         style={styles.removeBtn}
       >
-        <Text style={styles.removeIcon}>âœ•</Text>
+        <Text style={styles.removeIcon}>✕</Text>
       </Pressable>
     </Pressable>
   );
@@ -105,7 +105,7 @@ export function RecentSearchesScreen({
           />
         ) : (
           <View style={styles.emptyState}>
-            <Text style={styles.emptyIcon}>ðŸ•</Text>
+            <Text style={styles.emptyIcon}>🕐</Text>
             <Text style={styles.emptyTitle}>No recent searches</Text>
             <Text style={styles.emptyText}>
               Your search history will appear here

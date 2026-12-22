@@ -18,7 +18,10 @@ import { MobileUser } from "../services/auth";
 import { getBottomBarPadding } from "../../../shared/utils/safe-area";
 import { getApiBaseUrl } from "../../../shared/api/client";
 import { saveRegisteredMobile } from "../../../shared/api/session";
-import { useKeyboardVisible } from "../../../shared/hooks/useKeyboardVisible";
+import {
+  useKeyboardHeight,
+  useKeyboardVisible,
+} from "../../../shared/hooks/useKeyboardVisible";
 import { COLORS } from "../../../shared/theme/colors";
 
 interface RegisterScreenProps {
@@ -30,9 +33,9 @@ interface RegisterScreenProps {
   onSwitchToB2B: () => void;
 }
 
-type Step = "form" | "otp";
+type Step = "form" | "otp" | "password";
 
-const OTP_LENGTH = 6;
+const OTP_LENGTH = 4;
 const RESEND_SECONDS = 60;
 
 interface OtpBoxesProps {
@@ -75,7 +78,18 @@ function OtpBoxes({ value, onChange, disabled }: OtpBoxesProps) {
             }}
             value={digit}
             onChangeText={(t) => {
-              const last = t.replace(/\D/g, "").slice(-1);
+              const cleaned = t.replace(/\D/g, "");
+              if (cleaned.length > 1) {
+                const chars = value.split("");
+                for (let k = 0; k < cleaned.length && i + k < OTP_LENGTH; k++) {
+                  chars[i + k] = cleaned[k];
+                }
+                onChange(chars.join("").slice(0, OTP_LENGTH).padEnd(OTP_LENGTH, " "));
+                const nextIdx = Math.min(i + cleaned.length, OTP_LENGTH - 1);
+                inputs.current[nextIdx]?.focus();
+                return;
+              }
+              const last = cleaned.slice(-1);
               if (last) handleKey(i, last);
             }}
             onKeyPress={({ nativeEvent }) => {
@@ -142,16 +156,26 @@ export function RegisterScreen({
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const keyboardVisible = useKeyboardVisible();
+  const keyboardHeight = useKeyboardHeight();
 
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
   const mobileRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
   const emailRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
   const pinRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
+  const cityRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
+  const stateRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
+  const districtRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
   const addressRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
+  const passwordRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
+  const confirmPasswordRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
 
-  // Step 1 â€” Customer registration fields
+  // Step 1 — Customer registration fields
   const [fullName, setFullName] = useState("");
   const [mobileNumber, setMobileNumber] = useState("");
   const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [pincode, setPincode] = useState("");
   const [city, setCity] = useState("");
   const [stateName, setStateName] = useState("");
@@ -159,10 +183,12 @@ export function RegisterScreen({
   const [addressLine, setAddressLine] = useState("");
   const [lookingUpPin, setLookingUpPin] = useState(false);
 
-  // Step 2 â€” OTP
+  // Step 2 — OTP
   const [step, setStep] = useState<Step>("form");
-  const [otp, setOtp] = useState("      ");
+  const [otp, setOtp] = useState("    ");
   const [otpToken, setOtpToken] = useState<string | null>(null);
+  const [otpVerifiedToken, setOtpVerifiedToken] = useState<string | null>(null);
+  const [devOtpHint, setDevOtpHint] = useState<string | null>(null);
   const [resendActive, setResendActive] = useState(false);
   const countdown = useCountdown(RESEND_SECONDS, resendActive);
 
@@ -202,7 +228,7 @@ export function RegisterScreen({
         }
       })
       .catch(() => {
-        // Offline or network failure â€” user can still enter manually
+        // Offline or network failure — user can still enter manually
       })
       .finally(() => {
         if (!cancelled) setLookingUpPin(false);
@@ -240,57 +266,73 @@ export function RegisterScreen({
       return;
     }
 
+    if (!apiBase) {
+      setError("API server URL is not configured.");
+      return;
+    }
+
     setSending(true);
     try {
-      if (apiBase) {
-        const res = await fetch(`${apiBase}/api/auth/otp/send`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            mobileNumber: mobileNumber.trim(),
-            purpose: "register",
-          }),
-        });
-        const json = (await res.json()) as {
-          registered?: boolean;
-          otpToken?: string;
-          error?: string;
-        };
-        if (!res.ok && json.error) {
-          setError(json.error);
-          return;
-        }
-        if (json.otpToken) setOtpToken(json.otpToken);
+      const res = await fetch(`${apiBase}/api/auth/otp/send`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mobileNumber: mobileNumber.trim(),
+          purpose: "register",
+        }),
+      });
+      const json = (await res.json()) as {
+        registered?: boolean;
+        otpToken?: string;
+        devOtp?: string;
+        error?: string;
+      };
+      if (!res.ok && json.error) {
+        setError(json.error);
+        return;
       }
+      if (json.otpToken) setOtpToken(json.otpToken);
+      setDevOtpHint(json.devOtp ?? null);
       setStep("otp");
-      setOtp("      ");
+      setOtp("    ");
       setResendActive(true);
     } catch {
-      setError("Network error while sending OTP.");
+      setError(`Unable to reach server (${apiBase}). Check Wi-Fi and EXPO_PUBLIC_API_URL.`);
     } finally {
       setSending(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [apiBase, fullName, mobileNumber, email, pincode, city, stateName, addressLine]);
+  }, [apiBase, fullName, mobileNumber, email, password, confirmPassword, pincode, city, stateName, addressLine]);
 
   const handleResend = useCallback(async () => {
     if (countdown > 0) return;
+    if (!apiBase) {
+      setError("API server URL is not configured.");
+      return;
+    }
     setError(null);
-    setOtp("      ");
+    setOtp("    ");
     setSending(true);
     try {
-      if (apiBase) {
-        const res = await fetch(`${apiBase}/api/auth/otp/send`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            mobileNumber: mobileNumber.trim(),
-            purpose: "register",
-          }),
-        });
-        const json = (await res.json()) as { otpToken?: string; error?: string };
-        if (json.otpToken) setOtpToken(json.otpToken);
+      const res = await fetch(`${apiBase}/api/auth/otp/send`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mobileNumber: mobileNumber.trim(),
+          purpose: "register",
+        }),
+      });
+      const json = (await res.json()) as {
+        otpToken?: string;
+        devOtp?: string;
+        error?: string;
+      };
+      if (!res.ok) {
+        setError(json.error ?? "Unable to resend OTP.");
+        return;
       }
+      if (json.otpToken) setOtpToken(json.otpToken);
+      setDevOtpHint(json.devOtp ?? null);
       setResendActive((v) => !v);
     } catch {
       setError("Network error while resending OTP.");
@@ -299,96 +341,116 @@ export function RegisterScreen({
     }
   }, [apiBase, countdown, mobileNumber]);
 
-  const handleVerifyAndRegister = useCallback(async () => {
+  const handleVerifyOtp = useCallback(async () => {
     setError(null);
     const digits = otp.replace(/ /g, "");
     if (digits.length < OTP_LENGTH) {
-      setError("Enter all 6 OTP digits.");
+      setError(`Enter all ${OTP_LENGTH} OTP digits.`);
+      return;
+    }
+    if (!apiBase || !otpToken) {
+      setError("OTP session expired. Please request a new OTP.");
       return;
     }
 
     setSubmitting(true);
     try {
-      if (apiBase) {
-        if (otpToken) {
-          const verifyRes = await fetch(`${apiBase}/api/auth/otp/verify`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              mobileNumber: mobileNumber.trim(),
-              otp: digits,
-              otpToken,
-            }),
-          });
-          const verifyJson = (await verifyRes.json()) as {
-            error?: string;
-            message?: string;
-          };
-          if (!verifyRes.ok) {
-            setError(verifyJson.error ?? verifyJson.message ?? "Invalid OTP.");
-            return;
-          }
-        }
-
-        const regRes = await fetch(`${apiBase}/api/auth/register`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            fullName: fullName.trim(),
-            mobileNumber: mobileNumber.trim(),
-            ...(email.trim() ? { email: email.trim().toLowerCase() } : {}),
-            accountType: "B2C",
-            addressDetails: {
-              postalCode: pincode.trim(),
-              city: city.trim(),
-              state: stateName.trim(),
-              district: district.trim() || undefined,
-              line1: addressLine.trim(),
-            },
-          }),
-        });
-        const regJson = (await regRes.json()) as {
-          error?: string;
-          user?: MobileUser;
-          accessToken?: string;
-          refreshToken?: string;
-        };
-        if (!regRes.ok) {
-          setError(regJson.error ?? "Unable to create account.");
-          return;
-        }
-        if (regJson.user) {
-          await saveRegisteredMobile(mobileNumber.trim());
-          onRegistered(
-            regJson.user,
-            regJson.accessToken && regJson.refreshToken
-              ? { accessToken: regJson.accessToken, refreshToken: regJson.refreshToken }
-              : undefined
-          );
-          return;
-        }
+      const verifyRes = await fetch(`${apiBase}/api/auth/otp/verify`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mobileNumber: mobileNumber.trim(),
+          otp: digits,
+          otpToken,
+          purpose: "register",
+        }),
+      });
+      const verifyJson = (await verifyRes.json()) as {
+        verified?: boolean;
+        otpVerifiedToken?: string;
+        error?: string;
+        message?: string;
+      };
+      if (!verifyRes.ok || !verifyJson.otpVerifiedToken) {
+        setError(verifyJson.error ?? verifyJson.message ?? "Invalid OTP.");
+        return;
       }
 
-      await saveRegisteredMobile(mobileNumber.trim());
-      onRegistered({
-        id: "new-b2c",
-        fullName: fullName.trim(),
-        email: email.trim().toLowerCase(),
-        mobileNumber: mobileNumber.trim(),
-        customerType: "B2C",
-      });
+      setOtpVerifiedToken(verifyJson.otpVerifiedToken);
+      setStep("password");
     } catch {
-      setError("Network error. Please try again.");
+      setError(`Unable to reach server (${apiBase}). Please try again.`);
+    } finally {
+      setSubmitting(false);
+    }
+  }, [apiBase, otp, otpToken, mobileNumber]);
+
+  const handleCompleteRegistration = useCallback(async () => {
+    setError(null);
+    if (password.length < 6) {
+      setError("Password must be at least 6 characters.");
+      return;
+    }
+    if (password !== confirmPassword) {
+      setError("Passwords do not match.");
+      return;
+    }
+    if (!apiBase || !otpVerifiedToken) {
+      setError("OTP verification expired. Please verify your mobile number again.");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const regRes = await fetch(`${apiBase}/api/auth/register`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fullName: fullName.trim(),
+          mobileNumber: mobileNumber.trim(),
+          password,
+          otpVerifiedToken,
+          ...(email.trim() ? { email: email.trim().toLowerCase() } : {}),
+          accountType: "B2C",
+          addressDetails: {
+            postalCode: pincode.trim(),
+            city: city.trim(),
+            state: stateName.trim(),
+            district: district.trim() || undefined,
+            line1: addressLine.trim(),
+          },
+        }),
+      });
+      const regJson = (await regRes.json()) as {
+        error?: string;
+        user?: MobileUser;
+        accessToken?: string;
+        refreshToken?: string;
+      };
+      if (!regRes.ok || !regJson.user) {
+        setError(regJson.error ?? "Unable to create account.");
+        return;
+      }
+      await saveRegisteredMobile(mobileNumber.trim());
+      onRegistered(
+        regJson.user,
+        regJson.accessToken && regJson.refreshToken
+          ? { accessToken: regJson.accessToken, refreshToken: regJson.refreshToken }
+          : undefined
+      );
+    } catch {
+      setError(`Unable to reach server (${apiBase}). Please try again.`);
     } finally {
       setSubmitting(false);
     }
   }, [
     apiBase,
-    otp,
-    otpToken,
+    otpVerifiedToken,
     mobileNumber,
     fullName,
     email,
+    password,
+    confirmPassword,
     pincode,
     city,
     stateName,
@@ -426,10 +488,14 @@ export function RegisterScreen({
           behavior={Platform.OS === "ios" ? "padding" : undefined}
         >
           <ScrollView
+            ref={scrollRef}
             style={styles.scroll}
-            contentContainerStyle={styles.scrollContent}
+            contentContainerStyle={[
+              styles.scrollContent,
+              keyboardHeight > 0 && { paddingBottom: keyboardHeight + 32 },
+            ]}
             keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="on-drag"
+            keyboardDismissMode="none"
             showsVerticalScrollIndicator={false}
           >
             {/* Top Bar + Branding */}
@@ -448,9 +514,9 @@ export function RegisterScreen({
                   source={require("../../../../assets/logo.png")}
                   style={styles.logoImage}
                   resizeMode="contain"
-                  accessibilityLabel="VRShop1 Logo"
+                  accessibilityLabel="VR Mall Logo"
                 />
-                <Text style={styles.brandTitle}>VRShop1</Text>
+                <Text style={styles.brandTitle}>VR Mall</Text>
                 <Text style={styles.brandSubtitle}>Mobile Spare Parts</Text>
                 <View style={styles.brandUnderline} />
                 <Text style={styles.screenTitle}>Create Customer Account</Text>
@@ -622,11 +688,14 @@ export function RegisterScreen({
                       </Text>
                       <View style={styles.locInputWrap}>
                         <TextInput
+                          ref={cityRef}
                           value={city}
                           onChangeText={setCity}
                           placeholder="City"
                           placeholderTextColor="#94A3B8"
                           style={styles.locInput}
+                          returnKeyType="next"
+                          onSubmitEditing={() => stateRef.current?.focus()}
                         />
                         <Image
                           source={require("../../../../assets/icon-chevron-down.png")}
@@ -642,11 +711,14 @@ export function RegisterScreen({
                       </Text>
                       <View style={styles.locInputWrap}>
                         <TextInput
+                          ref={stateRef}
                           value={stateName}
                           onChangeText={setStateName}
                           placeholder="State"
                           placeholderTextColor="#94A3B8"
                           style={styles.locInput}
+                          returnKeyType="next"
+                          onSubmitEditing={() => districtRef.current?.focus()}
                         />
                         <Image
                           source={require("../../../../assets/icon-chevron-down.png")}
@@ -662,11 +734,14 @@ export function RegisterScreen({
                       </Text>
                       <View style={styles.locInputWrap}>
                         <TextInput
+                          ref={districtRef}
                           value={district}
                           onChangeText={setDistrict}
                           placeholder="District"
                           placeholderTextColor="#94A3B8"
                           style={styles.locInput}
+                          returnKeyType="next"
+                          onSubmitEditing={() => addressRef.current?.focus()}
                         />
                         <Image
                           source={require("../../../../assets/icon-chevron-down.png")}
@@ -696,6 +771,11 @@ export function RegisterScreen({
                         ref={addressRef}
                         value={addressLine}
                         onChangeText={(t) => setAddressLine(t.slice(0, 250))}
+                        onFocus={() => {
+                          setTimeout(() => {
+                            scrollRef.current?.scrollToEnd({ animated: true });
+                          }, 250);
+                        }}
                         placeholder="Enter your complete address"
                         placeholderTextColor="#64748B"
                         autoCapitalize="sentences"
@@ -711,11 +791,11 @@ export function RegisterScreen({
                   </View>
                 </View>
               </View>
-            ) : (
+            ) : step === "otp" ? (
               /* Step 2: OTP verification */
               <View style={styles.card}>
                 <View style={styles.otpHeader}>
-                  <Text style={styles.otpTitle}>6-Digit OTP Verification</Text>
+                  <Text style={styles.otpTitle}>4-Digit OTP Verification</Text>
                   <Text
                     style={[
                       styles.countdown,
@@ -725,6 +805,10 @@ export function RegisterScreen({
                     {countdown > 0 ? `${mm}:${ss}` : "Expired"}
                   </Text>
                 </View>
+
+                {devOtpHint ? (
+                  <Text style={styles.devHint}>Dev OTP: {devOtpHint}</Text>
+                ) : null}
 
                 <OtpBoxes value={otp} onChange={setOtp} disabled={submitting} />
 
@@ -740,17 +824,78 @@ export function RegisterScreen({
                       countdown > 0 && styles.resendTextDisabled,
                     ]}
                   >
-                    {sending ? "Sendingâ€¦" : "Didn't receive code? Resend OTP"}
+                    {sending ? "Sending…" : "Didn't receive code? Resend OTP"}
                   </Text>
                 </Pressable>
               </View>
-            )}
+            ) : (
+              /* Step 3: Create Password after OTP verification */
+              <View style={styles.card}>
+                <View style={styles.otpHeader}>
+                  <Text style={styles.otpTitle}>Create Password</Text>
+                  <Text style={{ fontSize: 12, fontWeight: "700", color: "#059669" }}>
+                    Mobile Verified ✓
+                  </Text>
+                </View>
 
-            <Pressable onPress={onSwitchToB2B} style={styles.b2bLink}>
-              <Text style={styles.b2bLinkText}>
-                Are you a mobile repair shop or wholesaler? Apply for B2B â†’
-              </Text>
-            </Pressable>
+                <View style={styles.fieldRow}>
+                  <View style={styles.iconBadge}>
+                    <FontAwesome5 name="lock" size={14} color="#0B4EDB" />
+                  </View>
+                  <View style={styles.fieldCol}>
+                    <Text style={styles.label}>
+                      Password <Text style={styles.req}>*</Text>
+                    </Text>
+                    <View style={styles.passwordWrap}>
+                      <TextInput
+                        ref={passwordRef}
+                        value={password}
+                        onChangeText={setPassword}
+                        placeholder="Create password (min 6 chars)"
+                        placeholderTextColor="#64748B"
+                        secureTextEntry={!showPassword}
+                        style={styles.passwordInput}
+                        returnKeyType="next"
+                        onSubmitEditing={() => confirmPasswordRef.current?.focus()}
+                      />
+                      <Pressable
+                        onPress={() => setShowPassword((v) => !v)}
+                        hitSlop={8}
+                        style={styles.eyeToggle}
+                      >
+                        <FontAwesome5
+                          name={showPassword ? "eye-slash" : "eye"}
+                          size={14}
+                          color="#64748B"
+                        />
+                      </Pressable>
+                    </View>
+                  </View>
+                </View>
+
+                <View style={[styles.fieldRow, { marginBottom: 0 }]}>
+                  <View style={styles.iconBadge}>
+                    <FontAwesome5 name="check-circle" size={14} color="#0B4EDB" />
+                  </View>
+                  <View style={styles.fieldCol}>
+                    <Text style={styles.label}>
+                      Confirm Password <Text style={styles.req}>*</Text>
+                    </Text>
+                    <TextInput
+                      ref={confirmPasswordRef}
+                      value={confirmPassword}
+                      onChangeText={setConfirmPassword}
+                      placeholder="Re-enter your password"
+                      placeholderTextColor="#64748B"
+                      secureTextEntry={!showPassword}
+                      style={styles.input}
+                      returnKeyType="done"
+                      onSubmitEditing={handleCompleteRegistration}
+                    />
+                  </View>
+                </View>
+              </View>
+            )}
           </ScrollView>
 
           {/* Bottom Fixed CTA (hidden while keyboard is open so inputs remain unobstructed) */}
@@ -785,9 +930,9 @@ export function RegisterScreen({
                     </View>
                   )}
                 </Pressable>
-              ) : (
+              ) : step === "otp" ? (
                 <Pressable
-                  onPress={handleVerifyAndRegister}
+                  onPress={handleVerifyOtp}
                   disabled={submitting}
                   style={({ pressed }) => [
                     styles.primaryBtn,
@@ -800,8 +945,25 @@ export function RegisterScreen({
                   {submitting ? (
                     <ActivityIndicator color="#FFFFFF" />
                   ) : (
+                    <Text style={styles.primaryBtnText}>Verify OTP</Text>
+                  )}
+                </Pressable>
+              ) : (
+                <Pressable
+                  onPress={handleCompleteRegistration}
+                  disabled={submitting}
+                  style={({ pressed }) => [
+                    styles.primaryBtn,
+                    pressed && styles.primaryBtnPressed,
+                    submitting && styles.primaryBtnDisabled,
+                  ]}
+                  accessibilityRole="button"
+                >
+                  {submitting ? (
+                    <ActivityIndicator color="#FFFFFF" />
+                  ) : (
                     <Text style={styles.primaryBtnText}>
-                      Verify &amp; Create Account
+                      Create Customer Account
                     </Text>
                   )}
                 </Pressable>
@@ -1118,6 +1280,13 @@ const styles = StyleSheet.create({
   countdownExpired: {
     color: COLORS.error,
   },
+  devHint: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: COLORS.primary,
+    textAlign: "center",
+    marginBottom: 10,
+  },
   resendRow: {
     marginTop: 14,
     alignItems: "center",
@@ -1176,5 +1345,54 @@ const styles = StyleSheet.create({
     color: "#FFFFFF",
     fontSize: 15,
     fontWeight: "700",
+  },
+  typeSelectorRow: {
+    flexDirection: "row",
+    gap: 8,
+    marginBottom: 16,
+    backgroundColor: "#F1F5F9",
+    borderRadius: 12,
+    padding: 4,
+  },
+  typeTab: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    paddingVertical: 10,
+    borderRadius: 9,
+  },
+  typeTabActive: {
+    backgroundColor: "#0B4EDB",
+  },
+  typeTabText: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#0B4EDB",
+  },
+  typeTabTextActive: {
+    fontSize: 12,
+    fontWeight: "700",
+    color: "#FFFFFF",
+  },
+  passwordWrap: {
+    flexDirection: "row",
+    alignItems: "center",
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: "#CBD5E1",
+    backgroundColor: "#F8FAFC",
+    paddingRight: 8,
+  },
+  passwordInput: {
+    flex: 1,
+    height: 44,
+    paddingHorizontal: 12,
+    fontSize: 14,
+    color: "#0F172A",
+  },
+  eyeToggle: {
+    padding: 8,
   },
 });

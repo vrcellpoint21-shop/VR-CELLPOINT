@@ -30,15 +30,15 @@ interface SearchSuggestionsScreenProps {
 const getSuggestionIcon = (type: SearchSuggestion["type"]): string => {
   switch (type) {
     case "product":
-      return "ðŸ“¦";
+      return "📦";
     case "brand":
-      return "ðŸ·ï¸";
+      return "🏷️";
     case "category":
-      return "ðŸ“";
+      return "📁";
     case "sku":
-      return "ðŸ”–";
+      return "🔖";
     default:
-      return "ðŸ”";
+      return "🔍";
   }
 };
 
@@ -81,7 +81,7 @@ export function SearchSuggestionsScreen({
         <Text style={styles.suggestionText}>{item.text}</Text>
         <Text style={styles.suggestionType}>{getSuggestionLabel(item.type)}</Text>
       </View>
-      <Text style={styles.arrowIcon}>â†’</Text>
+      <Text style={styles.arrowIcon}>→</Text>
     </Pressable>
   );
 
@@ -92,7 +92,7 @@ export function SearchSuggestionsScreen({
           <FontAwesome5 name="arrow-left" size={16} color={COLORS.onSurface} />
         </Pressable>
         <View style={styles.searchBar}>
-          <Text style={styles.searchIcon}>âŒ•</Text>
+          <Text style={styles.searchIcon}>⌕</Text>
           <TextInput
             value={query}
             onChangeText={onQueryChange}
@@ -104,7 +104,7 @@ export function SearchSuggestionsScreen({
           />
           {query ? (
             <Pressable onPress={onClear} hitSlop={8}>
-              <Text style={styles.clearText}>âœ•</Text>
+              <Text style={styles.clearText}>✕</Text>
             </Pressable>
           ) : null}
         </View>
@@ -130,7 +130,7 @@ export function SearchSuggestionsScreen({
           </>
         ) : query.length > 0 ? (
           <View style={styles.emptyState}>
-            <Text style={styles.emptyIcon}>ðŸ”</Text>
+            <Text style={styles.emptyIcon}>🔍</Text>
             <Text style={styles.emptyTitle}>No suggestions found</Text>
             <Text style={styles.emptyText}>
               Try different keywords or browse by category
@@ -138,7 +138,7 @@ export function SearchSuggestionsScreen({
           </View>
         ) : (
           <View style={styles.emptyState}>
-            <Text style={styles.emptyIcon}>âŒ¨ï¸</Text>
+            <Text style={styles.emptyIcon}>⌨️</Text>
             <Text style={styles.emptyTitle}>Start typing to search</Text>
             <Text style={styles.emptyText}>
               We'll show suggestions as you type

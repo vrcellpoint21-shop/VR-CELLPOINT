@@ -5,12 +5,13 @@ import {
   signCustomerAccessToken,
   signCustomerRefreshToken,
 } from "@/shared/security/auth-security";
-import { verifyOtpChallenge } from "@/shared/security/otp";
+import { signOtpChallenge, verifyOtpChallenge } from "@/shared/security/otp";
 
 const verifyOtpSchema = z.object({
   mobileNumber: z.string().trim().regex(/^\d{10}$/),
-  otp: z.string().trim().regex(/^\d{6}$/, "Enter the 6-digit OTP."),
+  otp: z.string().trim().regex(/^\d{4,6}$/, "Enter the 4-digit OTP."),
   otpToken: z.string().min(10),
+  purpose: z.enum(["login", "register"]).optional().default("login"),
 });
 
 export async function POST(request: Request) {
@@ -24,16 +25,29 @@ export async function POST(request: Request) {
       );
     }
 
+    const challengePurpose =
+      parsed.data.purpose === "register" ? "register_otp" : "login_otp";
+
     const valid = await verifyOtpChallenge(
       parsed.data.otpToken,
       parsed.data.mobileNumber,
-      parsed.data.otp
+      parsed.data.otp,
+      challengePurpose
     );
     if (!valid) {
       return NextResponse.json(
         { message: "Invalid or expired OTP. Please request a new OTP." },
         { status: 401 }
       );
+    }
+
+    if (parsed.data.purpose === "register") {
+      const otpVerifiedToken = await signOtpChallenge(
+        parsed.data.mobileNumber,
+        "VERIFIED",
+        "register_verified"
+      );
+      return NextResponse.json({ verified: true, otpVerifiedToken });
     }
 
     const customer = await prisma.customer.findUnique({

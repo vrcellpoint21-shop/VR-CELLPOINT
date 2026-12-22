@@ -1,7 +1,11 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/shared/db/prisma";
 import { requireAdminSession } from "@/shared/security/admin-guard";
-import { productCreateSchema, slugify } from "@/features/catalog/services/catalog";
+import {
+  productCreateSchema,
+  slugify,
+} from "@/features/catalog/services/catalog";
+import { generateUniqueProductId } from "@/shared/utils/product-id";
 
 export async function GET() {
   try {
@@ -30,7 +34,6 @@ export async function GET() {
         id: p.id,
         name: p.name,
         slug: p.slug,
-        sku: p.sku,
         categoryId: p.categoryId,
         categoryName: p.category.name,
         brandId: p.brandId,
@@ -75,25 +78,34 @@ export async function POST(request: Request) {
     }
 
     const input = parsed.data;
-    const baseSlug = slugify(`${input.name}-${input.sku}`);
 
-    const existingSku = await prisma.product.findUnique({
-      where: { sku: input.sku },
-      select: { id: true },
-    });
-    if (existingSku) {
-      return NextResponse.json(
-        { error: `A product with SKU ${input.sku} already exists.` },
-        { status: 409 }
-      );
-    }
+    const [brandRec, categoryRec] = await Promise.all([
+      prisma.brand.findUnique({
+        where: { id: input.brandId },
+        select: { name: true },
+      }),
+      prisma.category.findUnique({
+        where: { id: input.categoryId },
+        select: { name: true, parent: { select: { name: true } } },
+      }),
+    ]);
+
+    const mainCatName = categoryRec?.parent?.name ?? categoryRec?.name;
+    const subCatName = categoryRec?.parent ? categoryRec.name : undefined;
 
     const created = await prisma.$transaction(async (tx) => {
+      const productId = await generateUniqueProductId(tx, {
+        brandName: brandRec?.name,
+        categoryName: mainCatName,
+        subcategoryName: subCatName,
+      });
+      const baseSlug = slugify(`${input.name}-${productId}`);
+
       const product = await tx.product.create({
         data: {
+          id: productId,
           name: input.name,
           slug: baseSlug,
-          sku: input.sku,
           description: input.description ?? null,
           categoryId: input.categoryId,
           brandId: input.brandId,
@@ -105,7 +117,10 @@ export async function POST(request: Request) {
           isBestSeller: input.isBestSeller,
           isNewArrival: input.isNewArrival,
           isFeatured: input.isFeatured,
-          ...(input.specifications ? { specifications: input.specifications } : {}),
+          isActive: input.isActive,
+          ...(input.specifications
+            ? { specifications: input.specifications as object }
+            : {}),
         },
       });
 
@@ -115,6 +130,7 @@ export async function POST(request: Request) {
           quantity: input.initialStock,
           reservedQty: 0,
           lowStockThreshold: input.lowStockThreshold,
+          warehouseLocation: input.warehouseLocation || "Main Warehouse",
         },
       });
 
@@ -126,17 +142,10 @@ export async function POST(request: Request) {
             quantityDelta: input.initialStock,
             balanceAfter: input.initialStock,
             referenceType: "INITIAL_STOCK",
-            notes: "Initial stock created with product",
+            notes: `Initial stock created with product (${
+              input.warehouseLocation || "Main Warehouse"
+            })`,
           },
-        });
-      }
-
-      if (input.compatibleModelIds.length > 0) {
-        await tx.productCompatibility.createMany({
-          data: input.compatibleModelIds.map((mobileModelId) => ({
-            productId: product.id,
-            mobileModelId,
-          })),
         });
       }
 

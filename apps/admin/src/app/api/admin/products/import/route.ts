@@ -1,11 +1,11 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/shared/db/prisma";
 import { requireAdminSession } from "@/shared/security/admin-guard";
-import { generateSkuCode, productCreateSchema, slugify } from "@/features/catalog/services/catalog";
+import { productCreateSchema, slugify } from "@/features/catalog/services/catalog";
+import { generateUniqueProductId } from "@/shared/utils/product-id";
 
 interface CsvImportRow {
   name: string;
-  sku?: string;
   categoryId?: string;
   categoryName?: string;
   brandId?: string;
@@ -106,17 +106,8 @@ export async function POST(request: Request) {
         resolvedBrandName = brand.name;
       }
 
-      const skuValue =
-        row.sku?.trim() ||
-        generateSkuCode({
-          brandName: resolvedBrandName,
-          categoryName: resolvedCategoryName,
-          productName: row.name,
-        });
-
       const parsed = productCreateSchema.safeParse({
         name: row.name,
-        sku: skuValue,
         description: row.description?.trim() || null,
         categoryId: resolvedCategoryId,
         brandId: resolvedBrandId,
@@ -143,21 +134,16 @@ export async function POST(request: Request) {
         continue;
       }
 
-      const existing = await prisma.product.findUnique({
-        where: { sku: parsed.data.sku },
-        select: { id: true },
-      });
-      if (existing) {
-        errors.push(`Row ${i + 1}: SKU ${parsed.data.sku} already exists.`);
-        continue;
-      }
-
       await prisma.$transaction(async (tx) => {
+        const productId = await generateUniqueProductId(tx, {
+          brandName: resolvedBrandName,
+          categoryName: resolvedCategoryName,
+        });
         const product = await tx.product.create({
           data: {
+            id: productId,
             name: parsed.data.name,
-            slug: slugify(`${parsed.data.name}-${parsed.data.sku}`),
-            sku: parsed.data.sku,
+            slug: slugify(`${parsed.data.name}-${productId}`),
             description: parsed.data.description ?? null,
             categoryId: parsed.data.categoryId,
             brandId: parsed.data.brandId,

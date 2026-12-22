@@ -106,7 +106,7 @@ export function ProductDetailsScreen({
   const handleShare = async () => {
     try {
       await Share.share({
-        message: `${product.name} (${product.sku}) - ${formatINR(price)} on VRShop1`,
+        message: `${product.name} (${product.id}) - ${formatINR(price)} on VR Mall`,
       });
     } catch {
       // ignore cancelled share
@@ -196,7 +196,7 @@ export function ProductDetailsScreen({
           ) : (
             <View style={[styles.slide, { width: windowWidth }]}>
               <FontAwesome5 name="microchip" size={48} color={COLORS.outline} />
-              <Text style={styles.fallbackSku}>{product.sku}</Text>
+              <Text style={styles.fallbackSku}>{product.id}</Text>
             </View>
           )}
 
@@ -261,12 +261,12 @@ export function ProductDetailsScreen({
           >
             <View style={styles.ratingPill}>
               <Text style={styles.ratingPillText}>
-                {`${product.rating || "4.5"} â˜…`}
+                {`${product.rating || "4.5"} ★`}
               </Text>
             </View>
             <Text style={styles.ratingDivider}>|</Text>
             <Text style={styles.reviewsLink}>
-              {`${product.reviewCount || "100+"} Ratings & Reviews â€º`}
+              {`${product.reviewCount || "100+"} Ratings & Reviews ›`}
             </Text>
           </Pressable>
 
@@ -355,7 +355,7 @@ export function ProductDetailsScreen({
             </View>
           </View>
 
-          {product.warrantyText || product.sku ? (
+          {product.warrantyText || product.id ? (
             <View style={[styles.highlightsGrid, styles.highlightsSecondRow]}>
               <View style={styles.highlightItem}>
                 <View style={styles.highlightIconCircle}>
@@ -376,9 +376,9 @@ export function ProductDetailsScreen({
                   <FontAwesome5 name="barcode" size={14} color={COLORS.primary} />
                 </View>
                 <View style={styles.highlightTextCol}>
-                  <Text style={styles.highlightLabel}>SKU</Text>
+                  <Text style={styles.highlightLabel}>Product ID</Text>
                   <Text style={styles.highlightValue} numberOfLines={1}>
-                    {product.sku}
+                    {product.id}
                   </Text>
                 </View>
               </View>
@@ -409,7 +409,7 @@ export function ProductDetailsScreen({
             </Text>
             <Text style={styles.deliveryPipe}>|</Text>
             <Text style={styles.deliveryFree}>
-              {price * quantity >= 1999 ? "Free" : "â‚¹79 Shipping"}
+              {price * quantity >= 1999 ? "Free" : "₹79 Shipping"}
             </Text>
           </View>
         </View>
@@ -421,7 +421,7 @@ export function ProductDetailsScreen({
               <Text style={styles.sectionHeading}>Suggested Products</Text>
               {onOpenSuggestedAll ? (
                 <Pressable onPress={onOpenSuggestedAll}>
-                  <Text style={styles.viewAllLink}>View all â€º</Text>
+                  <Text style={styles.viewAllLink}>View all ›</Text>
                 </Pressable>
               ) : null}
             </View>
@@ -474,7 +474,7 @@ export function ProductDetailsScreen({
                     <View style={styles.suggestedRatingRow}>
                       <View style={styles.suggestedRatingPill}>
                         <Text style={styles.suggestedRatingText}>
-                          {`${item.rating || "4.4"} â˜…`}
+                          {`${item.rating || "4.4"} ★`}
                         </Text>
                       </View>
                       <Text style={styles.suggestedReviewCount}>
@@ -514,7 +514,7 @@ export function ProductDetailsScreen({
                 style={styles.inCartStepBtn}
                 accessibilityLabel="Decrease cart quantity"
               >
-                <Text style={styles.inCartStepGlyph}>âˆ’</Text>
+                <Text style={styles.inCartStepGlyph}>−</Text>
               </Pressable>
               <Text style={styles.inCartStepVal}>{cartQuantity}</Text>
               <Pressable
@@ -532,7 +532,7 @@ export function ProductDetailsScreen({
             </View>
             {onOpenCart ? (
               <Pressable onPress={onOpenCart} hitSlop={8}>
-                <Text style={styles.inCartViewLink}>View Cart â€º</Text>
+                <Text style={styles.inCartViewLink}>View Cart ›</Text>
               </Pressable>
             ) : null}
           </View>

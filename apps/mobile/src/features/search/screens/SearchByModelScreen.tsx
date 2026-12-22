@@ -19,21 +19,28 @@ interface PhoneModel {
   brand: string;
   brandLogoUrl?: string | null;
   model: string;
-  modelCode: string | null;
   partsAvailable: number;
 }
 
 interface SearchByModelScreenProps {
+  initialBrand?: string;
   onSelectModel: (brand: string, model: string) => void;
+  onViewBrandProducts?: (brand: string) => void;
   onBack: () => void;
 }
 
 export function SearchByModelScreen({
+  initialBrand,
   onSelectModel,
+  onViewBrandProducts,
   onBack,
 }: SearchByModelScreenProps) {
   const [searchQuery, setSearchQuery] = useState("");
-  const [selectedBrand, setSelectedBrand] = useState<string | null>(null);
+  const [selectedBrand, setSelectedBrand] = useState<string | null>(initialBrand ?? null);
+
+  useEffect(() => {
+    setSelectedBrand(initialBrand ?? null);
+  }, [initialBrand]);
   const [models, setModels] = useState<PhoneModel[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -79,10 +86,11 @@ export function SearchByModelScreen({
     const matchesSearch =
       !q ||
       model.model.toLowerCase().includes(q) ||
-      model.brand.toLowerCase().includes(q) ||
-      (model.modelCode ?? "").toLowerCase().includes(q);
+      model.brand.toLowerCase().includes(q);
 
-    const matchesBrand = !selectedBrand || model.brand === selectedBrand;
+    const matchesBrand =
+      !selectedBrand ||
+      model.brand.trim().toLowerCase() === selectedBrand.trim().toLowerCase();
 
     return matchesSearch && matchesBrand;
   });
@@ -130,27 +138,53 @@ export function SearchByModelScreen({
                 All
               </Text>
             </Pressable>
-            {brands.map((brand) => (
-              <Pressable
-                key={brand}
-                onPress={() => setSelectedBrand(brand)}
-                style={[
-                  styles.brandPill,
-                  selectedBrand === brand && styles.brandPillActive,
-                ]}
-              >
-                <Text
+            {brands.map((brand) => {
+              const active =
+                selectedBrand?.trim().toLowerCase() === brand.trim().toLowerCase();
+              return (
+                <Pressable
+                  key={brand}
+                  onPress={() => setSelectedBrand(active ? null : brand)}
                   style={[
-                    styles.brandPillText,
-                    selectedBrand === brand && styles.brandPillTextActive,
+                    styles.brandPill,
+                    active && styles.brandPillActive,
                   ]}
                 >
-                  {brand}
-                </Text>
-              </Pressable>
-            ))}
+                  <Text
+                    style={[
+                      styles.brandPillText,
+                      active && styles.brandPillTextActive,
+                    ]}
+                  >
+                    {brand}
+                  </Text>
+                </Pressable>
+              );
+            })}
           </ScrollView>
         )}
+        {selectedBrand && onViewBrandProducts ? (
+          <Pressable
+            onPress={() => onViewBrandProducts(selectedBrand)}
+            style={{
+              marginTop: 10,
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              backgroundColor: COLORS.secondaryContainer,
+              borderWidth: 1,
+              borderColor: COLORS.primaryContainer,
+              borderRadius: 10,
+              paddingHorizontal: 12,
+              paddingVertical: 8,
+            }}
+          >
+            <Text style={{ fontSize: 12.5, fontWeight: "700", color: COLORS.primary }}>
+              Browse all {selectedBrand} parts
+            </Text>
+            <FontAwesome5 name="arrow-right" size={11} color={COLORS.primary} />
+          </Pressable>
+        ) : null}
       </View>
 
       <ScrollView
@@ -200,9 +234,6 @@ export function SearchByModelScreen({
                 <View style={styles.modelContent}>
                   <Text style={styles.modelBrand}>{model.brand}</Text>
                   <Text style={styles.modelName}>{model.model}</Text>
-                  {model.modelCode ? (
-                    <Text style={styles.modelCode}>{model.modelCode}</Text>
-                  ) : null}
                 </View>
 
                 <Text style={styles.arrowIcon}>⬺</Text>
@@ -352,11 +383,6 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 6,
-  },
-  modelCode: {
-    fontSize: 12,
-    color: COLORS.onSurfaceVariant,
-    fontWeight: "600",
   },
   modelDot: {
     fontSize: 12,

@@ -12,8 +12,6 @@ interface SelectOption {
 interface AnalyzedRow {
   rowNumber: number;
   name: string;
-  sku: string;
-  skuAuto: boolean;
   categoryName: string;
   categoryId: string;
   categoryStatus: "existing" | "new" | "missing";
@@ -36,7 +34,6 @@ interface AnalyzedRow {
 
 const TEMPLATE_HEADERS = [
   "name",
-  "sku",
   "category",
   "brand",
   "retailPrice",
@@ -180,7 +177,7 @@ export function BulkImportView() {
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
-    link.download = "vrshop1-bulk-products-template.csv";
+    link.download = "vrmall-bulk-products-template.csv";
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -206,7 +203,6 @@ export function BulkImportView() {
     const firstCells = parseCsvLine(lines[0]).map((h) => h.toLowerCase());
     const hasHeader =
       firstCells.includes("name") ||
-      firstCells.includes("sku") ||
       firstCells.includes("retailprice");
 
     const headerMap = new Map<string, number>();
@@ -237,9 +233,7 @@ export function BulkImportView() {
         return legacyIdx !== undefined ? cells[legacyIdx] ?? "" : "";
       };
 
-      const name = getCol(["name", "productname", "product"], 1);
-      const rawSku = getCol(["sku"], 0);
-      const skuAuto = !rawSku.trim();
+      const name = getCol(["name", "productname", "product"], 0);
       const rawCategory = getCol(["category", "categoryname"], undefined);
       const rawBrand = getCol(["brand", "brandname"], undefined);
 
@@ -308,8 +302,6 @@ export function BulkImportView() {
       return {
         rowNumber: idx + 1,
         name: name.trim(),
-        sku: rawSku.trim().toUpperCase(),
-        skuAuto,
         categoryName,
         categoryId,
         categoryStatus,
@@ -341,14 +333,12 @@ export function BulkImportView() {
     const newBrands = new Set(
       analyzed.filter((r) => r.brandStatus === "new").map((r) => r.brandName.toLowerCase())
     );
-    const autoSkuCount = analyzed.filter((r) => r.skuAuto && !r.error).length;
     return {
       total: analyzed.length,
       valid: validRows.length,
       errors: errorRows.length,
       newCategories: newCategories.size,
       newBrands: newBrands.size,
-      autoSkuCount,
     };
   }, [analyzed]);
 
@@ -370,7 +360,6 @@ export function BulkImportView() {
         body: JSON.stringify({
           rows: validRows.map((r) => ({
             name: r.name,
-            sku: r.sku || undefined,
             categoryId: r.categoryId || undefined,
             categoryName: r.categoryName || undefined,
             brandId: r.brandId || undefined,
@@ -424,7 +413,7 @@ export function BulkImportView() {
               Bulk Excel / CSV Product Import
             </h1>
             <p className="text-sm text-on-surface-variant">
-              Download the Excel-ready CSV template, upload or paste rows, and preview brand, category &amp; auto-SKU analysis before importing.
+              Download the Excel-ready CSV template, upload or paste rows, and preview brand, category &amp; auto-generated Product ID analysis before importing.
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -439,7 +428,7 @@ export function BulkImportView() {
               href="/products"
               className="rounded-lg border border-outline-variant bg-surface px-3.5 py-2 text-xs font-semibold text-on-surface hover:border-primary"
             >
-              â† Back to Products
+              ← Back to Products
             </Link>
           </div>
         </div>
@@ -498,8 +487,7 @@ export function BulkImportView() {
 
           <div className="rounded-lg bg-surface-container-low px-3.5 py-2.5 text-xs text-on-surface-variant">
             <span className="font-semibold text-on-surface">Template Columns:</span>{" "}
-            <span className="font-mono">{TEMPLATE_HEADERS.join(", ")}</span>. Leave{" "}
-            <span className="font-mono">sku</span> blank to auto-generate it, and any new{" "}
+            <span className="font-mono">{TEMPLATE_HEADERS.join(", ")}</span>. Product IDs are automatically generated, and any new{" "}
             <span className="font-mono">category</span> or <span className="font-mono">brand</span> names are automatically created.
           </div>
 
@@ -520,7 +508,7 @@ export function BulkImportView() {
                   Ready: {analysisStats.valid}
                 </span>
                 <span className="rounded-full bg-blue-100 px-3 py-1 font-semibold text-blue-800">
-                  Auto-SKU: {analysisStats.autoSkuCount}
+                  Auto Product ID: {analysisStats.valid}
                 </span>
                 <span className="rounded-full bg-amber-100 px-3 py-1 font-semibold text-amber-800">
                   New Categories: {analysisStats.newCategories}
@@ -541,7 +529,7 @@ export function BulkImportView() {
                     <tr>
                       <th className="px-3 py-2">#</th>
                       <th className="px-3 py-2">Product Name</th>
-                      <th className="px-3 py-2">SKU</th>
+                      <th className="px-3 py-2">Product ID</th>
                       <th className="px-3 py-2">Category</th>
                       <th className="px-3 py-2">Brand</th>
                       <th className="px-3 py-2">Retail / Wholesale</th>
@@ -553,18 +541,14 @@ export function BulkImportView() {
                     {analyzed.map((r) => (
                       <tr key={r.rowNumber} className="hover:bg-surface-container-low">
                         <td className="px-3 py-2 text-on-surface-variant">{r.rowNumber}</td>
-                        <td className="px-3 py-2 font-semibold text-on-surface">{r.name || "â€”"}</td>
+                        <td className="px-3 py-2 font-semibold text-on-surface">{r.name || "—"}</td>
                         <td className="px-3 py-2 font-mono">
-                          {r.skuAuto ? (
-                            <span className="rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-semibold text-blue-800">
-                              AUTO
-                            </span>
-                          ) : (
-                            r.sku
-                          )}
+                          <span className="rounded bg-blue-100 px-1.5 py-0.5 text-[10px] font-semibold text-blue-800">
+                            AUTO
+                          </span>
                         </td>
                         <td className="px-3 py-2">
-                          {r.categoryName || "â€”"}{" "}
+                          {r.categoryName || "—"}{" "}
                           {r.categoryStatus === "new" ? (
                             <span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
                               New
@@ -572,7 +556,7 @@ export function BulkImportView() {
                           ) : null}
                         </td>
                         <td className="px-3 py-2">
-                          {r.brandName || "â€”"}{" "}
+                          {r.brandName || "—"}{" "}
                           {r.brandStatus === "new" ? (
                             <span className="ml-1 rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-800">
                               New
@@ -580,7 +564,7 @@ export function BulkImportView() {
                           ) : null}
                         </td>
                         <td className="px-3 py-2 tabular-nums">
-                          â‚¹{Number.isFinite(r.retailPrice) ? r.retailPrice : 0} / â‚¹
+                          ₹{Number.isFinite(r.retailPrice) ? r.retailPrice : 0} / ₹
                           {Number.isFinite(r.wholesalePrice) ? r.wholesalePrice : 0}
                         </td>
                         <td className="px-3 py-2 tabular-nums">{r.initialStock}</td>

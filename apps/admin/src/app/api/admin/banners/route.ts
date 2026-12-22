@@ -15,10 +15,10 @@ type BannerPlacement = (typeof PLACEMENT_VALUES)[number];
 const PLACEMENT_KEY = "banner_placements";
 
 const createBannerSchema = z.object({
-  title: z.string().trim().min(2, "Banner title is required."),
+  title: z.string().trim().optional().default("Banner"),
   subtitle: z.string().trim().optional().nullable(),
   badgeText: z.string().trim().optional().nullable(),
-  imageUrl: z.string().trim().min(1, "Image URL is required."),
+  imageUrl: z.string().trim().min(1, "Banner image is required."),
   targetType: z.string().trim().optional().nullable(),
   targetValue: z.string().trim().optional().nullable(),
   placement: z.enum(PLACEMENT_VALUES).optional().default("HERO_CAROUSEL"),

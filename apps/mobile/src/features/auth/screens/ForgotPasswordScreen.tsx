@@ -21,10 +21,10 @@ interface ForgotPasswordScreenProps {
 
 type Step = "identifier" | "otp" | "password" | "done";
 
-const OTP_LENGTH = 6;
+const OTP_LENGTH = 4;
 const RESEND_SECONDS = 60;
 
-// â”€â”€â”€ OTP digit boxes â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── OTP digit boxes ──────────────────────────────────────────────────────────
 interface OtpBoxesProps {
   value: string;
   onChange: (val: string) => void;
@@ -100,7 +100,7 @@ const otpStyles = StyleSheet.create({
   },
 });
 
-// â”€â”€â”€ Countdown hook â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Countdown hook ───────────────────────────────────────────────────────────
 function useCountdown(seconds: number, active: boolean) {
   const [remaining, setRemaining] = useState(seconds);
   useEffect(() => {
@@ -117,7 +117,7 @@ function useCountdown(seconds: number, active: boolean) {
   return remaining;
 }
 
-// â”€â”€â”€ Main screen â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+// ─── Main screen ──────────────────────────────────────────────────────────────
 export function ForgotPasswordScreen({ onBack, onDone }: ForgotPasswordScreenProps) {
   const insets = useSafeAreaInsets();
   const apiBase = getApiBaseUrl();
@@ -127,9 +127,10 @@ export function ForgotPasswordScreen({ onBack, onDone }: ForgotPasswordScreenPro
   // Step 1
   const [identifier, setIdentifier] = useState("");
   // Step 2
-  const [otp, setOtp] = useState("      ");
+  const [otp, setOtp] = useState("    ");
   const [resetToken, setResetToken] = useState("");
   const [mobileHint, setMobileHint] = useState("");
+  const [devOtpHint, setDevOtpHint] = useState<string | null>(null);
   const [resendActive, setResendActive] = useState(false);
   const countdown = useCountdown(RESEND_SECONDS, resendActive);
   // Step 3
@@ -143,33 +144,37 @@ export function ForgotPasswordScreen({ onBack, onDone }: ForgotPasswordScreenPro
   const mm = String(Math.floor(countdown / 60)).padStart(2, "0");
   const ss = String(countdown % 60).padStart(2, "0");
 
-  // â”€â”€ Step 1: Request OTP â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Step 1: Request OTP ───────────────────────────────────────────────────
   const handleRequestOtp = useCallback(async () => {
     setError(null);
     if (identifier.trim().length < 3) {
-      setError("Enter your registered email or 10-digit mobile number.");
+      setError("Enter your registered 10-digit mobile number or email.");
+      return;
+    }
+    if (!apiBase) {
+      setError("API server URL is not configured.");
       return;
     }
     setLoading(true);
     try {
-      if (apiBase) {
-        const res = await fetch(`${apiBase}/api/auth/forgot-password`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "request", identifier: identifier.trim() }),
-        });
-        const json = (await res.json()) as {
-          ok?: boolean;
-          resetToken?: string;
-          mobileHint?: string;
-          message?: string;
-          error?: string;
-        };
-        if (!res.ok) { setError(json.error ?? "Unable to send OTP."); return; }
-        setResetToken(json.resetToken ?? "");
-        setMobileHint(json.mobileHint ?? "");
-      }
-      setOtp("      ");
+      const res = await fetch(`${apiBase}/api/auth/forgot-password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "request", identifier: identifier.trim() }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        resetToken?: string;
+        mobileHint?: string;
+        devOtp?: string;
+        message?: string;
+        error?: string;
+      };
+      if (!res.ok) { setError(json.error ?? "Unable to send OTP."); return; }
+      setResetToken(json.resetToken ?? "");
+      setMobileHint(json.mobileHint ?? "");
+      setDevOtpHint(json.devOtp ?? null);
+      setOtp("    ");
       setStep("otp");
       setResendActive(true);
     } catch {
@@ -179,22 +184,25 @@ export function ForgotPasswordScreen({ onBack, onDone }: ForgotPasswordScreenPro
     }
   }, [apiBase, identifier]);
 
-  // â”€â”€ Resend OTP â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Resend OTP ────────────────────────────────────────────────────────────
   const handleResend = useCallback(async () => {
     if (countdown > 0) return;
+    if (!apiBase) {
+      setError("API server URL is not configured.");
+      return;
+    }
     setError(null);
-    setOtp("      ");
+    setOtp("    ");
     setLoading(true);
     try {
-      if (apiBase) {
-        const res = await fetch(`${apiBase}/api/auth/forgot-password`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ action: "request", identifier: identifier.trim() }),
-        });
-        const json = (await res.json()) as { resetToken?: string };
-        if (json.resetToken) setResetToken(json.resetToken);
-      }
+      const res = await fetch(`${apiBase}/api/auth/forgot-password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "request", identifier: identifier.trim() }),
+      });
+      const json = (await res.json()) as { resetToken?: string; devOtp?: string };
+      if (json.resetToken) setResetToken(json.resetToken);
+      setDevOtpHint(json.devOtp ?? null);
       setResendActive((v) => !v);
     } catch {
       setError("Network error resending OTP.");
@@ -203,33 +211,35 @@ export function ForgotPasswordScreen({ onBack, onDone }: ForgotPasswordScreenPro
     }
   }, [apiBase, countdown, identifier]);
 
-  // â”€â”€ Step 2: Verify OTP â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Step 2: Verify OTP ────────────────────────────────────────────────────
   const handleVerifyOtp = useCallback(async () => {
     setError(null);
     const digits = otp.replace(/ /g, "");
-    if (digits.length < OTP_LENGTH) { setError("Enter all 6 OTP digits."); return; }
+    if (digits.length < OTP_LENGTH) { setError(`Enter all ${OTP_LENGTH} OTP digits.`); return; }
+    if (!apiBase) {
+      setError("API server URL is not configured.");
+      return;
+    }
 
     setLoading(true);
     try {
-      if (apiBase) {
-        const res = await fetch(`${apiBase}/api/auth/forgot-password`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            action: "verify",
-            identifier: identifier.trim(),
-            otp: digits,
-            resetToken,
-          }),
-        });
-        const json = (await res.json()) as {
-          ok?: boolean;
-          confirmedToken?: string;
-          error?: string;
-        };
-        if (!res.ok) { setError(json.error ?? "Invalid OTP."); return; }
-        setConfirmedToken(json.confirmedToken ?? "");
-      }
+      const res = await fetch(`${apiBase}/api/auth/forgot-password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "verify",
+          identifier: identifier.trim(),
+          otp: digits,
+          resetToken,
+        }),
+      });
+      const json = (await res.json()) as {
+        ok?: boolean;
+        confirmedToken?: string;
+        error?: string;
+      };
+      if (!res.ok) { setError(json.error ?? "Invalid OTP."); return; }
+      setConfirmedToken(json.confirmedToken ?? "");
       setNewPassword("");
       setConfirmPassword("");
       setStep("password");
@@ -240,28 +250,30 @@ export function ForgotPasswordScreen({ onBack, onDone }: ForgotPasswordScreenPro
     }
   }, [apiBase, otp, identifier, resetToken]);
 
-  // â”€â”€ Step 3: Reset password â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Step 3: Reset password ────────────────────────────────────────────────
   const handleResetPassword = useCallback(async () => {
     setError(null);
     if (newPassword.length < 6) { setError("Password must be at least 6 characters."); return; }
     if (newPassword !== confirmPassword) { setError("Passwords do not match."); return; }
+    if (!apiBase) {
+      setError("API server URL is not configured.");
+      return;
+    }
 
     setLoading(true);
     try {
-      if (apiBase) {
-        const res = await fetch(`${apiBase}/api/auth/forgot-password`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            action: "reset",
-            identifier: identifier.trim(),
-            confirmedToken,
-            newPassword,
-          }),
-        });
-        const json = (await res.json()) as { ok?: boolean; error?: string; message?: string };
-        if (!res.ok) { setError(json.error ?? "Unable to reset password."); return; }
-      }
+      const res = await fetch(`${apiBase}/api/auth/forgot-password`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "reset",
+          identifier: identifier.trim(),
+          confirmedToken,
+          newPassword,
+        }),
+      });
+      const json = (await res.json()) as { ok?: boolean; error?: string; message?: string };
+      if (!res.ok) { setError(json.error ?? "Unable to reset password."); return; }
       setStep("done");
     } catch {
       setError("Network error. Please try again.");
@@ -270,7 +282,7 @@ export function ForgotPasswordScreen({ onBack, onDone }: ForgotPasswordScreenPro
     }
   }, [apiBase, newPassword, confirmPassword, identifier, confirmedToken]);
 
-  // â”€â”€ Step back â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Step back ────────────────────────────────────────────────────────────
   const handleBack = () => {
     if (step === "otp") { setStep("identifier"); return; }
     if (step === "password") { setStep("otp"); return; }
@@ -278,7 +290,7 @@ export function ForgotPasswordScreen({ onBack, onDone }: ForgotPasswordScreenPro
     onBack();
   };
 
-  // â”€â”€ Step indicator â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Step indicator ───────────────────────────────────────────────────────
   const STEP_LABELS = ["Identify", "Verify OTP", "New Password"];
   const currentStepIndex =
     step === "identifier" ? 0 : step === "otp" ? 1 : step === "password" ? 2 : 2;
@@ -295,7 +307,7 @@ export function ForgotPasswordScreen({ onBack, onDone }: ForgotPasswordScreenPro
         </Pressable>
         <View>
           <Text style={styles.headerTitle}>Reset Password</Text>
-          <Text style={styles.headerSub}>Recover your VRShop1 account</Text>
+          <Text style={styles.headerSub}>Recover your VR Mall account</Text>
         </View>
       </View>
 
@@ -327,7 +339,7 @@ export function ForgotPasswordScreen({ onBack, onDone }: ForgotPasswordScreenPro
                           (done || active) && styles.stepDotTextActive,
                         ]}
                       >
-                        {done ? "âœ“" : String(i + 1)}
+                        {done ? "✓" : String(i + 1)}
                       </Text>
                     </View>
                     <Text
@@ -355,20 +367,20 @@ export function ForgotPasswordScreen({ onBack, onDone }: ForgotPasswordScreenPro
           </View>
         ) : null}
 
-        {/* â”€â”€ Step 1: Enter identifier â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+        {/* ── Step 1: Enter identifier ────────────────────────────────── */}
         {step === "identifier" ? (
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>Enter registered contact</Text>
+            <Text style={styles.cardTitle}>Enter registered mobile number</Text>
             <Text style={styles.cardSub}>
-              We'll send a 6-digit OTP to your registered mobile number.
+              We'll send a 4-digit OTP to your registered mobile number.
             </Text>
-            <Text style={styles.label}>Email or 10-digit Mobile Number</Text>
+            <Text style={styles.label}>Registered Mobile Number (or Email)</Text>
             <TextInput
               value={identifier}
               onChangeText={setIdentifier}
-              placeholder="shop@example.com or 9876543210"
+              placeholder="10-digit mobile number"
               autoCapitalize="none"
-              keyboardType="email-address"
+              keyboardType="phone-pad"
               returnKeyType="done"
               onSubmitEditing={handleRequestOtp}
               style={styles.input}
@@ -376,17 +388,22 @@ export function ForgotPasswordScreen({ onBack, onDone }: ForgotPasswordScreenPro
           </View>
         ) : null}
 
-        {/* â”€â”€ Step 2: OTP verification â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+        {/* ── Step 2: OTP verification ────────────────────────────────── */}
         {step === "otp" ? (
           <View style={styles.card}>
             <Text style={styles.cardTitle}>Enter OTP</Text>
             <Text style={styles.cardSub}>
               {mobileHint
-                ? `A 6-digit code was sent to the mobile ending ****${mobileHint}.`
-                : "A 6-digit code was sent to your registered mobile number."}
+                ? `A 4-digit code was sent to your mobile (${mobileHint}).`
+                : "A 4-digit code was sent to your registered mobile number."}
             </Text>
+            {devOtpHint ? (
+              <Text style={{ fontSize: 12, fontWeight: "700", color: COLORS.primary }}>
+                Dev OTP: {devOtpHint}
+              </Text>
+            ) : null}
             <View style={styles.otpHeader}>
-              <Text style={styles.otpLabel}>6-digit OTP</Text>
+              <Text style={styles.otpLabel}>4-digit OTP</Text>
               <Text
                 style={[
                   styles.countdown,
@@ -408,13 +425,13 @@ export function ForgotPasswordScreen({ onBack, onDone }: ForgotPasswordScreenPro
                   countdown > 0 && styles.resendTextDisabled,
                 ]}
               >
-                {loading ? "Sendingâ€¦" : "Didn't receive? Resend OTP"}
+                {loading ? "Sending…" : "Didn't receive? Resend OTP"}
               </Text>
             </Pressable>
           </View>
         ) : null}
 
-        {/* â”€â”€ Step 3: New password â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+        {/* ── Step 3: New password ────────────────────────────────────── */}
         {step === "password" ? (
           <View style={styles.card}>
             <Text style={styles.cardTitle}>Set new password</Text>
@@ -441,11 +458,11 @@ export function ForgotPasswordScreen({ onBack, onDone }: ForgotPasswordScreenPro
           </View>
         ) : null}
 
-        {/* â”€â”€ Done state â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+        {/* ── Done state ──────────────────────────────────────────────── */}
         {step === "done" ? (
           <View style={styles.doneCard}>
             <View style={styles.doneIcon}>
-              <Text style={styles.doneIconGlyph}>âœ“</Text>
+              <Text style={styles.doneIconGlyph}>✓</Text>
             </View>
             <Text style={styles.doneTitle}>Password Reset Successfully</Text>
             <Text style={styles.doneSub}>

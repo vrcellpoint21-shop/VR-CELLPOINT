@@ -15,7 +15,10 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { MobileUser } from "../../auth/services/auth";
 import { getApiBaseUrl } from "../../../shared/api/client";
 import { getBottomBarPadding } from "../../../shared/utils/safe-area";
-import { useKeyboardVisible } from "../../../shared/hooks/useKeyboardVisible";
+import {
+  useKeyboardHeight,
+  useKeyboardVisible,
+} from "../../../shared/hooks/useKeyboardVisible";
 import { COLORS } from "../../../shared/theme/colors";
 
 interface EditProfileScreenProps {
@@ -35,6 +38,7 @@ export function EditProfileScreen({
 }: EditProfileScreenProps) {
   const insets = useSafeAreaInsets();
   const keyboardVisible = useKeyboardVisible();
+  const keyboardHeight = useKeyboardHeight();
   const apiBase = getApiBaseUrl();
 
   // Personal info
@@ -52,7 +56,7 @@ export function EditProfileScreen({
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
-  // â”€â”€ Client-side validation â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Client-side validation ─────────────────────────────────────────────
   const validate = (): string | null => {
     if (fullName.trim().length < 2) return "Full name must be at least 2 characters.";
     if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
@@ -61,7 +65,7 @@ export function EditProfileScreen({
     return null;
   };
 
-  // â”€â”€ Save handler â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€
+  // ── Save handler ──────────────────────────────────────────────────────
   const handleSave = async () => {
     setError(null);
     setSuccess(null);
@@ -69,7 +73,7 @@ export function EditProfileScreen({
     const validationError = validate();
     if (validationError) { setError(validationError); return; }
 
-    // Build payload â€” only send fields that changed
+    // Build payload — only send fields that changed
     const payload: Record<string, string> = {};
     if (fullName.trim() !== user.fullName) payload.fullName = fullName.trim();
     if (email.trim().toLowerCase() !== initialEmail.toLowerCase()) {
@@ -106,7 +110,7 @@ export function EditProfileScreen({
           result = { ok: true };
         }
       } else {
-        // No API â€” optimistically update
+        // No API — optimistically update
         onSaved({ fullName: fullName.trim(), email: email.trim().toLowerCase() });
       }
 
@@ -139,9 +143,12 @@ export function EditProfileScreen({
       >
       <ScrollView
         style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          keyboardHeight > 0 && { paddingBottom: keyboardHeight + 32 },
+        ]}
         keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
+        keyboardDismissMode="none"
       >
         {/* Error / success banners */}
         {error ? (
@@ -155,7 +162,7 @@ export function EditProfileScreen({
           </View>
         ) : null}
 
-        {/* â”€â”€ Personal information â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€â”€ */}
+        {/* ── Personal information ──────────────────────────────────── */}
         <View style={styles.card}>
           <Text style={styles.sectionTitle}>Personal Information</Text>
 

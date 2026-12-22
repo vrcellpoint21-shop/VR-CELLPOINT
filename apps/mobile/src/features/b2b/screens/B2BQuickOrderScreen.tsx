@@ -19,8 +19,7 @@ import { useKeyboardVisible } from "../../../shared/hooks/useKeyboardVisible";
 import { COLORS } from "../../../shared/theme/colors";
 
 export interface QuickOrderLine {
-  productId?: string;
-  sku: string;
+  productId: string;
   name?: string;
   unitPrice?: number;
   retailPrice?: number;
@@ -38,7 +37,6 @@ interface B2BQuickOrderScreenProps {
 
 interface ProductSearchResult {
   id: string;
-  sku?: string;
   name: string;
   retailPrice: number;
   wholesalePrice: number;
@@ -46,7 +44,7 @@ interface ProductSearchResult {
 }
 
 function formatInr(amount: number): string {
-  return `â‚¹${Math.round(amount).toLocaleString("en-IN")}`;
+  return `₹${Math.round(amount).toLocaleString("en-IN")}`;
 }
 
 export function B2BQuickOrderScreen({
@@ -73,7 +71,7 @@ export function B2BQuickOrderScreen({
     const cleanSku = skuInput.trim().toUpperCase();
     const qty = Math.max(1, Number(qtyInput) || 1);
     if (cleanSku.length < 2) {
-      setError("Enter a valid SKU or part code.");
+      setError("Enter a valid Product ID or part name.");
       return;
     }
 
@@ -97,7 +95,7 @@ export function B2BQuickOrderScreen({
           };
           const items = payload.items ?? [];
           matched =
-            items.find((p) => p.sku?.toUpperCase() === cleanSku) ?? items[0];
+            items.find((p) => p.id.toUpperCase() === cleanSku) ?? items[0];
         }
       }
 
@@ -112,10 +110,10 @@ export function B2BQuickOrderScreen({
       const retailPrice = Number(matched.retailPrice || unitPrice);
       const moq = matched.moq ?? 1;
       const finalQty = Math.max(moq, qty);
-      const resolvedSku = (matched.sku || cleanSku).toUpperCase();
+      const resolvedId = matched.id.toUpperCase();
 
       setLines((prev) => {
-        const existingIdx = prev.findIndex((l) => l.sku === resolvedSku);
+        const existingIdx = prev.findIndex((l) => l.productId === resolvedId);
         if (existingIdx >= 0) {
           return prev.map((l, i) =>
             i === existingIdx ? { ...l, quantity: l.quantity + finalQty } : l
@@ -124,8 +122,7 @@ export function B2BQuickOrderScreen({
         return [
           ...prev,
           {
-            productId: matched!.id,
-            sku: resolvedSku,
+            productId: resolvedId,
             name: matched!.name,
             unitPrice,
             retailPrice,
@@ -137,24 +134,24 @@ export function B2BQuickOrderScreen({
       setSkuInput("");
       setQtyInput("10");
     } catch {
-      setError("Network error looking up SKU.");
+      setError("Network error looking up Product ID.");
     } finally {
       setLookingUp(false);
     }
   };
 
-  const adjustQuantity = (sku: string, delta: number) => {
+  const adjustQuantity = (productId: string, delta: number) => {
     setLines((prev) =>
       prev.map((line) => {
-        if (line.sku !== sku) return line;
+        if (line.productId !== productId) return line;
         const minQty = line.moq ?? 1;
         return { ...line, quantity: Math.max(minQty, line.quantity + delta) };
       })
     );
   };
 
-  const removeLine = (sku: string) => {
-    setLines((prev) => prev.filter((line) => line.sku !== sku));
+  const removeLine = (productId: string) => {
+    setLines((prev) => prev.filter((line) => line.productId !== productId));
   };
 
   const totalUnits = lines.reduce((sum, l) => sum + l.quantity, 0);
@@ -173,7 +170,7 @@ export function B2BQuickOrderScreen({
   const handleSubmit = async () => {
     setError(null);
     if (lines.length === 0) {
-      setError("Add at least one SKU line before adding to cart.");
+      setError("Add at least one product line before adding to cart.");
       return;
     }
     setSubmitting(true);
@@ -203,7 +200,7 @@ export function B2BQuickOrderScreen({
               B2B Quick-Order Pad
             </Text>
             <Text style={styles.headerSub} numberOfLines={1}>
-              {businessName || "Wholesale Account"} â€¢{" "}
+              {businessName || "Wholesale Account"} •{" "}
               {isApprovedB2B ? "Tier A" : "Retail Preview"}
             </Text>
           </View>
@@ -220,7 +217,7 @@ export function B2BQuickOrderScreen({
               !isApprovedB2B && styles.gstBadgeTextPending,
             ]}
           >
-            {isApprovedB2B ? "âœ“ GST Active" : "Pending B2B"}
+            {isApprovedB2B ? "✓ GST Active" : "Pending B2B"}
           </Text>
         </View>
       </View>
@@ -252,20 +249,20 @@ export function B2BQuickOrderScreen({
             </View>
           ) : null}
 
-          {/* Fast SKU Entry Card */}
+          {/* Fast Product ID Entry Card */}
           <View style={styles.card}>
             <View style={styles.cardHeaderRow}>
-              <Text style={styles.cardTitle}>Fast SKU Entry</Text>
+              <Text style={styles.cardTitle}>Fast Product ID Entry</Text>
               <Text style={styles.scanLabel}>Catalog Lookup</Text>
             </View>
 
             <View style={styles.entryRow}>
               <View style={styles.skuFieldWrap}>
-                <Text style={styles.fieldLabel}>SKU / Part Code</Text>
+                <Text style={styles.fieldLabel}>Product ID / Part Name</Text>
                 <TextInput
                   value={skuInput}
                   onChangeText={(t) => setSkuInput(t.toUpperCase())}
-                  placeholder="e.g. VP-S23U-DSP"
+                  placeholder="e.g. VR-SAM-DSP-00001"
                   placeholderTextColor={COLORS.onSurfaceVariant}
                   autoCapitalize="characters"
                   returnKeyType="next"
@@ -291,7 +288,7 @@ export function B2BQuickOrderScreen({
                 onPress={handleAddSku}
                 disabled={lookingUp}
                 style={styles.addBtn}
-                accessibilityLabel="Add SKU line"
+                accessibilityLabel="Add Product line"
               >
                 {lookingUp ? (
                   <ActivityIndicator size="small" color={COLORS.onPrimary} />
@@ -306,7 +303,7 @@ export function B2BQuickOrderScreen({
           <View style={styles.section}>
             <View style={styles.sectionHeaderRow}>
               <Text style={styles.cardTitle}>
-                Order Lines ({lines.length} SKU{lines.length === 1 ? "" : "s"})
+                Order Lines ({lines.length} Item{lines.length === 1 ? "" : "s"})
               </Text>
               <Text style={styles.totalUnitsLabel}>
                 {totalUnits} total units
@@ -315,9 +312,9 @@ export function B2BQuickOrderScreen({
 
             {lines.length === 0 ? (
               <View style={styles.emptyCard}>
-                <Text style={styles.emptyTitle}>No SKUs added yet</Text>
+                <Text style={styles.emptyTitle}>No products added yet</Text>
                 <Text style={styles.emptySub}>
-                  Enter a SKU or part name above and tap + to add it to your
+                  Enter a Product ID or part name above and tap + to add it to your
                   quick-order pad.
                 </Text>
               </View>
@@ -325,42 +322,42 @@ export function B2BQuickOrderScreen({
               lines.map((line) => {
                 const lineTotal = (line.unitPrice ?? 0) * line.quantity;
                 return (
-                  <View key={line.sku} style={styles.lineCard}>
+                  <View key={line.productId} style={styles.lineCard}>
                     <View style={styles.lineTop}>
                       <View style={styles.lineMeta}>
                         <Text style={[styles.lineSku, styles.monoText]}>
-                          {line.sku}
+                          {line.productId}
                         </Text>
                         <Text style={styles.lineName} numberOfLines={1}>
-                          {line.name ?? line.sku}
+                          {line.name ?? line.productId}
                         </Text>
                         <Text style={styles.lineSub}>
                           {isApprovedB2B ? "Wholesale" : "Retail"}:{" "}
-                          {formatInr(line.unitPrice ?? 0)} / pc â€¢ MOQ{" "}
+                          {formatInr(line.unitPrice ?? 0)} / pc • MOQ{" "}
                           {line.moq ?? 1}
                         </Text>
                       </View>
                       <Pressable
-                        onPress={() => removeLine(line.sku)}
+                        onPress={() => removeLine(line.productId)}
                         style={styles.removeBtn}
                         accessibilityLabel="Remove line"
                       >
-                        <Text style={styles.removeBtnText}>âœ•</Text>
+                        <Text style={styles.removeBtnText}>✕</Text>
                       </Pressable>
                     </View>
 
                     <View style={styles.lineBottom}>
                       <View style={styles.stepper}>
                         <Pressable
-                          onPress={() => adjustQuantity(line.sku, -1)}
+                          onPress={() => adjustQuantity(line.productId, -1)}
                           style={styles.stepBtn}
                           accessibilityLabel="Decrease quantity"
                         >
-                          <Text style={styles.stepGlyph}>âˆ’</Text>
+                          <Text style={styles.stepGlyph}>−</Text>
                         </Pressable>
                         <Text style={styles.stepValue}>{line.quantity}</Text>
                         <Pressable
-                          onPress={() => adjustQuantity(line.sku, 1)}
+                          onPress={() => adjustQuantity(line.productId, 1)}
                           style={styles.stepBtn}
                           accessibilityLabel="Increase quantity"
                         >

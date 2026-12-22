@@ -33,7 +33,11 @@ interface OrderTrackingScreenProps {
   trackingNumber?: string;
   courierName?: string;
   trackingEvents: TrackingEvent[];
+  wishlistCount?: number;
+  cartCount?: number;
   onBack: () => void;
+  onOpenWishlist?: () => void;
+  onOpenCart?: () => void;
   onContactSupport?: () => void;
 }
 
@@ -53,7 +57,11 @@ export function OrderTrackingScreen({
   trackingNumber,
   courierName,
   trackingEvents = [],
+  wishlistCount = 0,
+  cartCount = 0,
   onBack,
+  onOpenWishlist,
+  onOpenCart,
   onContactSupport,
 }: OrderTrackingScreenProps) {
   const getStatusIndex = (status: OrderStatus) => {
@@ -72,6 +80,44 @@ export function OrderTrackingScreen({
           <Text style={styles.headerTitle}>Track Order</Text>
           <Text style={styles.headerSub}>{orderNumber}</Text>
         </View>
+        <View style={styles.headerActions}>
+          {onOpenWishlist ? (
+            <Pressable
+              onPress={onOpenWishlist}
+              style={styles.headerIconBtn}
+              accessibilityLabel="Open Wishlist"
+            >
+              <FontAwesome5 name="heart" size={17} color={COLORS.onSurface} />
+              {wishlistCount > 0 ? (
+                <View style={styles.headerBadge}>
+                  <Text style={styles.headerBadgeText}>
+                    {wishlistCount > 99 ? "99+" : wishlistCount}
+                  </Text>
+                </View>
+              ) : null}
+            </Pressable>
+          ) : null}
+          {onOpenCart ? (
+            <Pressable
+              onPress={onOpenCart}
+              style={styles.headerIconBtn}
+              accessibilityLabel="Open Cart"
+            >
+              <FontAwesome5
+                name="shopping-cart"
+                size={17}
+                color={COLORS.onSurface}
+              />
+              {cartCount > 0 ? (
+                <View style={styles.headerBadge}>
+                  <Text style={styles.headerBadgeText}>
+                    {cartCount > 99 ? "99+" : cartCount}
+                  </Text>
+                </View>
+              ) : null}
+            </Pressable>
+          ) : null}
+        </View>
       </View>
 
       <ScrollView
@@ -84,7 +130,7 @@ export function OrderTrackingScreen({
         {/* Current Status Card */}
         <View style={styles.statusCard}>
           <View style={styles.statusIcon}>
-            <Text style={styles.statusIconText}>ðŸ“¦</Text>
+            <Text style={styles.statusIconText}>📦</Text>
           </View>
           <Text style={styles.statusTitle}>
             {STATUS_STEPS[currentStepIndex]?.label || "In Progress"}
@@ -96,7 +142,7 @@ export function OrderTrackingScreen({
           )}
           {currentStatus === "delivered" && (
             <View style={styles.deliveredBadge}>
-              <Text style={styles.deliveredText}>âœ“ Delivered</Text>
+              <Text style={styles.deliveredText}>✓ Delivered</Text>
             </View>
           )}
         </View>
@@ -138,7 +184,7 @@ export function OrderTrackingScreen({
                       >
                         {isCompleted && (
                           <Text style={styles.stepDotIcon}>
-                            {isActive ? "â—" : "âœ“"}
+                            {isActive ? "●" : "✓"}
                           </Text>
                         )}
                       </View>
@@ -178,7 +224,7 @@ export function OrderTrackingScreen({
                   <Text style={styles.eventTimestamp}>{event.timestamp}</Text>
                 </View>
                 {event.location && (
-                  <Text style={styles.eventLocation}>ðŸ“ {event.location}</Text>
+                  <Text style={styles.eventLocation}>📍 {event.location}</Text>
                 )}
                 <Text style={styles.eventDescription}>{event.description}</Text>
               </View>
@@ -241,6 +287,37 @@ const styles = StyleSheet.create({
     fontSize: 12,
     color: COLORS.onSurfaceVariant,
     fontWeight: "500",
+  },
+  headerActions: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 6,
+  },
+  headerIconBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 10,
+    backgroundColor: COLORS.surfaceContainerLow,
+    alignItems: "center",
+    justifyContent: "center",
+    position: "relative",
+  },
+  headerBadge: {
+    position: "absolute",
+    top: -3,
+    right: -3,
+    minWidth: 16,
+    height: 16,
+    borderRadius: 8,
+    backgroundColor: COLORS.primary,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 3,
+  },
+  headerBadgeText: {
+    color: "#FFFFFF",
+    fontSize: 9,
+    fontWeight: "800",
   },
   scroll: {
     flex: 1,

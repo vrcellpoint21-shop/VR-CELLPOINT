@@ -10,7 +10,6 @@ interface ProductDetail {
   id: string;
   name: string;
   slug: string;
-  sku: string;
   description: string | null;
   specifications: Record<string, string> | null;
   categoryId: string;
@@ -63,7 +62,7 @@ export function ProductDetailView() {
   const [product, setProduct] = useState<ProductDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [tab, setTab] = useState<
-    "overview" | "images" | "specs" | "compatibility" | "stock" | "performance"
+    "overview" | "images" | "stock" | "performance"
   >("overview");
 
   const [showArchiveConfirm, setShowArchiveConfirm] = useState(false);
@@ -126,7 +125,7 @@ export function ProductDetailView() {
     const rows = [
       ["Field", "Value"],
       ["Name", product.name],
-      ["SKU", product.sku],
+      ["Product ID", product.id],
       ["Category", product.categoryName],
       ["Brand", product.brandName],
       ["Retail Price", String(product.retailPrice)],
@@ -143,7 +142,7 @@ export function ProductDetailView() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `product-${product.sku}.csv`;
+    a.download = `product-${product.id}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -162,7 +161,7 @@ export function ProductDetailView() {
         <div className="p-8 text-center">
           <p className="text-sm font-semibold text-on-surface">Product not found</p>
           <Link href="/products" className="mt-2 inline-block text-xs font-semibold text-primary hover:underline">
-            â† Back to Products
+            ← Back to Products
           </Link>
         </div>
       </AdminShell>
@@ -180,7 +179,7 @@ export function ProductDetailView() {
             <div className="flex items-center gap-2 text-xs font-medium text-on-surface-variant">
               <Link href="/products" className="hover:text-primary">Products</Link>
               <span>/</span>
-              <span className="text-on-surface">{product.sku}</span>
+              <span className="text-on-surface">{product.id}</span>
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-2">
               <h1 className="font-display text-[26px] font-bold leading-tight text-on-surface">
@@ -212,11 +211,17 @@ export function ProductDetailView() {
               </span>
             </div>
             <p className="text-sm text-on-surface-variant">
-              {product.brandName} Â· {product.categoryName} Â· SKU{" "}
-              <span className="font-mono">{product.sku}</span>
+              {product.brandName} · {product.categoryName} · Product ID{" "}
+              <span className="font-mono">{product.id}</span>
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <Link
+              href="/products"
+              className="rounded-lg border border-outline-variant bg-surface px-3.5 py-2 text-xs font-semibold text-on-surface hover:border-primary"
+            >
+              ← Back to Products
+            </Link>
             <button
               onClick={exportCsv}
               className="rounded-lg border border-outline-variant bg-surface px-3.5 py-2 text-xs font-semibold text-on-surface hover:border-primary"
@@ -286,7 +291,7 @@ export function ProductDetailView() {
             { label: "Wholesale (B2B)", value: formatINR(product.wholesalePrice) },
             {
               label: "In Stock",
-              value: `${product.inventory?.quantity ?? 0}${product.inventory?.reservedQty ? ` (Â±${product.inventory.reservedQty} res.)` : ""}`,
+              value: `${product.inventory?.quantity ?? 0}${product.inventory?.reservedQty ? ` (±${product.inventory.reservedQty} res.)` : ""}`,
               warn: !inStock,
             },
             { label: "Units Sold", value: String(product.stats.unitsSold) },
@@ -316,8 +321,6 @@ export function ProductDetailView() {
             [
               ["overview", "Overview"],
               ["images", `Images (${product.images.length})`],
-              ["specs", "Specifications"],
-              ["compatibility", `Compatibility (${product.compatibility.length})`],
               ["stock", "Stock & Movements"],
               ["performance", "Performance"],
             ] as const
@@ -349,7 +352,7 @@ export function ProductDetailView() {
                   ["Slug", product.slug],
                   ["Category", product.categoryName],
                   ["Brand", product.brandName],
-                  ["MRP", product.mrp ? formatINR(product.mrp) : "â€”"],
+                  ["MRP", product.mrp ? formatINR(product.mrp) : "—"],
                   ["GST Rate", `${product.taxRate}%`],
                   ["B2B Minimum Order Qty", String(product.minOrderQtyB2B)],
                   ["Created", new Date(product.createdAt).toLocaleDateString()],
@@ -371,7 +374,7 @@ export function ProductDetailView() {
                 </p>
               ) : (
                 <p className="text-sm text-on-surface-variant">
-                  No description â€” add one from the Edit Product screen.
+                  No description — add one from the Edit Product screen.
                 </p>
               )}
             </div>
@@ -402,53 +405,9 @@ export function ProductDetailView() {
                       className="aspect-square w-full object-cover"
                     />
                     <figcaption className="truncate px-2 py-1.5 text-[11px] text-on-surface-variant">
-                      {img.isPrimary ? "â˜… Primary" : img.altText ?? "Image"}
+                      {img.isPrimary ? "★ Primary" : img.altText ?? "Image"}
                     </figcaption>
                   </figure>
-                ))}
-              </div>
-            )}
-          </div>
-        ) : null}
-
-        {/* Specs */}
-        {tab === "specs" ? (
-          <div className="rounded-xl border border-outline-variant bg-surface p-5 shadow-sm">
-            {product.specifications &&
-            Object.keys(product.specifications).length > 0 ? (
-              <dl className="divide-y divide-outline-variant text-sm">
-                {Object.entries(product.specifications).map(([k, v]) => (
-                  <div key={k} className="flex justify-between gap-2 py-2">
-                    <dt className="text-xs font-semibold text-on-surface-variant">{k}</dt>
-                    <dd className="max-w-[60%] font-medium text-on-surface">{String(v)}</dd>
-                  </div>
-                ))}
-              </dl>
-            ) : (
-              <p className="text-sm text-on-surface-variant">
-                No specifications recorded â€” add them from the Edit Product screen.
-              </p>
-            )}
-          </div>
-        ) : null}
-
-        {/* Compatibility */}
-        {tab === "compatibility" ? (
-          <div className="rounded-xl border border-outline-variant bg-surface p-5 shadow-sm">
-            {product.compatibility.length === 0 ? (
-              <p className="text-sm text-on-surface-variant">
-                No device compatibility mapped. Assign models from the Edit
-                Product screen.
-              </p>
-            ) : (
-              <div className="flex flex-wrap gap-2">
-                {product.compatibility.map((c) => (
-                  <span
-                    key={c.modelId}
-                    className="rounded-full border border-outline-variant bg-surface-container-low px-3 py-1 text-xs font-semibold text-on-surface"
-                  >
-                    {c.brand} {c.model}
-                  </span>
                 ))}
               </div>
             )}
@@ -513,7 +472,7 @@ export function ProductDetailView() {
                         </td>
                         <td className="px-4 py-3 text-sm tabular-nums">{m.balanceAfter}</td>
                         <td className="px-4 py-3 text-xs text-on-surface-variant">
-                          {m.notes ?? "â€”"}
+                          {m.notes ?? "—"}
                         </td>
                       </tr>
                     ))}

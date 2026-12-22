@@ -19,7 +19,6 @@ export async function GET(request: Request) {
             ? {
                 OR: [
                   { name: { contains: q, mode: "insensitive" } },
-                  { modelCode: { contains: q, mode: "insensitive" } },
                   { mobileBrand: { name: { contains: q, mode: "insensitive" } } },
                 ],
               }
@@ -55,7 +54,6 @@ export async function GET(request: Request) {
           spareLogoByName.get(m.mobileBrand.name.trim().toLowerCase()) ??
           null,
         model: m.name,
-        modelCode: m.modelCode ?? null,
         partsAvailable: m._count.products,
       })),
     });

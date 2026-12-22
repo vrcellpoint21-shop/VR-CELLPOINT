@@ -248,7 +248,7 @@ export function AddEditAddressScreen({
                     formData.addressType === type && styles.typeChipTextActive,
                   ]}
                 >
-                  {type === "home" ? "ðŸ " : type === "work" ? "ðŸ’¼" : "ðŸ“"} {type.toUpperCase()}
+                  {type === "home" ? "🏠" : type === "work" ? "💼" : "📍"} {type.toUpperCase()}
                 </Text>
               </Pressable>
             ))}
@@ -261,7 +261,7 @@ export function AddEditAddressScreen({
           style={styles.checkboxRow}
         >
           <View style={[styles.checkbox, formData.isDefault && styles.checkboxChecked]}>
-            {formData.isDefault && <Text style={styles.checkmark}>âœ“</Text>}
+            {formData.isDefault && <Text style={styles.checkmark}>✓</Text>}
           </View>
           <Text style={styles.checkboxLabel}>Set as default address</Text>
         </Pressable>

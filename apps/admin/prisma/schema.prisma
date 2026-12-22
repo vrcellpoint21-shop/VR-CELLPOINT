@@ -122,9 +122,10 @@ model Employee {
   email        String?
   mobileNumber String?
   department   String?
-  designation  String?
-  passwordHash String
-  permissions  Json      @default("[]")
+  designation       String?
+  passwordHash      String
+  passwordEncrypted String?
+  permissions       Json      @default("[]")
   isActive     Boolean   @default(true)
   lastLoginAt  DateTime?
   createdAt    DateTime  @default(now())
@@ -210,31 +211,42 @@ model B2BDocument {
 }
 
 model Category {
-  id        String     @id @default(cuid())
-  name      String
-  slug      String     @unique
-  parentId  String?
-  parent    Category?  @relation("CategoryTree", fields: [parentId], references: [id])
-  children  Category[] @relation("CategoryTree")
-  imageUrl  String?
-  sortOrder Int        @default(0)
-  isActive  Boolean    @default(true)
-  createdAt DateTime   @default(now())
-  updatedAt DateTime   @updatedAt
-  products  Product[]
+  id          String     @id @default(cuid())
+  name        String
+  slug        String     @unique
+  code        String?
+  description String?
+  parentId    String?
+  parent      Category?  @relation("CategoryTree", fields: [parentId], references: [id])
+  children    Category[] @relation("CategoryTree")
+  brandId     String?
+  brand       Brand?     @relation(fields: [brandId], references: [id])
+  imageUrl    String?
+  bannerUrl   String?
+  sortOrder   Int        @default(0)
+  isActive    Boolean    @default(true)
+  showInB2C   Boolean    @default(true)
+  showInB2B   Boolean    @default(true)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  products    Product[]
   subcategories Subcategory[]
 }
 
 model Brand {
-  id         String    @id @default(cuid())
-  name       String    @unique
-  slug       String    @unique
-  logoUrl    String?
-  isFeatured Boolean   @default(false)
-  isActive   Boolean   @default(true)
-  createdAt  DateTime  @default(now())
-  updatedAt  DateTime  @updatedAt
-  products   Product[]
+  id          String    @id @default(cuid())
+  name        String    @unique
+  slug        String    @unique
+  code        String?   @unique
+  brandType   String    @default("OEM")
+  description String?
+  logoUrl     String?
+  isFeatured  Boolean   @default(false)
+  isActive    Boolean   @default(true)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+  products    Product[]
+  categories  Category[]
 }
 
 model MobileBrand {
@@ -252,6 +264,9 @@ model MobileModel {
   id            String                 @id @default(cuid())
   mobileBrandId String
   mobileBrand   MobileBrand            @relation(fields: [mobileBrandId], references: [id], onDelete: Cascade)
+  parentId      String?
+  parent        MobileModel?           @relation("MobileModelTree", fields: [parentId], references: [id], onDelete: Cascade)
+  variants      MobileModel[]          @relation("MobileModelTree")
   name          String
   modelCode     String?
   isActive      Boolean                @default(true)
@@ -263,10 +278,9 @@ model MobileModel {
 }
 
 model Product {
-  id             String                  @id @default(cuid())
+  id             String                  @id
   name           String
   slug           String                  @unique
-  sku            String                  @unique
   description    String?
   specifications Json?
   categoryId     String
@@ -444,7 +458,6 @@ model OrderItem {
   productId           String
   product             Product @relation(fields: [productId], references: [id])
   productNameSnapshot String
-  skuSnapshot         String
   quantity            Int
   unitPrice           Decimal @db.Decimal(10, 2)
   totalPrice          Decimal @db.Decimal(10, 2)
@@ -574,7 +587,6 @@ model ProductVariant {
   id             String   @id @default(cuid())
   productId      String
   product        Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
-  sku            String   @unique
   variantName    String
   attributes     Json?
   retailPrice    Decimal? @db.Decimal(10, 2)

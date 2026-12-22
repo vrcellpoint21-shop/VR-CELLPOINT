@@ -73,7 +73,7 @@ export function DeliveryLocationSelectionScreen({
     >
       <View style={styles.locationIcon}>
         <Text style={styles.locationIconText}>
-          {item.type === "city" ? "ðŸ™ï¸" : item.type === "pincode" ? "ðŸ“" : "ðŸ“Œ"}
+          {item.type === "city" ? "🏙️" : item.type === "pincode" ? "📍" : "📌"}
         </Text>
       </View>
       <View style={styles.locationContent}>
@@ -81,14 +81,14 @@ export function DeliveryLocationSelectionScreen({
         {item.state && (
           <Text style={styles.locationMeta}>
             {item.state}
-            {item.pincode ? ` Â· ${item.pincode}` : ""}
+            {item.pincode ? ` · ${item.pincode}` : ""}
           </Text>
         )}
         {!item.isServiceable && (
           <Text style={styles.notServiceableText}>Not serviceable</Text>
         )}
       </View>
-      {item.isServiceable && <Text style={styles.arrowIcon}>â†’</Text>}
+      {item.isServiceable && <Text style={styles.arrowIcon}>→</Text>}
     </Pressable>
   );
 
@@ -105,7 +105,7 @@ export function DeliveryLocationSelectionScreen({
 
       <View style={styles.searchContainer}>
         <View style={styles.searchBar}>
-          <Text style={styles.searchIcon}>ðŸ“</Text>
+          <Text style={styles.searchIcon}>📍</Text>
           <TextInput
             value={searchQuery}
             onChangeText={handleSearch}
@@ -117,7 +117,7 @@ export function DeliveryLocationSelectionScreen({
           />
           {searchQuery ? (
             <Pressable onPress={() => handleSearch("")} hitSlop={8}>
-              <Text style={styles.clearText}>âœ•</Text>
+              <Text style={styles.clearText}>✕</Text>
             </Pressable>
           ) : null}
         </View>
@@ -126,7 +126,7 @@ export function DeliveryLocationSelectionScreen({
           onPress={onUseCurrentLocation}
           style={styles.currentLocationBtn}
         >
-          <Text style={styles.gpsIcon}>ðŸŽ¯</Text>
+          <Text style={styles.gpsIcon}>🎯</Text>
           <Text style={styles.currentLocationText}>Use Current Location</Text>
         </Pressable>
       </View>
@@ -157,7 +157,7 @@ export function DeliveryLocationSelectionScreen({
             </>
           ) : (
             <View style={styles.emptyState}>
-              <Text style={styles.emptyIcon}>ðŸ”</Text>
+              <Text style={styles.emptyIcon}>🔍</Text>
               <Text style={styles.emptyTitle}>No locations found</Text>
               <Text style={styles.emptyText}>
                 Try searching by city name or pincode
@@ -183,7 +183,7 @@ export function DeliveryLocationSelectionScreen({
                 style={styles.currentLocationCard}
               >
                 <View style={styles.currentLocationIcon}>
-                  <Text style={styles.currentLocationIconText}>âœ“</Text>
+                  <Text style={styles.currentLocationIconText}>✓</Text>
                 </View>
                 <View style={styles.locationContent}>
                   <Text style={styles.currentLocationName}>
@@ -193,7 +193,7 @@ export function DeliveryLocationSelectionScreen({
                     <Text style={styles.locationMeta}>
                       {currentLocation.state}
                       {currentLocation.pincode
-                        ? ` Â· ${currentLocation.pincode}`
+                        ? ` · ${currentLocation.pincode}`
                         : ""}
                     </Text>
                   )}

@@ -17,7 +17,6 @@ import { COLORS } from "../../../shared/theme/colors";
 
 interface Product {
   id: string;
-  sku: string;
   name: string;
   brand: string;
   category: string;
@@ -83,7 +82,7 @@ export function SearchResultsScreen({
     return product.retailPrice;
   };
 
-  const formatINR = (amount: number) => `â‚¹${amount.toLocaleString("en-IN")}`;
+  const formatINR = (amount: number) => `₹${amount.toLocaleString("en-IN")}`;
 
   const handleSearch = () => {
     if (searchQuery.trim()) {
@@ -127,7 +126,7 @@ export function SearchResultsScreen({
             />
           ) : (
             <View style={styles.imageFallback}>
-              <Text style={styles.skuFallbackText}>{item.sku}</Text>
+              <Text style={styles.skuFallbackText}>{item.id}</Text>
             </View>
           )}
           {badgeLabel ? (
@@ -204,7 +203,7 @@ export function SearchResultsScreen({
           {/* Discount + MRP + Price Row */}
           <View style={styles.priceRow}>
             {hasDiscount ? (
-              <Text style={styles.discountText}>â†“{discountPct}%</Text>
+              <Text style={styles.discountText}>↓{discountPct}%</Text>
             ) : null}
             {hasDiscount ? (
               <Text style={styles.mrpText}>{formatINR(item.mrp)}</Text>
@@ -602,7 +601,7 @@ const styles = StyleSheet.create({
   },
   offerPill: {
     alignSelf: "flex-start",
-    backgroundColor: "#F3E8FF",
+    backgroundColor: COLORS.surfaceContainer,
     borderRadius: 6,
     paddingHorizontal: 8,
     paddingVertical: 3,

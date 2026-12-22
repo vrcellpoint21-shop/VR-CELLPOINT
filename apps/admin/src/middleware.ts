@@ -41,6 +41,7 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith("/api/mobile") ||
     pathname.startsWith("/api/orders") ||
     pathname.startsWith("/api/payments") ||
+    pathname.startsWith("/api/media") ||
     pathname.startsWith("/api/health")
   ) {
     if (request.method === "OPTIONS") {

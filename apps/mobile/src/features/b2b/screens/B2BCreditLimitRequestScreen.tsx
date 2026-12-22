@@ -40,9 +40,9 @@ export function B2BCreditLimitRequestScreen({
     if (!requestedLimit || isNaN(limitNum)) {
       newErrors.requestedLimit = "Please enter a valid credit limit";
     } else if (limitNum <= currentLimit) {
-      newErrors.requestedLimit = `Requested limit must be greater than current â‚¹${(currentLimit / 1000).toFixed(0)}K`;
+      newErrors.requestedLimit = `Requested limit must be greater than current ₹${(currentLimit / 1000).toFixed(0)}K`;
     } else if (limitNum > 10000000) {
-      newErrors.requestedLimit = "Maximum credit limit is â‚¹1 Crore";
+      newErrors.requestedLimit = "Maximum credit limit is ₹1 Crore";
     }
 
     if (!justification.trim()) {
@@ -80,18 +80,18 @@ export function B2BCreditLimitRequestScreen({
           <Text style={styles.statusLabel}>Current Credit Status</Text>
           <View style={styles.statusRow}>
             <View style={styles.statusItem}>
-              <Text style={styles.statusValue}>â‚¹{(currentLimit / 1000).toFixed(0)}K</Text>
+              <Text style={styles.statusValue}>₹{(currentLimit / 1000).toFixed(0)}K</Text>
               <Text style={styles.statusSubtext}>Total Limit</Text>
             </View>
             <View style={styles.statusItem}>
               <Text style={[styles.statusValue, styles.statusValueUsed]}>
-                â‚¹{(utilizedAmount / 1000).toFixed(0)}K
+                ₹{(utilizedAmount / 1000).toFixed(0)}K
               </Text>
               <Text style={styles.statusSubtext}>Utilized</Text>
             </View>
             <View style={styles.statusItem}>
               <Text style={[styles.statusValue, styles.statusValueAvailable]}>
-                â‚¹{(availableCredit / 1000).toFixed(0)}K
+                ₹{(availableCredit / 1000).toFixed(0)}K
               </Text>
               <Text style={styles.statusSubtext}>Available</Text>
             </View>
@@ -142,7 +142,7 @@ export function B2BCreditLimitRequestScreen({
                 errors.requestedLimit && styles.inputContainerError,
               ]}
             >
-              <Text style={styles.currencyPrefix}>â‚¹</Text>
+              <Text style={styles.currencyPrefix}>₹</Text>
               <TextInput
                 value={requestedLimit}
                 onChangeText={(text) => {
@@ -162,7 +162,7 @@ export function B2BCreditLimitRequestScreen({
               <Text style={styles.errorText}>{errors.requestedLimit}</Text>
             )}
             <Text style={styles.hintText}>
-              Minimum increase: â‚¹{((currentLimit + 100000) / 1000).toFixed(0)}K
+              Minimum increase: ₹{((currentLimit + 100000) / 1000).toFixed(0)}K
             </Text>
           </View>
 
@@ -201,12 +201,12 @@ export function B2BCreditLimitRequestScreen({
 
         {/* Information Card */}
         <View style={styles.infoCard}>
-          <Text style={styles.infoTitle}>ðŸ“‹ Review Process</Text>
+          <Text style={styles.infoTitle}>📋 Review Process</Text>
           <Text style={styles.infoText}>
-            â€¢ Credit limit requests are reviewed within 2-3 business days{"\n"}
-            â€¢ We may contact you for additional documents{"\n"}
-            â€¢ Approval is based on payment history and business profile{"\n"}
-            â€¢ You'll receive an email notification with the decision
+            • Credit limit requests are reviewed within 2-3 business days{"\n"}
+            • We may contact you for additional documents{"\n"}
+            • Approval is based on payment history and business profile{"\n"}
+            • You'll receive an email notification with the decision
           </Text>
         </View>
 

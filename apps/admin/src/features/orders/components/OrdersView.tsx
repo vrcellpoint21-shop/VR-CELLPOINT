@@ -4,6 +4,9 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import type { OrderStatus } from "@prisma/client";
 import { AdminShell } from "../../../shared/components/layout/AdminShell";
+import { AdminPageHeader } from "../../../shared/components/ui/AdminPageHeader";
+import { AdminToast } from "../../../shared/components/ui/AdminToast";
+import { TableSkeleton } from "../../../shared/components/ui/TableSkeleton";
 import { AdminOrderRow, ORDER_STATUS_FLOW } from "@/features/orders/services/orders";
 import { formatINR } from "@/features/catalog/services/pricing";
 
@@ -83,47 +86,35 @@ export function OrdersView() {
 
   return (
     <AdminShell searchQuery={searchQuery} onSearchChange={setSearchQuery}>
-      <div className="flex flex-col gap-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="font-display text-[28px] font-bold leading-tight text-on-surface">
-              Orders Management
-            </h1>
-            <p className="text-sm text-on-surface-variant">
-              Track B2C &amp; B2B orders, verify Cashfree payment status, and manage fulfillment.
-            </p>
-          </div>
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as "ALL" | OrderStatus)}
-            className="rounded-lg border border-outline-variant bg-surface px-3 py-2 text-xs font-semibold text-on-surface"
-          >
-            <option value="ALL">All Statuses</option>
-            {ALL_STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {s}
-              </option>
-            ))}
-          </select>
-        </div>
+      <div className="flex flex-col gap-5">
+        <AdminPageHeader
+          title="Orders Management"
+          subtitle="Track B2C & B2B orders, verify Cashfree payment status, and manage fulfillment."
+          actions={
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value as "ALL" | OrderStatus)}
+              className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-[13px] font-medium text-slate-700 outline-none focus:border-primary"
+            >
+              <option value="ALL">All Statuses</option>
+              {ALL_STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
+          }
+        />
 
-        {feedback ? (
-          <div
-            className={`rounded-lg px-4 py-3 text-sm font-medium ${
-              feedback.type === "ok"
-                ? "bg-success-container text-on-success-container"
-                : "bg-error-container text-on-error-container"
-            }`}
-          >
-            {feedback.text}
-          </div>
-        ) : null}
+        <AdminToast feedback={feedback} onDismiss={() => setFeedback(null)} />
 
-        <div className="overflow-x-auto rounded-xl border border-outline-variant bg-surface shadow-sm">
+        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-xs">
           {loading ? (
-            <div className="p-8 text-center text-sm text-on-surface-variant">
-              Loading orders...
-            </div>
+            <table className="w-full border-collapse text-left">
+              <tbody>
+                <TableSkeleton columns={6} rows={5} />
+              </tbody>
+            </table>
           ) : filteredOrders.length === 0 ? (
             <div className="p-8 text-center">
               <p className="text-sm font-semibold text-on-surface">

@@ -20,7 +20,7 @@ interface SupportTicket {
   category: "RMA Claim" | "GST Invoice" | "High Priority" | "Resolved";
   status: "OPEN" | "RMA_APPROVED" | "RESOLVED";
   orderNumber: string;
-  sku: string;
+  productId: string;
   createdAtLabel: string;
   messages: SupportMessage[];
 }
@@ -58,7 +58,7 @@ export function SupportView() {
     "RMA Claim" | "GST Invoice" | "High Priority"
   >("RMA Claim");
   const [newOrder, setNewOrder] = useState("#VP-");
-  const [newSku, setNewSku] = useState("VP-");
+  const [newProductId, setNewProductId] = useState("VR-");
   const [newMessage, setNewMessage] = useState("");
 
   useEffect(() => {
@@ -170,7 +170,7 @@ export function SupportView() {
           customerType: newType,
           category: newCategory,
           orderNumber: newOrder,
-          sku: newSku,
+          productId: newProductId,
           message: newMessage,
         }),
       });
@@ -192,7 +192,7 @@ export function SupportView() {
       setNewTitle("");
       setNewCustomer("");
       setNewOrder("#VP-");
-      setNewSku("VP-");
+      setNewProductId("VR-");
       setNewMessage("");
       setFeedback({ type: "ok", text: "Support ticket created." });
     } catch {
@@ -221,7 +221,7 @@ export function SupportView() {
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Search ticket ID, shop name, or order..."
-              className="w-64 rounded-lg border border-outline-variant bg-surface px-3 py-2 text-xs text-on-surface outline-none focus:border-primary"
+              className="w-full sm:w-64 rounded-lg border border-outline-variant bg-surface px-3 py-2 text-xs text-on-surface outline-none focus:border-primary"
             />
             <button
               type="button"
@@ -295,9 +295,9 @@ export function SupportView() {
               />
               <input
                 required
-                value={newSku}
-                onChange={(e) => setNewSku(e.target.value)}
-                placeholder="SKU"
+                value={newProductId}
+                onChange={(e) => setNewProductId(e.target.value)}
+                placeholder="Product ID"
                 className="rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 font-mono text-xs"
               />
             </div>
@@ -431,7 +431,7 @@ export function SupportView() {
                     </h2>
                     <p className="text-xs text-on-surface-variant">
                       {activeTicket.customerName} ⬢ Order{" "}
-                      {activeTicket.orderNumber} ⬢ SKU: {activeTicket.sku}
+                      {activeTicket.orderNumber} ⬢ Product ID: {activeTicket.productId}
                     </p>
                   </div>
 

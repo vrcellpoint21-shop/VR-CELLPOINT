@@ -3,6 +3,7 @@ import type { CustomerType } from "@prisma/client";
 import { prisma } from "@/shared/db/prisma";
 import { requireAdminSession } from "@/shared/security/admin-guard";
 import { hashPassword } from "@/shared/security/auth-security";
+import { generateUniqueCustomerId } from "@/shared/utils/customer-id";
 
 export async function GET() {
   const guard = await requireAdminSession("customers.read");
@@ -40,7 +41,7 @@ export async function GET() {
   }
 }
 
-/** POST /api/admin/customers â€” create a new customer from the admin console */
+/** POST /api/admin/customers — create a new customer from the admin console */
 export async function POST(request: Request) {
   const guard = await requireAdminSession("customers.write");
   if (!guard.ok) return guard.response;
@@ -89,13 +90,20 @@ export async function POST(request: Request) {
 
     const passwordHash = await hashPassword(body.password);
     const customer = await prisma.$transaction(async (tx) => {
+      const resolvedType = body.customerType ?? "B2C";
+      const generatedId = await generateUniqueCustomerId(
+        tx,
+        resolvedType,
+        body.fullName!.trim()
+      );
       const c = await tx.customer.create({
         data: {
+          id: generatedId,
           fullName: body.fullName!.trim(),
           email: body.email!.trim().toLowerCase(),
           mobileNumber: mobile,
           passwordHash,
-          customerType: body.customerType ?? "B2C",
+          customerType: resolvedType,
         },
       });
       await tx.auditLog.create({

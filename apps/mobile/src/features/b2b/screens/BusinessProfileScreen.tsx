@@ -96,7 +96,7 @@ export function BusinessProfileScreen({
         </Pressable>
         <Text style={styles.headerTitle}>Business Profile</Text>
         <Pressable onPress={onEdit} style={styles.editBtn}>
-          <Text style={styles.editIcon}>âœŽ</Text>
+          <Text style={styles.editIcon}>✎</Text>
         </Pressable>
       </View>
 
@@ -110,7 +110,7 @@ export function BusinessProfileScreen({
         {/* Business Header */}
         <View style={styles.businessHeader}>
           <View style={styles.businessIcon}>
-            <Text style={styles.businessIconText}>ðŸ¢</Text>
+            <Text style={styles.businessIconText}>🏢</Text>
           </View>
           <View style={styles.businessInfo}>
             <Text style={styles.businessName}>{profile.businessName}</Text>
@@ -144,7 +144,7 @@ export function BusinessProfileScreen({
                   { color: getStatusColor(profile.verificationStatus) },
                 ]}
               >
-                {profile.verificationStatus === "verified" ? "âœ“ VERIFIED" : profile.verificationStatus.toUpperCase()}
+                {profile.verificationStatus === "verified" ? "✓ VERIFIED" : profile.verificationStatus.toUpperCase()}
               </Text>
             </View>
           </View>
@@ -254,7 +254,7 @@ export function BusinessProfileScreen({
         <View style={styles.actionsGrid}>
           <Pressable onPress={onViewDocuments} style={styles.actionCard}>
             <View style={styles.actionIcon}>
-              <Text style={styles.actionIconText}>ðŸ“„</Text>
+              <Text style={styles.actionIconText}>📄</Text>
             </View>
             <Text style={styles.actionTitle}>Documents</Text>
             <Text style={styles.actionDesc}>View uploaded</Text>
@@ -262,7 +262,7 @@ export function BusinessProfileScreen({
 
           <Pressable onPress={onViewCreditDetails} style={styles.actionCard}>
             <View style={styles.actionIcon}>
-              <Text style={styles.actionIconText}>ðŸ’³</Text>
+              <Text style={styles.actionIconText}>💳</Text>
             </View>
             <Text style={styles.actionTitle}>Credit</Text>
             <Text style={styles.actionDesc}>View details</Text>
@@ -270,7 +270,7 @@ export function BusinessProfileScreen({
 
           <Pressable onPress={onEdit} style={styles.actionCard}>
             <View style={styles.actionIcon}>
-              <Text style={styles.actionIconText}>âœŽ</Text>
+              <Text style={styles.actionIconText}>✎</Text>
             </View>
             <Text style={styles.actionTitle}>Edit</Text>
             <Text style={styles.actionDesc}>Update info</Text>
@@ -278,7 +278,7 @@ export function BusinessProfileScreen({
 
           <Pressable style={styles.actionCard}>
             <View style={styles.actionIcon}>
-              <Text style={styles.actionIconText}>ðŸ“ž</Text>
+              <Text style={styles.actionIconText}>📞</Text>
             </View>
             <Text style={styles.actionTitle}>Support</Text>
             <Text style={styles.actionDesc}>Get help</Text>

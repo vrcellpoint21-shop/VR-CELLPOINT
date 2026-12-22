@@ -13,7 +13,7 @@ export interface CustomerSupportTicket {
   category: string;
   status: "OPEN" | "RMA_APPROVED" | "RESOLVED";
   orderNumber: string;
-  sku: string;
+  productId: string;
   createdAtLabel: string;
   latestMessage: string;
   pickupInfo?: string;
@@ -28,7 +28,7 @@ interface StoredTicket {
   category: string;
   status: "OPEN" | "RMA_APPROVED" | "RESOLVED";
   orderNumber: string;
-  sku: string;
+  productId: string;
   createdAtLabel: string;
   messages: Array<{ id: string; sender: string; role: string; body: string; timestamp: string }>;
   customerId?: string;
@@ -38,7 +38,7 @@ const createTicketSchema = z.object({
   title: z.string().trim().min(5, "Title must be at least 5 characters."),
   category: z.enum(["RMA Claim", "GST Invoice", "General"]),
   orderNumber: z.string().trim().min(2, "Order number is required."),
-  sku: z.string().trim().min(2, "SKU is required."),
+  productId: z.string().trim().min(2, "Product ID is required."),
   message: z.string().trim().min(10, "Please describe your issue in at least 10 characters."),
 });
 
@@ -93,7 +93,7 @@ export async function GET(request: Request) {
           category: t.category,
           status: t.status,
           orderNumber: t.orderNumber,
-          sku: t.sku,
+          productId: t.productId,
           createdAtLabel: t.createdAtLabel,
           latestMessage: lastMsg?.body ?? "",
           pickupInfo: pickupMsg?.body,
@@ -154,7 +154,7 @@ export async function POST(request: Request) {
       category: parsed.data.category,
       status: "OPEN",
       orderNumber: parsed.data.orderNumber,
-      sku: parsed.data.sku,
+      productId: parsed.data.productId,
       createdAtLabel: "Just now",
       messages: [
         {
@@ -188,7 +188,7 @@ export async function POST(request: Request) {
       category: newTicket.category,
       status: newTicket.status,
       orderNumber: newTicket.orderNumber,
-      sku: newTicket.sku,
+      productId: newTicket.productId,
       createdAtLabel: newTicket.createdAtLabel,
       latestMessage: parsed.data.message,
     };

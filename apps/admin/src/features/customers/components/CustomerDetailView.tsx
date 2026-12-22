@@ -39,8 +39,8 @@ interface ActivityRow {
 
 interface CustomPriceRow {
   id: string;
+  productId: string;
   productName: string;
-  sku: string;
   price: number;
 }
 
@@ -57,10 +57,25 @@ interface CustomerDetail {
   orderCount: number;
   wishlistCount: number;
   b2bApplication: {
+    id: string;
     status: string;
     businessName: string;
+    ownerName: string;
+    contactNumber: string;
+    email: string;
+    businessType: string;
     gstNumber: string | null;
     panNumber: string | null;
+    businessAddress: string;
+    reviewNotes: string | null;
+    reviewedAt: string | null;
+    documents: Array<{
+      id: string;
+      documentType: string;
+      fileUrl: string;
+      fileName: string;
+      uploadedAt: string;
+    }>;
   } | null;
   addresses: Address[];
   orders: OrderRow[];
@@ -212,7 +227,7 @@ export function CustomerDetailView() {
         <div className="p-8 text-center">
           <p className="text-sm font-semibold text-on-surface">Customer not found</p>
           <Link href="/customers" className="mt-2 inline-block text-xs font-semibold text-primary hover:underline">
-            â† Back to Customer Directory
+            ← Back to Customer Directory
           </Link>
         </div>
       </AdminShell>
@@ -242,7 +257,7 @@ export function CustomerDetailView() {
                 </span>
               </div>
               <p className="text-sm text-on-surface-variant">
-                {customer.email} Â· +91 {customer.mobileNumber} Â·{" "}
+                {customer.email} · +91 {customer.mobileNumber} ·{" "}
                 {customer.customerType === "APPROVED_B2B" ? "Approved B2B" : customer.customerType}
               </p>
             </div>
@@ -372,8 +387,8 @@ export function CustomerDetailView() {
                 onChange={(e) => setForm({ ...form, customerType: e.target.value })}
                 className="rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-sm text-on-surface"
               >
-                <option value="B2C">B2C â€” Retail</option>
-                <option value="APPROVED_B2B">B2B â€” Wholesale</option>
+                <option value="B2C">B2C — Retail</option>
+                <option value="APPROVED_B2B">B2B — Wholesale</option>
               </select>
             </label>
             <label className="flex flex-col gap-1.5 text-xs font-semibold text-on-surface md:col-span-2">
@@ -400,53 +415,146 @@ export function CustomerDetailView() {
 
         {/* Tab: Profile */}
         {tab === "profile" ? (
-          <div className="grid gap-4 lg:grid-cols-2">
-            <div className="rounded-xl border border-outline-variant bg-surface p-5 shadow-sm">
-              <h2 className="mb-3 font-display text-base font-bold text-on-surface">
-                Account Details
-              </h2>
-              <dl className="divide-y divide-outline-variant text-sm">
-                {[
-                  ["Customer ID", customer.id],
-                  ["Email", `${customer.email} ${customer.isEmailVerified ? "âœ“" : "âœ—"}`],
-                  ["Mobile", `+91 ${customer.mobileNumber} ${customer.isMobileVerified ? "âœ“" : "âœ—"}`],
-                  ["Type", customer.customerType],
-                  ["Status", customer.isActive ? "Active" : "Suspended"],
-                  [
-                    "Registered",
-                    new Date(customer.createdAt).toLocaleString(),
-                  ],
-                ].map(([k, v]) => (
-                  <div key={k} className="flex justify-between gap-2 py-2">
-                    <dt className="text-xs text-on-surface-variant">{k}</dt>
-                    <dd className="max-w-[60%] truncate font-semibold text-on-surface">{v}</dd>
-                  </div>
-                ))}
-              </dl>
-            </div>
-
-            <div className="rounded-xl border border-outline-variant bg-surface p-5 shadow-sm">
-              <h2 className="mb-3 font-display text-base font-bold text-on-surface">
-                B2B Business Information
-              </h2>
-              {customer.b2bApplication ? (
+          <div className="space-y-4">
+            <div className="grid gap-4 lg:grid-cols-2">
+              <div className="rounded-xl border border-outline-variant bg-surface p-5 shadow-sm">
+                <h2 className="mb-3 font-display text-base font-bold text-on-surface">
+                  Account Details
+                </h2>
                 <dl className="divide-y divide-outline-variant text-sm">
                   {[
-                    ["Business Name", customer.b2bApplication.businessName],
-                    ["Application Status", customer.b2bApplication.status],
-                    ["GSTIN", customer.b2bApplication.gstNumber ?? "â€”"],
-                    ["PAN", customer.b2bApplication.panNumber ?? "â€”"],
+                    ["Customer ID", customer.id],
+                    ["Full Name", customer.fullName],
+                    ["Email", `${customer.email || "—"} ${customer.isEmailVerified ? "✓" : ""}`],
+                    ["Mobile", `+91 ${customer.mobileNumber} ${customer.isMobileVerified ? "✓" : ""}`],
+                    ["Type", customer.customerType],
+                    ["Status", customer.isActive ? "Active" : "Suspended"],
+                    [
+                      "Registered",
+                      new Date(customer.createdAt).toLocaleString(),
+                    ],
                   ].map(([k, v]) => (
                     <div key={k} className="flex justify-between gap-2 py-2">
                       <dt className="text-xs text-on-surface-variant">{k}</dt>
-                      <dd className="max-w-[60%] truncate font-semibold text-on-surface">{v}</dd>
+                      <dd className="max-w-[65%] break-words text-right font-semibold text-on-surface">{v}</dd>
                     </div>
                   ))}
                 </dl>
-              ) : (
+              </div>
+
+              <div className="rounded-xl border border-outline-variant bg-surface p-5 shadow-sm">
+                <h2 className="mb-3 font-display text-base font-bold text-on-surface">
+                  B2B Business Information
+                </h2>
+                {customer.b2bApplication ? (
+                  <div className="space-y-4">
+                    <dl className="divide-y divide-outline-variant text-sm">
+                      {[
+                        ["Business Name", customer.b2bApplication.businessName],
+                        ["Owner Name", customer.b2bApplication.ownerName],
+                        ["Business Type", customer.b2bApplication.businessType],
+                        ["Business Phone", customer.b2bApplication.contactNumber],
+                        ["Business Email", customer.b2bApplication.email],
+                        ["Business Address", customer.b2bApplication.businessAddress],
+                        ["Application Status", customer.b2bApplication.status],
+                        ["GSTIN", customer.b2bApplication.gstNumber ?? "—"],
+                        ["PAN", customer.b2bApplication.panNumber ?? "—"],
+                        ...(customer.b2bApplication.reviewNotes
+                          ? [["Review Notes", customer.b2bApplication.reviewNotes]]
+                          : []),
+                      ].map(([k, v]) => (
+                        <div key={k} className="flex justify-between gap-2 py-2">
+                          <dt className="text-xs text-on-surface-variant">{k}</dt>
+                          <dd className="max-w-[65%] break-words text-right font-semibold text-on-surface">{v}</dd>
+                        </div>
+                      ))}
+                    </dl>
+
+                    {customer.b2bApplication.documents.length > 0 ? (
+                      <div className="border-t border-outline-variant pt-3">
+                        <p className="mb-2 text-xs font-bold uppercase tracking-wide text-on-surface-variant">
+                          Uploaded KYC Documents ({customer.b2bApplication.documents.length})
+                        </p>
+                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                          {customer.b2bApplication.documents.map((doc) => (
+                            <a
+                              key={doc.id}
+                              href={doc.fileUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="flex items-center gap-2.5 rounded-lg border border-outline-variant bg-surface-container-low p-2 hover:border-primary"
+                            >
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={doc.fileUrl}
+                                alt={doc.documentType}
+                                className="h-10 w-10 rounded border border-outline-variant bg-white object-contain"
+                              />
+                              <div className="min-w-0 flex-1">
+                                <p className="truncate text-xs font-semibold text-on-surface">
+                                  {doc.documentType}
+                                </p>
+                                <p className="truncate text-[11px] text-on-surface-variant">
+                                  {doc.fileName}
+                                </p>
+                              </div>
+                            </a>
+                          ))}
+                        </div>
+                      </div>
+                    ) : null}
+                  </div>
+                ) : (
+                  <p className="text-sm text-on-surface-variant">
+                    No B2B application — this is a B2C retail customer.
+                  </p>
+                )}
+              </div>
+            </div>
+
+            {/* Saved Addresses Overview */}
+            <div className="rounded-xl border border-outline-variant bg-surface p-5 shadow-sm">
+              <div className="mb-3 flex items-center justify-between">
+                <h2 className="font-display text-base font-bold text-on-surface">
+                  Saved Delivery Addresses ({customer.addresses.length})
+                </h2>
+              </div>
+              {customer.addresses.length === 0 ? (
                 <p className="text-sm text-on-surface-variant">
-                  No B2B application â€” this is a B2C retail customer.
+                  No saved addresses yet.
                 </p>
+              ) : (
+                <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+                  {customer.addresses.map((a) => (
+                    <div
+                      key={a.id}
+                      className={`rounded-xl border bg-surface-container-low p-4 ${
+                        a.isDefault ? "border-primary" : "border-outline-variant"
+                      }`}
+                    >
+                      <div className="mb-1.5 flex items-center justify-between">
+                        <span className="text-xs font-bold uppercase tracking-wide text-on-surface">
+                          {a.label}
+                        </span>
+                        {a.isDefault ? (
+                          <span className="rounded-full bg-primary-container px-2 py-0.5 text-[10px] font-bold text-on-primary-container">
+                            DEFAULT
+                          </span>
+                        ) : null}
+                      </div>
+                      <p className="text-sm font-semibold text-on-surface">{a.recipientName}</p>
+                      <p className="text-xs text-on-surface-variant">{a.phone}</p>
+                      <p className="mt-1 text-xs text-on-surface-variant">
+                        {a.line1}
+                        {a.line2 ? `, ${a.line2}` : ""}
+                        <br />
+                        {a.city}, {a.state} {a.postalCode}
+                        <br />
+                        {a.country}
+                      </p>
+                    </div>
+                  ))}
+                </div>
               )}
             </div>
           </div>
@@ -555,7 +663,7 @@ export function CustomerDetailView() {
               <table className="w-full border-collapse text-left">
                 <thead className="border-b border-outline-variant bg-surface-container-low">
                   <tr>
-                    {["Product", "SKU", "Special Price"].map((h) => (
+                    {["Product", "Product ID", "Special Price"].map((h) => (
                       <th key={h} className="px-4 py-3 text-xs font-semibold text-on-surface-variant">
                         {h}
                       </th>
@@ -566,7 +674,7 @@ export function CustomerDetailView() {
                   {customer.customPrices.map((cp) => (
                     <tr key={cp.id} className="hover:bg-surface-container-low">
                       <td className="px-4 py-3 text-sm text-on-surface">{cp.productName}</td>
-                      <td className="px-4 py-3 font-mono text-xs text-on-surface">{cp.sku}</td>
+                      <td className="px-4 py-3 font-mono text-xs text-on-surface">{cp.productId}</td>
                       <td className="px-4 py-3 text-sm font-semibold tabular-nums">
                         {formatINR(cp.price)}
                       </td>
@@ -592,7 +700,7 @@ export function CustomerDetailView() {
                     <span className="absolute -left-[21px] top-1 h-2.5 w-2.5 rounded-full bg-primary" />
                     <p className="text-sm font-semibold text-on-surface">{a.action}</p>
                     <p className="text-xs text-on-surface-variant">
-                      {a.actorType} Â· {new Date(a.createdAt).toLocaleString()}
+                      {a.actorType} · {new Date(a.createdAt).toLocaleString()}
                     </p>
                   </li>
                 ))}

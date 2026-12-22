@@ -3,6 +3,10 @@ import { z } from "zod";
 import { prisma } from "@/shared/db/prisma";
 import { requireStrictAdminSession } from "@/shared/security/admin-guard";
 import { hashPassword } from "@/shared/security/auth-security";
+import {
+  decryptEmployeePassword,
+  encryptEmployeePassword,
+} from "@/shared/security/employee-password";
 import { ALL_EMPLOYEE_PERMISSION_CODES } from "@/shared/config/employee-permissions";
 
 const createEmployeeSchema = z.object({
@@ -61,6 +65,9 @@ export async function GET() {
           ? e.permissions.filter((p): p is string => typeof p === "string")
           : [],
         isActive: e.isActive,
+        visiblePassword: e.passwordEncrypted
+          ? decryptEmployeePassword(e.passwordEncrypted)
+          : null,
         lastLoginAt: e.lastLoginAt ? e.lastLoginAt.toISOString() : null,
         createdAt: e.createdAt.toISOString(),
       })),
@@ -101,6 +108,7 @@ export async function POST(request: Request) {
     }
 
     const passwordHash = await hashPassword(parsed.data.password);
+    const passwordEncrypted = encryptEmployeePassword(parsed.data.password);
     const created = await prisma.employee.create({
       data: {
         employeeId: parsed.data.employeeId,
@@ -110,6 +118,7 @@ export async function POST(request: Request) {
         department: parsed.data.department || null,
         designation: parsed.data.designation || null,
         passwordHash,
+        passwordEncrypted,
         permissions: sanitizePermissions(parsed.data.permissions),
         isActive: parsed.data.isActive,
       },
@@ -127,6 +136,7 @@ export async function POST(request: Request) {
           designation: created.designation,
           permissions: Array.isArray(created.permissions) ? created.permissions : [],
           isActive: created.isActive,
+          visiblePassword: parsed.data.password,
           lastLoginAt: null,
           createdAt: created.createdAt.toISOString(),
         },

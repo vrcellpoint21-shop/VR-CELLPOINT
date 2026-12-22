@@ -154,7 +154,7 @@ export function SearchFiltersScreen({
           <TextInput
             value={query}
             onChangeText={setQuery}
-            placeholder="Search model, part, or SKU..."
+            placeholder="Search model, part, or Product ID..."
             placeholderTextColor={COLORS.onSurfaceVariant}
             returnKeyType="search"
             onSubmitEditing={handleApply}
@@ -294,7 +294,7 @@ export function SearchFiltersScreen({
                         ]}
                       >
                         {selected ? (
-                          <Text style={styles.checkGlyph}>âœ“</Text>
+                          <Text style={styles.checkGlyph}>✓</Text>
                         ) : null}
                       </View>
                       <Text
@@ -331,7 +331,7 @@ export function SearchFiltersScreen({
                       styles.pillChipTextActive,
                   ]}
                 >
-                  Under â‚¹1,500
+                  Under ₹1,500
                 </Text>
               </Pressable>
               <Pressable
@@ -351,7 +351,7 @@ export function SearchFiltersScreen({
                       styles.pillChipTextActive,
                   ]}
                 >
-                  â‚¹1,500 â€“ â‚¹10,000
+                  ₹1,500 – ₹10,000
                 </Text>
               </Pressable>
               <Pressable
@@ -371,7 +371,7 @@ export function SearchFiltersScreen({
                       styles.pillChipTextActive,
                   ]}
                 >
-                  â‚¹10,000+
+                  ₹10,000+
                 </Text>
               </Pressable>
             </View>
@@ -380,16 +380,16 @@ export function SearchFiltersScreen({
               <TextInput
                 value={priceMin}
                 onChangeText={(t) => setPriceMin(t.replace(/\D/g, ""))}
-                placeholder="Min â‚¹"
+                placeholder="Min ₹"
                 placeholderTextColor={COLORS.onSurfaceVariant}
                 keyboardType="number-pad"
                 style={styles.priceInput}
               />
-              <Text style={styles.priceDash}>â€“</Text>
+              <Text style={styles.priceDash}>–</Text>
               <TextInput
                 value={priceMax}
                 onChangeText={(t) => setPriceMax(t.replace(/\D/g, ""))}
-                placeholder="Max â‚¹"
+                placeholder="Max ₹"
                 placeholderTextColor={COLORS.onSurfaceVariant}
                 keyboardType="number-pad"
                 style={styles.priceInput}
@@ -406,7 +406,7 @@ export function SearchFiltersScreen({
               <View
                 style={[styles.checkbox, inStockOnly && styles.checkboxActive]}
               >
-                {inStockOnly ? <Text style={styles.checkGlyph}>âœ“</Text> : null}
+                {inStockOnly ? <Text style={styles.checkGlyph}>✓</Text> : null}
               </View>
             </Pressable>
           </View>

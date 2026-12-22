@@ -72,7 +72,7 @@ export function B2BApplicationPreviewScreen({
         showsVerticalScrollIndicator={false}
       >
         <View style={styles.infoCard}>
-          <Text style={styles.infoIcon}>ðŸ‘ï¸</Text>
+          <Text style={styles.infoIcon}>👁️</Text>
           <Text style={styles.infoText}>
             Please review your application carefully before submitting.
             You can edit any section by tapping the Edit button.
@@ -217,7 +217,7 @@ export function B2BApplicationPreviewScreen({
               {applicationData.documents.map((doc, index) => (
                 <View key={index} style={styles.documentItem}>
                   <Text style={styles.documentIcon}>
-                    {doc.isUploaded ? "âœ“" : "â—‹"}
+                    {doc.isUploaded ? "✓" : "○"}
                   </Text>
                   <Text
                     style={[

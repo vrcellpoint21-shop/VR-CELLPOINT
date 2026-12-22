@@ -90,7 +90,7 @@ export function CartScreen({
                       )}
                     </View>
                     <View style={styles.itemInfo}>
-                      <Text style={styles.itemSku}>{item.product.sku}</Text>
+                      <Text style={styles.itemSku}>{item.product.id}</Text>
                       <Text style={styles.itemName}>{item.product.name}</Text>
                     </View>
                     <Pressable
@@ -113,7 +113,7 @@ export function CartScreen({
                         }
                         style={styles.stepperBtn}
                       >
-                        <Text style={styles.stepperGlyph}>âˆ’</Text>
+                        <Text style={styles.stepperGlyph}>−</Text>
                       </Pressable>
                       <Text style={styles.stepperValue}>{item.quantity}</Text>
                       <Pressable
@@ -195,7 +195,7 @@ export function CartScreen({
                 (i) => i.product.stockQty <= 0 || i.quantity > i.product.stockQty
               )
                 ? "Fix Stock Issues"
-                : "Proceed to Checkout â†’"}
+                : "Proceed to Checkout →"}
             </Text>
           </Pressable>
         </View>
@@ -313,7 +313,7 @@ const styles = StyleSheet.create({
     marginTop: 4,
     fontSize: 11,
     fontWeight: "700",
-    color: "#1D4ED8",
+    color: COLORS.primary,
   },
   checkoutBtnDisabled: { opacity: 0.5 },
   stepper: {

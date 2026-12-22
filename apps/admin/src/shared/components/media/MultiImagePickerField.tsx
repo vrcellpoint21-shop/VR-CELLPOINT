@@ -2,41 +2,48 @@
 
 import { ChangeEvent, DragEvent, useState } from "react";
 import { ImagePickerField } from "./ImagePickerField";
+import {
+  compressAndUploadImage,
+  deleteUploadedMedia,
+  formatBytes,
+} from "./image-compression";
+import {
+  ImageGuidelinePresetKey,
+  ImageGuidelineSpec,
+  resolveImageGuideline,
+} from "./image-guidelines";
 
 interface MultiImagePickerFieldProps {
   values: string[];
   onChange: (nextValues: string[]) => void;
   searchQuery?: string;
+  guideline?: ImageGuidelinePresetKey | ImageGuidelineSpec;
+  maxFileSizeMb?: number;
   maxKb?: number;
   maxImages?: number;
+  compact?: boolean;
   onError?: (message: string) => void;
-}
-
-function readFileAsDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      if (typeof reader.result === "string") {
-        resolve(reader.result);
-      } else {
-        reject(new Error("Unable to read image file."));
-      }
-    };
-    reader.onerror = () => reject(new Error("Unable to read image file."));
-    reader.readAsDataURL(file);
-  });
 }
 
 export function MultiImagePickerField({
   values,
   onChange,
   searchQuery = "mobile spare part",
+  guideline = "product",
+  maxFileSizeMb,
   maxKb = 512,
   maxImages = 8,
+  compact = false,
   onError,
 }: MultiImagePickerFieldProps) {
   const [draftUrl, setDraftUrl] = useState("");
   const [dragging, setDragging] = useState(false);
+  const [dimWarning, setDimWarning] = useState<string | null>(null);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const [lastStats, setLastStats] = useState<string | null>(null);
+
+  const spec = resolveImageGuideline(guideline, "square");
+  const effectiveMaxMb = maxFileSizeMb ?? spec.maxSizeMb;
 
   const appendUrls = (newUrls: string[]) => {
     const combined = [...values];
@@ -54,22 +61,38 @@ export function MultiImagePickerField({
     if (!fileList || fileList.length === 0) return;
     const files = Array.from(fileList);
     const added: string[] = [];
-    for (const file of files) {
-      if (!file.type.startsWith("image/")) {
-        onError?.(`"${file.name}" is not a valid image file.`);
-        continue;
-      }
-      if (file.size > maxKb * 1024) {
-        onError?.(`"${file.name}" exceeds ${maxKb} KB limit.`);
-        continue;
-      }
+    for (let idx = 0; idx < files.length; idx++) {
+      const file = files[idx];
       try {
-        const dataUrl = await readFileAsDataUrl(file);
-        added.push(dataUrl);
-      } catch {
-        onError?.(`Unable to read "${file.name}".`);
+        setUploadProgress(5);
+        const result = await compressAndUploadImage({
+          file,
+          spec,
+          maxSourceMb: maxFileSizeMb ?? 1024,
+          targetKb: maxKb,
+          onProgress: (pct) => setUploadProgress(pct),
+        });
+        if (
+          result.originalWidth !== spec.width ||
+          result.originalHeight !== spec.height
+        ) {
+          setDimWarning(
+            `"${file.name}" is ${result.originalWidth} × ${result.originalHeight} px — recommended ${spec.width} × ${spec.height} px (${spec.aspectRatio}).`
+          );
+        } else {
+          setDimWarning(null);
+        }
+        setLastStats(
+          `Original: ${formatBytes(result.originalBytes)} → Compressed: ${formatBytes(result.compressedBytes)} (${result.compressionPercent}% saved)`
+        );
+        added.push(result.url);
+      } catch (err) {
+        onError?.(
+          err instanceof Error ? err.message : `Unable to process "${file.name}".`
+        );
       }
     }
+    setUploadProgress(null);
     if (added.length > 0) {
       appendUrls(added);
     }
@@ -104,11 +127,47 @@ export function MultiImagePickerField({
   };
 
   const removeAt = (idx: number) => {
+    const removed = values[idx];
     onChange(values.filter((_, i) => i !== idx));
+    if (removed) void deleteUploadedMedia(removed);
   };
 
   return (
-    <div className="space-y-3">
+    <div className={compact ? "space-y-2" : "space-y-3"}>
+      <div
+        className={`rounded-md border border-outline-variant/70 bg-surface-container-low/70 text-on-surface-variant flex flex-wrap items-center gap-x-2.5 gap-y-0.5 ${
+          compact ? "px-2 py-1 text-[10px]" : "px-3 py-2 text-[11px]"
+        }`}
+      >
+        <span className="font-semibold text-on-surface">
+          Recommended: {spec.width} × {spec.height} px ({spec.aspectRatio})
+        </span>
+        <span>Formats: {spec.formats}</span>
+        <span>Max: {effectiveMaxMb} MB</span>
+        {!compact ? <span>Quality: {spec.recommendedQuality}</span> : null}
+      </div>
+      {uploadProgress !== null ? (
+        <div className="space-y-1">
+          <div className="flex justify-between text-[11px] font-semibold text-primary">
+            <span>Optimizing &amp; uploading...</span>
+            <span>{uploadProgress}%</span>
+          </div>
+          <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface-container-highest">
+            <div
+              className="h-full bg-primary transition-all duration-150"
+              style={{ width: `${uploadProgress}%` }}
+            />
+          </div>
+        </div>
+      ) : null}
+      {lastStats ? (
+        <p className="text-[11px] font-medium text-emerald-700">{lastStats}</p>
+      ) : null}
+      {dimWarning ? (
+        <div className="rounded-md border border-amber-300 bg-amber-50 px-3 py-1.5 text-[11px] font-medium text-amber-900">
+          {dimWarning}
+        </div>
+      ) : null}
       {values.length > 0 && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
           {values.map((url, idx) => (
@@ -121,8 +180,11 @@ export function MultiImagePickerField({
               <img
                 src={url}
                 alt={`Product image ${idx + 1}`}
-                className="h-24 w-full rounded-lg bg-white object-contain"
+                className={`${compact ? "h-16" : "h-24"} w-full rounded-lg bg-white object-contain`}
               />
+              <p className="mt-1 text-center text-[10px] font-semibold text-emerald-700">
+                ✓ Uploaded
+              </p>
               {idx === 0 && (
                 <span className="absolute left-2.5 top-2.5 rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold text-white shadow-sm">
                   Primary
@@ -158,7 +220,9 @@ export function MultiImagePickerField({
         }}
         onDragLeave={() => setDragging(false)}
         onDrop={handleDrop}
-        className={`rounded-xl border-2 border-dashed p-4 text-center transition-colors ${
+        className={`rounded-xl border-2 border-dashed text-center transition-colors ${
+          compact ? "p-2.5" : "p-4"
+        } ${
           dragging
             ? "border-primary bg-primary-container/20"
             : "border-outline-variant bg-surface-container-low"

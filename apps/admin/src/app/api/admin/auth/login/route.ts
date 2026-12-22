@@ -31,7 +31,7 @@ export async function POST(request: Request) {
       },
     });
 
-    if (!admin || !admin.isActive) {
+    if (!admin || !admin.isActive || admin.role.slug !== "super_admin") {
       return NextResponse.json(
         { error: "Invalid email or password." },
         { status: 401 }

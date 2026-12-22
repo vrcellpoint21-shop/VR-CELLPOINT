@@ -3,8 +3,8 @@ import { CustomerType, canViewWholesalePrice } from "../../auth/services/auth";
 export interface HomeProductCard {
   id: string;
   name: string;
-  sku: string;
   brand: string;
+  brandType?: string;
   category: string;
   compatibility: string;
   retailPrice: number;
@@ -18,6 +18,8 @@ export interface HomeProductCard {
   isNewArrival?: boolean;
   badgeText?: string;
   qualityGrade?: string;
+  productType?: string;
+  frameType?: string;
   warrantyText?: string;
   deliveryText?: string;
   offerText?: string;
@@ -56,12 +58,15 @@ export interface HomeBrand {
   id: string;
   name: string;
   logoUrl?: string | null;
+  mobileImageUrl?: string | null;
 }
 
 export interface HomePayload {
   banners: HomeBanner[];
   categories: HomeCategory[];
   brands: HomeBrand[];
+  bestDealsToday?: HomeProductCard[];
+  offersOfTheDay?: HomeProductCard[];
   bestSellers: HomeProductCard[];
   newArrivals: HomeProductCard[];
   recentlyViewed: HomeProductCard[];
@@ -129,6 +134,8 @@ export function createEmptyHomePayload(): HomePayload {
     banners: [],
     categories: [],
     brands: [],
+    bestDealsToday: [],
+    offersOfTheDay: [],
     bestSellers: [],
     newArrivals: [],
     recentlyViewed: [],
@@ -138,7 +145,7 @@ export function createEmptyHomePayload(): HomePayload {
 }
 
 /**
- * Filters product cards by search query across name, SKU, brand, category, or compatibility.
+ * Filters product cards by search query across name, Product ID, brand, category, or compatibility.
  */
 export function filterHomeProducts(
   products: HomeProductCard[],
@@ -151,7 +158,7 @@ export function filterHomeProducts(
   return products.filter(
     (item) =>
       item.name.toLowerCase().includes(q) ||
-      item.sku.toLowerCase().includes(q) ||
+      item.id.toLowerCase().includes(q) ||
       item.brand.toLowerCase().includes(q) ||
       item.category.toLowerCase().includes(q) ||
       item.compatibility.toLowerCase().includes(q)

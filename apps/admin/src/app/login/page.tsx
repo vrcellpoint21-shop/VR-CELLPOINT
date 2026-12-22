@@ -49,7 +49,7 @@ export default function AdminLoginPage() {
           <div className="w-16 h-16 rounded-2xl border border-outline-variant bg-surface-container-low flex items-center justify-center mb-3">
             <Image
               src="/vr-logo.png"
-              alt="VRShop1"
+              alt="VR Mall"
               width={48}
               height={48}
               unoptimized
@@ -57,7 +57,7 @@ export default function AdminLoginPage() {
             />
           </div>
           <h1 className="font-display text-2xl font-bold text-on-surface">
-            VRShop1
+            VR Mall
           </h1>
           <p className="text-xs font-semibold uppercase tracking-wider text-primary mt-0.5">
             Admin Console Sign In
@@ -81,7 +81,7 @@ export default function AdminLoginPage() {
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
-              placeholder="admin@VRShop1.com"
+              placeholder="admin@VR Mall.com"
               className="rounded-lg border border-outline-variant bg-surface-container-low px-3.5 py-2.5 text-sm text-on-surface focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary"
             />
           </label>

@@ -34,8 +34,31 @@ export async function POST(request: Request) {
 
     if (!customer) {
       return NextResponse.json(
-        { message: "Invalid email/mobile number or password." },
-        { status: 401 }
+        {
+          registered: false,
+          message:
+            "Your mobile number is not registered. Would you like to create a new customer account?",
+        },
+        { status: 404 }
+      );
+    }
+
+    if (
+      parsed.data.loginScope === "B2C" &&
+      customer.customerType !== "B2C"
+    ) {
+      if (customer.customerType === "SUSPENDED" || !customer.isActive) {
+        return NextResponse.json(
+          { message: "Your account is suspended. Please contact support." },
+          { status: 403 }
+        );
+      }
+      return NextResponse.json(
+        {
+          message:
+            "This mobile number belongs to a B2B account. Please use the B2B authentication flow.",
+        },
+        { status: 403 }
       );
     }
 

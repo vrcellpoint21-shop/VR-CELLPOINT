@@ -6,6 +6,8 @@ import {
   signCustomerRefreshToken,
 } from "@/shared/security/auth-security";
 import { customerRegisterSchema } from "@/shared/security/auth-validation";
+import { verifyOtpChallenge } from "@/shared/security/otp";
+import { generateUniqueCustomerId } from "@/shared/utils/customer-id";
 
 export async function POST(request: Request) {
   try {
@@ -21,6 +23,22 @@ export async function POST(request: Request) {
     }
 
     const input = parsed.data;
+    const otpVerified = await verifyOtpChallenge(
+      input.otpVerifiedToken,
+      input.mobileNumber,
+      "VERIFIED",
+      "register_verified"
+    );
+    if (!otpVerified) {
+      return NextResponse.json(
+        {
+          error:
+            "Mobile number OTP verification is required or expired. Please verify your mobile number.",
+        },
+        { status: 400 }
+      );
+    }
+
     const resolvedEmail = input.email?.trim()
       ? input.email.trim().toLowerCase()
       : null;
@@ -47,20 +65,25 @@ export async function POST(request: Request) {
       );
     }
 
-    const passwordHash = await hashPassword(
-      input.password ?? crypto.randomUUID()
-    );
+    const passwordHash = await hashPassword(input.password);
     const initialCustomerType =
       input.accountType === "B2B" ? "B2B_APPLICANT" : "B2C";
 
     const customer = await prisma.$transaction(async (tx) => {
+      const generatedId = await generateUniqueCustomerId(
+        tx,
+        initialCustomerType,
+        input.fullName
+      );
       const created = await tx.customer.create({
         data: {
+          id: generatedId,
           fullName: input.fullName,
           email: resolvedEmail,
           mobileNumber: input.mobileNumber,
           passwordHash,
           customerType: initialCustomerType,
+          isMobileVerified: true,
         },
       });
 

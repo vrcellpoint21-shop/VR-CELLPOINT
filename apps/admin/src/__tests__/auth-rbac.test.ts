@@ -70,6 +70,7 @@ describe("VRShop1 Auth & Security", () => {
         email: "Ravi@Example.com",
         mobileNumber: "9876543210",
         password: "Password123",
+        otpVerifiedToken: "verified-otp-jwt-token",
         accountType: "B2C",
       }).success
     ).toBe(true);

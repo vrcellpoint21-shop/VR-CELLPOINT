@@ -84,7 +84,7 @@ export function B2BApplicationStatusScreen({
                     : styles.heroIconTextPending,
                 ]}
               >
-                {isApproved ? "âœ“" : isRejected ? "âœ•" : "â³"}
+                {isApproved ? "✓" : isRejected ? "✕" : "⏳"}
               </Text>
             </View>
             <View
@@ -127,7 +127,7 @@ export function B2BApplicationStatusScreen({
                 <View style={styles.timelineTextWrap}>
                   <Text style={styles.stepTitle}>Application Submitted</Text>
                   <Text style={styles.stepSub}>
-                    {application.businessName} Â· Ref #{application.referenceCode}
+                    {application.businessName} · Ref #{application.referenceCode}
                   </Text>
                 </View>
               </View>
@@ -152,7 +152,7 @@ export function B2BApplicationStatusScreen({
                   </Text>
                   <Text style={styles.stepSub}>
                     {isApproved
-                      ? "Verified by VRShop1 team"
+                      ? "Verified by VR Mall team"
                       : isRejected
                       ? "Needs document correction"
                       : "Usually completed within 24 hours"}
@@ -191,7 +191,7 @@ export function B2BApplicationStatusScreen({
           {isApproved ? (
             <>
               <Pressable onPress={onBrowseRetail} style={styles.primaryBtn}>
-                <Text style={styles.primaryBtnText}>Go to B2B Home â†’</Text>
+                <Text style={styles.primaryBtnText}>Go to B2B Home →</Text>
               </Pressable>
               {onOpenQuickOrder ? (
                 <Pressable onPress={onOpenQuickOrder} style={styles.secondaryBtn}>

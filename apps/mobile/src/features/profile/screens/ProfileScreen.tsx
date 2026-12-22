@@ -206,7 +206,7 @@ export function ProfileScreen({
         key: "quick_order",
         icon: "bolt",
         title: "B2B Quick-Order Pad",
-        subtitle: "Fast SKU entry & wholesale cart",
+        subtitle: "Fast Product ID entry & wholesale cart",
         onPress: onOpenQuickOrder,
       });
     }
@@ -306,15 +306,17 @@ export function ProfileScreen({
               <Text style={styles.userName} numberOfLines={1}>
                 Hey! {user.fullName}
               </Text>
-              <View style={styles.tierPill}>
-                <Text style={styles.tierPillText}>{tier.label}</Text>
-              </View>
+              {tier.label ? (
+                <View style={styles.tierPill}>
+                  <Text style={styles.tierPillText}>{tier.label}</Text>
+                </View>
+              ) : null}
             </View>
             <Text style={styles.identitySub} numberOfLines={1}>
               {user.businessName ? `${user.businessName} · ` : ""}
               {user.mobileNumber
                 ? `+91 ${user.mobileNumber}`
-                : user.email || "VRShop1 Member"}
+                : user.email || "VR Mall Member"}
             </Text>
             {isB2B && gstNumber ? (
               <Text style={styles.gstLine}>GSTIN: {gstNumber}</Text>
@@ -443,7 +445,7 @@ export function ProfileScreen({
 
         {/* About App Version */}
         <View style={styles.aboutVersionCard}>
-          <Text style={styles.aboutAppName}>About VRShop1</Text>
+          <Text style={styles.aboutAppName}>About VR Mall</Text>
           <Text style={styles.aboutAppVersion}>App Version 1.00</Text>
         </View>
 

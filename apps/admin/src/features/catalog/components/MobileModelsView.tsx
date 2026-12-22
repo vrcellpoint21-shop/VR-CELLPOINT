@@ -1,524 +1,428 @@
 "use client";
 
-import { FormEvent, useEffect, useState } from "react";
+import { Plus } from "lucide-react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import { AdminShell } from "../../../shared/components/layout/AdminShell";
+import { AdminModal } from "../../../shared/components/ui/AdminModal";
+import { AdminPageHeader } from "../../../shared/components/ui/AdminPageHeader";
+import { AdminToast } from "../../../shared/components/ui/AdminToast";
+import { ActionInfoMenu } from "../../../shared/components/ui/ActionInfoMenu";
+import { TableSkeleton } from "../../../shared/components/ui/TableSkeleton";
 import { ImagePickerField } from "../../../shared/components/media/ImagePickerField";
-
-interface MobileModelItem {
-  id: string;
-  name: string;
-  modelCode: string | null;
-  isActive: boolean;
-}
 
 interface MobileBrandGroup {
   id: string;
   name: string;
   slug: string;
   logoUrl: string | null;
+  mobileImageUrl?: string | null;
   isActive: boolean;
-  models: MobileModelItem[];
 }
 
 export function MobileModelsView() {
   const [brands, setBrands] = useState<MobileBrandGroup[]>([]);
-  const [brandName, setBrandName] = useState("");
-  const [brandLogoUrl, setBrandLogoUrl] = useState("");
-  const [selectedBrandId, setSelectedBrandId] = useState("");
-  const [modelName, setModelName] = useState("");
-  const [modelCode, setModelCode] = useState("");
-  const [editingBrandId, setEditingBrandId] = useState<string | null>(null);
-  const [editingBrandName, setEditingBrandName] = useState("");
-  const [editingBrandLogo, setEditingBrandLogo] = useState("");
-  const [editingBrandActive, setEditingBrandActive] = useState(true);
-  const [editingModelId, setEditingModelId] = useState<string | null>(null);
-  const [editingModelName, setEditingModelName] = useState("");
-  const [editingModelCode, setEditingModelCode] = useState("");
-  const [editingModelActive, setEditingModelActive] = useState(true);
+  const [loading, setLoading] = useState(true);
   const [feedback, setFeedback] = useState<{
     type: "ok" | "err";
     text: string;
   } | null>(null);
-  const [loading, setLoading] = useState(true);
 
-  const refreshModels = async () => {
-    const res = await fetch("/api/admin/models");
-    const json = (await res.json()) as { mobileBrands?: MobileBrandGroup[] };
-    const list = json.mobileBrands ?? [];
-    setBrands(list);
-    if (list.length > 0 && !selectedBrandId) {
-      setSelectedBrandId(list[0].id);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "ACTIVE" | "INACTIVE">("ALL");
+
+  // Add / Edit Brand Modal
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [formName, setFormName] = useState("");
+  const [formLogoUrl, setFormLogoUrl] = useState("");
+  const [formMobileImageUrl, setFormMobileImageUrl] = useState("");
+  const [formActive, setFormActive] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [modalError, setModalError] = useState<string | null>(null);
+
+  const loadData = async () => {
+    try {
+      const res = await fetch("/api/admin/models");
+      const json = (await res.json()) as {
+        mobileBrands?: MobileBrandGroup[];
+        error?: string;
+      };
+      if (!res.ok) {
+        setFeedback({ type: "err", text: json.error ?? "Unable to load mobile brands." });
+        return;
+      }
+      setBrands(json.mobileBrands ?? []);
+    } catch {
+      setFeedback({ type: "err", text: "Unable to load mobile brands." });
+    } finally {
+      setLoading(false);
     }
   };
 
   useEffect(() => {
-    let cancelled = false;
-    fetch("/api/admin/models")
-      .then((res) => res.json() as Promise<{ mobileBrands?: MobileBrandGroup[] }>)
-      .then((json) => {
-        if (!cancelled) {
-          const list = json.mobileBrands ?? [];
-          setBrands(list);
-          if (list.length > 0) setSelectedBrandId(list[0].id);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setFeedback({ type: "err", text: "Unable to load mobile brands." });
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
+    void loadData();
   }, []);
 
-  const handleAddBrand = async (e: FormEvent) => {
-    e.preventDefault();
-    setFeedback(null);
-    const res = await fetch("/api/admin/models", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        kind: "brand",
-        name: brandName,
-        logoUrl: brandLogoUrl.trim() || null,
-      }),
+  const filteredBrands = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return brands.filter((b) => {
+      const matchesStatus =
+        statusFilter === "ALL" ||
+        (statusFilter === "ACTIVE" ? b.isActive : !b.isActive);
+      const matchesQuery = !q || b.name.toLowerCase().includes(q);
+      return matchesStatus && matchesQuery;
     });
-    const json = (await res.json()) as { error?: string };
-    if (!res.ok) {
-      setFeedback({
-        type: "err",
-        text: json.error ?? "Failed to add mobile brand.",
-      });
-      return;
-    }
-    setBrandName("");
-    setBrandLogoUrl("");
-    setFeedback({ type: "ok", text: "Mobile brand added." });
-    await refreshModels();
+  }, [brands, searchQuery, statusFilter]);
+
+  const openAddBrand = () => {
+    setEditingId(null);
+    setFormName("");
+    setFormLogoUrl("");
+    setFormMobileImageUrl("");
+    setFormActive(true);
+    setModalError(null);
+    setModalOpen(true);
   };
 
-  const handleAddModel = async (e: FormEvent) => {
+  const openEditBrand = (brand: MobileBrandGroup) => {
+    setEditingId(brand.id);
+    setFormName(brand.name);
+    setFormLogoUrl(brand.logoUrl ?? "");
+    setFormMobileImageUrl(brand.mobileImageUrl ?? "");
+    setFormActive(brand.isActive);
+    setModalError(null);
+    setModalOpen(true);
+  };
+
+  const closeModal = () => {
+    if (saving) return;
+    setModalOpen(false);
+    setEditingId(null);
+    setModalError(null);
+  };
+
+  const handleSave = async (e: FormEvent) => {
     e.preventDefault();
-    setFeedback(null);
-    const res = await fetch("/api/admin/models", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        kind: "model",
-        mobileBrandId: selectedBrandId,
-        name: modelName,
-        modelCode: modelCode || null,
-      }),
-    });
-    const json = (await res.json()) as { error?: string };
-    if (!res.ok) {
-      setFeedback({
-        type: "err",
-        text: json.error ?? "Failed to add mobile model.",
-      });
+    if (!formName.trim()) {
+      setModalError("Brand name is required.");
       return;
     }
-    setModelName("");
-    setModelCode("");
-    setFeedback({ type: "ok", text: "Mobile model added." });
-    await refreshModels();
+
+    setSaving(true);
+    setModalError(null);
+    setFeedback(null);
+
+    try {
+      const isEdit = Boolean(editingId);
+      const res = await fetch("/api/admin/models", {
+        method: isEdit ? "PATCH" : "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kind: "brand",
+          ...(isEdit ? { id: editingId } : {}),
+          name: formName.trim(),
+          logoUrl: formLogoUrl.trim() || null,
+          mobileImageUrl: formMobileImageUrl.trim() || null,
+          isActive: formActive,
+        }),
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setModalError(json.error ?? "Unable to save mobile brand.");
+        return;
+      }
+
+      setModalOpen(false);
+      setEditingId(null);
+      setFeedback({
+        type: "ok",
+        text: `${isEdit ? "Updated" : "Added"} "${formName.trim()}".`,
+      });
+      await loadData();
+    } catch {
+      setModalError("Network error saving mobile brand.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleToggleStatus = async (brand: MobileBrandGroup) => {
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/admin/models", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          kind: "brand",
+          id: brand.id,
+          isActive: !brand.isActive,
+        }),
+      });
+      const json = (await res.json()) as { error?: string };
+      if (!res.ok) {
+        setFeedback({ type: "err", text: json.error ?? "Unable to update status." });
+        return;
+      }
+      setFeedback({
+        type: "ok",
+        text: `${brand.name} ${!brand.isActive ? "activated" : "deactivated"}.`,
+      });
+      await loadData();
+    } catch {
+      setFeedback({ type: "err", text: "Network error updating status." });
+    }
+  };
+
+  const handleDelete = async (brand: MobileBrandGroup) => {
+    if (!window.confirm(`Delete mobile brand "${brand.name}"?`)) return;
+    setFeedback(null);
+    try {
+      const res = await fetch(
+        `/api/admin/models?kind=brand&id=${encodeURIComponent(brand.id)}`,
+        { method: "DELETE" }
+      );
+      const json = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) {
+        setFeedback({
+          type: "err",
+          text: json.error ?? `Unable to delete ${brand.name}.`,
+        });
+        return;
+      }
+      setFeedback({ type: "ok", text: `Deleted "${brand.name}".` });
+      await loadData();
+    } catch {
+      setFeedback({ type: "err", text: "Network error deleting mobile brand." });
+    }
   };
 
   return (
     <AdminShell>
-      <div className="flex flex-col gap-6">
-        <div>
-          <h1 className="font-display text-[28px] font-bold leading-tight text-on-surface">
-            Mobile Brands &amp; Models
-          </h1>
-          <p className="text-sm text-on-surface-variant">
-            Full CRUD management for smartphone brands, brand logos, and compatible device models.
-          </p>
-        </div>
+      <div className="flex flex-col gap-5">
+        <AdminPageHeader
+          title="Mobile Brands"
+          subtitle="Manage mobile brands, brand logos, and featured mobile device images."
+          actions={
+            <button
+              type="button"
+              onClick={openAddBrand}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-primary px-4 text-[13px] font-semibold text-white shadow-xs transition hover:bg-secondary active:scale-[0.98]"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Add Mobile Brand</span>
+            </button>
+          }
+        />
 
-        {feedback ? (
-          <div
-            className={`rounded-lg px-4 py-3 text-sm font-medium ${
-              feedback.type === "ok"
-                ? "bg-success-container text-on-success-container"
-                : "bg-error-container text-on-error-container"
-            }`}
-          >
-            {feedback.text}
-          </div>
-        ) : null}
+        <AdminToast
+          feedback={feedback}
+          onDismiss={() => setFeedback(null)}
+        />
 
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          <form
-            onSubmit={(e) => void handleAddBrand(e)}
-            className="flex flex-col gap-3 rounded-xl border border-outline-variant bg-surface p-5 shadow-sm"
-          >
-            <h2 className="font-display text-base font-bold text-on-surface">
-              Add Mobile Phone Brand
-            </h2>
+        {/* Filter Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3.5">
+          <div className="flex flex-1 flex-wrap items-center gap-2.5">
             <input
-              type="text"
-              required
-              value={brandName}
-              onChange={(e) => setBrandName(e.target.value)}
-              placeholder="e.g. Apple, Samsung, OnePlus"
-              className="rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-sm text-on-surface"
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Search mobile brands..."
+              className="h-9 w-full max-w-xs rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs text-slate-900 placeholder:text-slate-400 outline-none focus:border-primary"
             />
-            <ImagePickerField
-              compact
-              value={brandLogoUrl}
-              onChange={setBrandLogoUrl}
-              searchQuery={brandName ? `${brandName} logo` : "mobile brand logo"}
-              placeholder="Brand logo URL, drag & drop, or upload"
-              maxKb={512}
-              onError={(msg) => setFeedback({ type: "err", text: msg })}
-            />
-            <button
-              type="submit"
-              className="self-start rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-on-primary hover:bg-secondary"
+            <select
+              value={statusFilter}
+              onChange={(e) =>
+                setStatusFilter(e.target.value as "ALL" | "ACTIVE" | "INACTIVE")
+              }
+              className="h-9 rounded-lg border border-slate-200 bg-slate-50 px-3 text-xs font-medium text-slate-700 outline-none focus:border-primary"
             >
-              + Add Mobile Brand
-            </button>
-          </form>
-
-          <form
-            onSubmit={(e) => void handleAddModel(e)}
-            className="flex flex-col gap-3 rounded-xl border border-outline-variant bg-surface p-5 shadow-sm"
-          >
-            <h2 className="font-display text-base font-bold text-on-surface">
-              Add Device Model
-            </h2>
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <select
-                required
-                value={selectedBrandId}
-                onChange={(e) => setSelectedBrandId(e.target.value)}
-                className="rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-sm text-on-surface"
-              >
-                <option value="">Select Brand</option>
-                {brands.map((b) => (
-                  <option key={b.id} value={b.id}>
-                    {b.name}
-                  </option>
-                ))}
-              </select>
-              <input
-                type="text"
-                required
-                value={modelName}
-                onChange={(e) => setModelName(e.target.value)}
-                placeholder="Model (e.g. iPhone 14 Pro)"
-                className="rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-sm text-on-surface"
-              />
-              <input
-                type="text"
-                value={modelCode}
-                onChange={(e) => setModelCode(e.target.value)}
-                placeholder="Code (e.g. A2890)"
-                className="rounded-lg border border-outline-variant bg-surface-container-low px-3 py-2 text-sm text-on-surface"
-              />
-            </div>
-            <button
-              type="submit"
-              className="self-start rounded-lg bg-primary px-4 py-2 text-xs font-semibold text-on-primary hover:bg-secondary"
-            >
-              + Add Device Model
-            </button>
-          </form>
+              <option value="ALL">All Statuses</option>
+              <option value="ACTIVE">Active Only</option>
+              <option value="INACTIVE">Inactive Only</option>
+            </select>
+          </div>
+          <span className="text-xs font-medium text-slate-500">
+            {filteredBrands.length} {filteredBrands.length === 1 ? "brand" : "brands"}
+          </span>
         </div>
 
-        <section className="rounded-xl border border-outline-variant bg-surface p-5 shadow-sm">
-          <h2 className="mb-4 font-display text-lg font-bold text-on-surface">
-            Compatibility Directory
-          </h2>
-          {loading ? (
-            <p className="text-xs text-on-surface-variant">
-              Loading mobile directory...
-            </p>
-          ) : brands.length === 0 ? (
-            <p className="text-xs text-on-surface-variant">
-              No mobile brands or models added yet.
-            </p>
-          ) : (
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-              {brands.map((brand) => (
-                <div
-                  key={brand.id}
-                  className="flex flex-col gap-3 rounded-lg border border-outline-variant bg-surface-container-low p-4"
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      {brand.logoUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={brand.logoUrl}
-                          alt={brand.name}
-                          className="h-7 w-7 rounded-md border border-outline-variant bg-surface object-contain p-0.5"
-                        />
-                      ) : null}
-                      <div>
-                        <h3 className="font-display text-sm font-bold text-on-surface">
-                          {brand.name}
-                        </h3>
-                        <span className="text-[11px] font-semibold text-primary">
-                          {brand.models.length} models
-                          {!brand.isActive ? " ⬢ Disabled" : ""}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setEditingBrandId(
-                            editingBrandId === brand.id ? null : brand.id
-                          );
-                          setEditingBrandName(brand.name);
-                          setEditingBrandLogo(brand.logoUrl ?? "");
-                          setEditingBrandActive(brand.isActive);
-                        }}
-                        className="rounded border border-outline-variant bg-surface px-2 py-0.5 text-[11px] font-semibold hover:border-primary"
-                      >
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          const res = await fetch(
-                            `/api/admin/models?kind=brand&id=${encodeURIComponent(
-                              brand.id
-                            )}`,
-                            { method: "DELETE" }
-                          );
-                          if (res.ok) {
-                            setFeedback({
-                              type: "ok",
-                              text: `Removed mobile brand ${brand.name}.`,
-                            });
-                            await refreshModels();
-                          }
-                        }}
-                        className="rounded border border-error/30 bg-surface px-2 py-0.5 text-[11px] font-semibold text-error"
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  </div>
-
-                  {editingBrandId === brand.id ? (
-                    <div className="space-y-2 rounded-lg border border-outline-variant bg-surface p-2.5">
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="text"
-                          value={editingBrandName}
-                          onChange={(e) => setEditingBrandName(e.target.value)}
-                          className="flex-1 rounded border border-outline-variant px-2 py-1 text-xs"
-                        />
-                        <label className="flex items-center gap-1 text-[11px] font-semibold">
-                          <input
-                            type="checkbox"
-                            checked={editingBrandActive}
-                            onChange={(e) =>
-                              setEditingBrandActive(e.target.checked)
-                            }
-                          />
-                          Active
-                        </label>
-                      </div>
-                      <ImagePickerField
-                        compact
-                        value={editingBrandLogo}
-                        onChange={setEditingBrandLogo}
-                        searchQuery={`${editingBrandName || brand.name} logo`}
-                        maxKb={512}
-                        onError={(msg) => setFeedback({ type: "err", text: msg })}
-                      />
-                      <div className="flex justify-end gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setEditingBrandId(null)}
-                          className="rounded border border-outline-variant px-2.5 py-1 text-[11px] font-semibold"
-                        >
-                          Cancel
-                        </button>
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            const res = await fetch("/api/admin/models", {
-                              method: "PATCH",
-                              headers: { "Content-Type": "application/json" },
-                              body: JSON.stringify({
-                                kind: "brand",
-                                id: brand.id,
-                                name: editingBrandName.trim() || brand.name,
-                                logoUrl: editingBrandLogo.trim() || null,
-                                isActive: editingBrandActive,
-                              }),
-                            });
-                            if (res.ok) {
-                              setEditingBrandId(null);
-                              setFeedback({
-                                type: "ok",
-                                text: `Updated ${editingBrandName || brand.name}.`,
-                              });
-                              await refreshModels();
-                            }
-                          }}
-                          className="rounded bg-primary px-2.5 py-1 text-[11px] font-semibold text-on-primary"
-                        >
-                          Save
-                        </button>
-                      </div>
-                    </div>
-                  ) : null}
-
-                  {brand.models.length === 0 ? (
-                    <p className="text-xs text-on-surface-variant">
-                      No models yet
-                    </p>
-                  ) : (
-                    <div className="flex flex-col gap-1.5">
-                      {brand.models.map((m) => (
-                        <div
-                          key={m.id}
-                          className="rounded-md border border-outline-variant bg-surface px-2.5 py-1.5 text-xs text-on-surface"
-                        >
-                          {editingModelId === m.id ? (
-                            <div className="space-y-1.5">
-                              <div className="flex gap-1.5">
-                                <input
-                                  type="text"
-                                  value={editingModelName}
-                                  onChange={(e) =>
-                                    setEditingModelName(e.target.value)
-                                  }
-                                  className="flex-1 rounded border border-outline-variant px-2 py-1 text-xs"
-                                />
-                                <input
-                                  type="text"
-                                  value={editingModelCode}
-                                  onChange={(e) =>
-                                    setEditingModelCode(e.target.value)
-                                  }
-                                  placeholder="Code"
-                                  className="w-24 rounded border border-outline-variant px-2 py-1 text-xs"
-                                />
-                              </div>
-                              <div className="flex items-center justify-between">
-                                <label className="flex items-center gap-1 text-[11px] font-semibold">
-                                  <input
-                                    type="checkbox"
-                                    checked={editingModelActive}
-                                    onChange={(e) =>
-                                      setEditingModelActive(e.target.checked)
-                                    }
-                                  />
-                                  Active
-                                </label>
-                                <div className="flex gap-1.5">
-                                  <button
-                                    type="button"
-                                    onClick={() => setEditingModelId(null)}
-                                    className="rounded border border-outline-variant px-2 py-0.5 text-[11px]"
-                                  >
-                                    Cancel
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={async () => {
-                                      const res = await fetch(
-                                        "/api/admin/models",
-                                        {
-                                          method: "PATCH",
-                                          headers: {
-                                            "Content-Type": "application/json",
-                                          },
-                                          body: JSON.stringify({
-                                            kind: "model",
-                                            id: m.id,
-                                            name:
-                                              editingModelName.trim() || m.name,
-                                            modelCode:
-                                              editingModelCode.trim() || null,
-                                            isActive: editingModelActive,
-                                          }),
-                                        }
-                                      );
-                                      if (res.ok) {
-                                        setEditingModelId(null);
-                                        setFeedback({
-                                          type: "ok",
-                                          text: `Updated model ${
-                                            editingModelName || m.name
-                                          }.`,
-                                        });
-                                        await refreshModels();
-                                      }
-                                    }}
-                                    className="rounded bg-primary px-2 py-0.5 text-[11px] font-semibold text-on-primary"
-                                  >
-                                    Save
-                                  </button>
-                                </div>
-                              </div>
-                            </div>
+        {/* Mobile Brands Table */}
+        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-left">
+              <thead className="border-b border-slate-200 bg-slate-50">
+                <tr>
+                  <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                    Mobile Brand
+                  </th>
+                  <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                    Mobile Image
+                  </th>
+                  <th className="px-4 py-3 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                    Status
+                  </th>
+                  <th className="px-4 py-3 text-right text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                    Actions
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {loading ? (
+                  <TableSkeleton rows={6} columns={4} />
+                ) : filteredBrands.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={4}
+                      className="px-4 py-10 text-center text-sm text-slate-500"
+                    >
+                      No mobile brands found.
+                    </td>
+                  </tr>
+                ) : (
+                  filteredBrands.map((brand) => (
+                    <tr key={brand.id} className="hover:bg-slate-50/70">
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-3">
+                          {brand.logoUrl ? (
+                            <img
+                              src={brand.logoUrl}
+                              alt={brand.name}
+                              className="h-9 w-9 rounded-lg border border-slate-200 bg-white object-contain p-1"
+                            />
                           ) : (
-                            <div className="flex items-center justify-between gap-2">
-                              <span className={!m.isActive ? "line-through opacity-60" : ""}>
-                                {m.name}
-                                {m.modelCode ? ` (${m.modelCode})` : ""}
-                              </span>
-                              <div className="flex items-center gap-1.5">
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setEditingModelId(m.id);
-                                    setEditingModelName(m.name);
-                                    setEditingModelCode(m.modelCode ?? "");
-                                    setEditingModelActive(m.isActive);
-                                  }}
-                                  className="text-[11px] font-semibold text-primary hover:underline"
-                                >
-                                  Edit
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={async () => {
-                                    const res = await fetch(
-                                      `/api/admin/models?kind=model&id=${encodeURIComponent(
-                                        m.id
-                                      )}`,
-                                      { method: "DELETE" }
-                                    );
-                                    if (res.ok) {
-                                      setFeedback({
-                                        type: "ok",
-                                        text: `Removed model ${m.name}.`,
-                                      });
-                                      await refreshModels();
-                                    }
-                                  }}
-                                  className="text-[11px] font-semibold text-error hover:underline"
-                                >
-                                  Delete
-                                </button>
-                              </div>
+                            <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-xs font-bold text-slate-500">
+                              {brand.name.slice(0, 2).toUpperCase()}
                             </div>
                           )}
+                          <span className="text-sm font-semibold text-slate-900">
+                            {brand.name}
+                          </span>
                         </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
+                      </td>
+                      <td className="px-4 py-3">
+                        {brand.mobileImageUrl ? (
+                          <img
+                            src={brand.mobileImageUrl}
+                            alt={`${brand.name} device`}
+                            className="h-10 w-10 rounded-lg border border-slate-200 bg-white object-contain p-0.5"
+                          />
+                        ) : (
+                          <span className="text-xs text-slate-400">—</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3">
+                        <button
+                          type="button"
+                          onClick={() => void handleToggleStatus(brand)}
+                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                            brand.isActive
+                              ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                              : "bg-rose-50 text-rose-700 border border-rose-200"
+                          }`}
+                        >
+                          {brand.isActive ? "Active" : "Inactive"}
+                        </button>
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <ActionInfoMenu
+                          label={`Actions for ${brand.name}`}
+                          items={[
+                            {
+                              label: "Edit",
+                              onClick: () => openEditBrand(brand),
+                            },
+                            {
+                              label: brand.isActive ? "Deactivate" : "Activate",
+                              onClick: () => void handleToggleStatus(brand),
+                            },
+                            {
+                              label: "Delete",
+                              tone: "danger",
+                              dividerBefore: true,
+                              onClick: () => void handleDelete(brand),
+                            },
+                          ]}
+                        />
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
       </div>
+
+      {/* Add / Edit Brand Modal */}
+      {modalOpen ? (
+        <AdminModal
+          open={modalOpen}
+          onClose={closeModal}
+          title={editingId ? "Edit Mobile Brand" : "Add Mobile Brand"}
+          subtitle="Upload the brand logo and featured mobile image."
+        >
+          <form onSubmit={handleSave} className="flex flex-col gap-4">
+            {modalError ? (
+              <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+                {modalError}
+              </div>
+            ) : null}
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                Brand Name *
+              </label>
+              <input
+                type="text"
+                required
+                value={formName}
+                onChange={(e) => setFormName(e.target.value)}
+                placeholder="e.g. Samsung, Apple, Redmi"
+                className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none focus:border-primary"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                Brand Logo
+              </label>
+              <ImagePickerField
+                value={formLogoUrl}
+                onChange={setFormLogoUrl}
+                guideline="brand"
+              />
+            </div>
+
+            <div>
+              <label className="mb-1 block text-xs font-semibold text-slate-700">
+                Mobile Device Image (Home Screen)
+              </label>
+              <ImagePickerField
+                value={formMobileImageUrl}
+                onChange={setFormMobileImageUrl}
+                guideline="brand"
+              />
+            </div>
+
+            <div className="flex justify-end gap-2 border-t border-slate-100 pt-3">
+              <button
+                type="button"
+                onClick={closeModal}
+                className="h-9 rounded-lg border border-slate-200 px-4 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="h-9 rounded-lg bg-primary px-5 text-xs font-semibold text-white hover:bg-secondary disabled:opacity-60"
+              >
+                {saving ? "Saving..." : editingId ? "Save Changes" : "Add Brand"}
+              </button>
+            </div>
+          </form>
+        </AdminModal>
+      ) : null}
     </AdminShell>
   );
 }

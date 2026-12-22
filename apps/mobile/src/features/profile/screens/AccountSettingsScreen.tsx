@@ -43,22 +43,6 @@ export function AccountSettingsScreen({
     }
   }, [initialSettings]);
 
-  const commitUpdate = (next: AccountSettingsState) => {
-    setSettings(next);
-    setHasChanges(true);
-    onChange?.(next);
-  };
-
-  const updatePrivacy = (
-    key: keyof AccountSettingsState["privacy"],
-    value: boolean
-  ) => {
-    commitUpdate({
-      ...settings,
-      privacy: { ...settings.privacy, [key]: value },
-    });
-  };
-
   const handleSave = () => {
     onSave(settings);
     setHasChanges(false);
@@ -80,45 +64,7 @@ export function AccountSettingsScreen({
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* Privacy Settings */}
-        <View style={styles.section}>
-          <View style={styles.sectionHeaderRow}>
-            <FontAwesome5 name="shield-alt" size={14} color={COLORS.primary} />
-            <Text style={styles.sectionTitle}>Privacy</Text>
-          </View>
-
-          <View style={styles.settingCard}>
-            <View style={styles.settingRow}>
-              <View style={styles.settingInfo}>
-                <Text style={styles.settingLabel}>Profile Visibility</Text>
-                <Text style={styles.settingDesc}>Make profile visible to others</Text>
-              </View>
-              <Switch
-                value={settings.privacy.profileVisible}
-                onValueChange={(value) => updatePrivacy("profileVisible", value)}
-                trackColor={{ false: COLORS.outlineVariant, true: COLORS.primary }}
-                thumbColor={COLORS.surface}
-              />
-            </View>
-
-            <View style={styles.divider} />
-
-            <View style={styles.settingRow}>
-              <View style={styles.settingInfo}>
-                <Text style={styles.settingLabel}>Purchase History</Text>
-                <Text style={styles.settingDesc}>Show purchase history publicly</Text>
-              </View>
-              <Switch
-                value={settings.privacy.showPurchaseHistory}
-                onValueChange={(value) => updatePrivacy("showPurchaseHistory", value)}
-                trackColor={{ false: COLORS.outlineVariant, true: COLORS.primary }}
-                thumbColor={COLORS.surface}
-              />
-            </View>
-          </View>
-        </View>
-
-        {/* Regional Defaults */}
+        {/* Preferences */}
         <View style={styles.section}>
           <View style={styles.sectionHeaderRow}>
             <FontAwesome5 name="sliders-h" size={14} color={COLORS.primary} />
@@ -138,7 +84,7 @@ export function AccountSettingsScreen({
             <View style={styles.settingRow}>
               <View style={styles.settingInfo}>
                 <Text style={styles.settingLabel}>Currency</Text>
-                <Text style={styles.settingDesc}>INR (â‚¹)</Text>
+                <Text style={styles.settingDesc}>INR (₹)</Text>
               </View>
             </View>
           </View>
@@ -168,7 +114,7 @@ export function AccountSettingsScreen({
             </View>
             <View style={styles.actionInfo}>
               <Text style={styles.actionLabel}>Terms &amp; Conditions</Text>
-              <Text style={styles.actionDesc}>Privacy policy, RMA &amp; warranty terms</Text>
+              <Text style={styles.actionDesc}>General terms of use &amp; return policy</Text>
             </View>
             <FontAwesome5
               name="chevron-right"

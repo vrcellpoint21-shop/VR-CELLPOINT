@@ -9,6 +9,7 @@ import {
   View,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { useKeyboardHeight } from "../../../shared/hooks/useKeyboardVisible";
 import { COLORS } from "../../../shared/theme/colors";
 
 interface Review {
@@ -37,6 +38,7 @@ export function ProductReviewsScreen({
   onBack,
   onSubmitReview,
 }: ProductReviewsScreenProps) {
+  const keyboardHeight = useKeyboardHeight();
   const [showWriteReview, setShowWriteReview] = useState(false);
   const [userRating, setUserRating] = useState(0);
   const [userComment, setUserComment] = useState("");
@@ -61,7 +63,7 @@ export function ProductReviewsScreen({
               star <= rating ? styles.starFilled : styles.starEmpty,
             ]}
           >
-            â˜…
+            ★
           </Text>
         ))}
       </View>
@@ -80,7 +82,7 @@ export function ProductReviewsScreen({
                 star <= userRating ? styles.starFilled : styles.starEmpty,
               ]}
             >
-              â˜…
+              ★
             </Text>
           </Pressable>
         ))}
@@ -112,9 +114,12 @@ export function ProductReviewsScreen({
 
       <ScrollView
         keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
+        keyboardDismissMode="none"
         style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
+        contentContainerStyle={[
+          styles.scrollContent,
+          keyboardHeight > 0 && { paddingBottom: keyboardHeight + 28 },
+        ]}
         showsVerticalScrollIndicator={false}
       >
         {/* Overall Rating Card */}
@@ -130,7 +135,7 @@ export function ProductReviewsScreen({
               const percent = totalReviews > 0 ? (count / totalReviews) * 100 : 0;
               return (
                 <View key={stars} style={styles.distributionRow}>
-                  <Text style={styles.distributionLabel}>{stars}â˜…</Text>
+                  <Text style={styles.distributionLabel}>{stars}★</Text>
                   <View style={styles.distributionBar}>
                     <View
                       style={[
@@ -152,7 +157,7 @@ export function ProductReviewsScreen({
             onPress={() => setShowWriteReview(true)}
             style={styles.writeReviewButton}
           >
-            <Text style={styles.writeReviewButtonText}>âœ Write a Review</Text>
+            <Text style={styles.writeReviewButtonText}>✍ Write a Review</Text>
           </Pressable>
         ) : (
           <View style={styles.writeReviewCard}>
@@ -207,7 +212,7 @@ export function ProductReviewsScreen({
                   <Text style={styles.reviewUserName}>{review.userName}</Text>
                   {review.verified && (
                     <View style={styles.verifiedBadge}>
-                      <Text style={styles.verifiedText}>âœ“ Verified</Text>
+                      <Text style={styles.verifiedText}>✓ Verified</Text>
                     </View>
                   )}
                 </View>

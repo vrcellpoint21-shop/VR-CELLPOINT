@@ -13,7 +13,7 @@ describe("VRShop1 App Settings Validation", () => {
     expect(
       appSettingsSchema.safeParse({
         ...DEFAULT_APP_SETTINGS,
-        defaultGstPercent: 35,
+        returnPolicyTerms: "Short",
       }).success
     ).toBe(false);
   });

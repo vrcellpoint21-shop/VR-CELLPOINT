@@ -1,9 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { FormEvent, useEffect, useState } from "react";
 import { AdminShell } from "../../../shared/components/layout/AdminShell";
-import { ImagePickerField } from "../../../shared/components/media/ImagePickerField";
 
 interface AdminMePayload {
   admin?: {
@@ -11,8 +11,6 @@ interface AdminMePayload {
     fullName: string;
     email: string;
     mobileNumber: string;
-    avatarUrl: string;
-    twoFactorEnabled: boolean;
     roleName: string;
     roleSlug: string;
     lastLoginAt: string | null;
@@ -27,15 +25,12 @@ export function AdminProfileView() {
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
-  const [avatarUrl, setAvatarUrl] = useState("");
   const [roleLabel, setRoleLabel] = useState("Super Admin");
-  const [twoFactorEnabled, setTwoFactorEnabled] = useState(false);
   const [lastLoginAt, setLastLoginAt] = useState<string | null>(null);
   const [createdAt, setCreatedAt] = useState<string | null>(null);
 
   const [savingProfile, setSavingProfile] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
-  const [toggling2FA, setToggling2FA] = useState(false);
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -52,7 +47,6 @@ export function AdminProfileView() {
 
   useEffect(() => {
     let cancelled = false;
-    setLoading(true);
     fetch("/api/admin/auth/me")
       .then((res) => res.json() as Promise<AdminMePayload>)
       .then((json) => {
@@ -61,9 +55,7 @@ export function AdminProfileView() {
           setFullName(json.admin.fullName);
           setEmail(json.admin.email);
           setPhone(json.admin.mobileNumber ?? "");
-          setAvatarUrl(json.admin.avatarUrl ?? "");
           setRoleLabel(json.admin.roleName || "Super Admin");
-          setTwoFactorEnabled(Boolean(json.admin.twoFactorEnabled));
           setLastLoginAt(json.admin.lastLoginAt);
           setCreatedAt(json.admin.createdAt);
         } else if (json.error) {
@@ -96,7 +88,6 @@ export function AdminProfileView() {
           fullName: fullName.trim(),
           email: email.trim(),
           mobileNumber: phone.trim(),
-          avatarUrl: avatarUrl.trim() || null,
         }),
       });
       const json = (await res.json()) as AdminMePayload & { message?: string };
@@ -108,9 +99,8 @@ export function AdminProfileView() {
         setFullName(json.admin.fullName);
         setEmail(json.admin.email);
         setPhone(json.admin.mobileNumber ?? "");
-        setAvatarUrl(json.admin.avatarUrl ?? "");
       }
-      window.dispatchEvent(new Event("vrshop1-admin-profile-updated"));
+      window.dispatchEvent(new Event("vrmall-admin-profile-updated"));
       setFeedback({
         type: "ok",
         text: json.message ?? "Profile updated successfully.",
@@ -175,38 +165,6 @@ export function AdminProfileView() {
     }
   };
 
-  const handleToggle2FA = async () => {
-    const nextValue = !twoFactorEnabled;
-    setToggling2FA(true);
-    setFeedback(null);
-    try {
-      const res = await fetch("/api/admin/auth/me", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          action: "toggle_2fa",
-          twoFactorEnabled: nextValue,
-        }),
-      });
-      const json = (await res.json()) as AdminMePayload & { message?: string };
-      if (!res.ok) {
-        setFeedback({ type: "err", text: json.error ?? "Unable to update 2FA setting." });
-        return;
-      }
-      setTwoFactorEnabled(Boolean(json.admin?.twoFactorEnabled ?? nextValue));
-      setFeedback({
-        type: "ok",
-        text:
-          json.message ??
-          (nextValue ? "2FA enabled." : "2FA disabled."),
-      });
-    } catch {
-      setFeedback({ type: "err", text: "Network error updating 2FA." });
-    } finally {
-      setToggling2FA(false);
-    }
-  };
-
   const handleSignOutAll = async () => {
     await fetch("/api/admin/auth/logout", { method: "POST" });
     router.push("/login");
@@ -224,11 +182,17 @@ export function AdminProfileView() {
       <div className="flex flex-col gap-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
+            <Link
+              href="/"
+              className="mb-1.5 inline-flex items-center gap-1 text-xs font-semibold text-primary hover:underline"
+            >
+              ← Back to Dashboard
+            </Link>
             <h1 className="font-display text-[28px] font-bold leading-tight text-on-surface">
               Admin Profile &amp; Security
             </h1>
             <p className="text-sm text-on-surface-variant">
-              Manage your VRShop1 account details, profile image, password, and 2FA security.
+              Manage your VR Mall account details, password, and 2FA security.
             </p>
           </div>
           <button
@@ -248,17 +212,9 @@ export function AdminProfileView() {
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 items-start">
             <section className="rounded-xl border border-outline-variant bg-surface p-6 shadow-sm flex flex-col gap-5">
               <div className="flex items-center gap-3">
-                {avatarUrl ? (
-                  <img
-                    src={avatarUrl}
-                    alt={fullName || "Admin"}
-                    className="h-14 w-14 shrink-0 rounded-full object-cover border border-outline-variant"
-                  />
-                ) : (
-                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary font-display text-lg font-bold text-on-primary">
-                    {initials}
-                  </div>
-                )}
+                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-primary font-display text-lg font-bold text-on-primary">
+                  {initials}
+                </div>
                 <div className="min-w-0">
                   <h2 className="truncate font-display text-lg font-bold text-on-surface">
                     {fullName || "Admin"}
@@ -314,20 +270,6 @@ export function AdminProfileView() {
                     {feedback.text}
                   </div>
                 ) : null}
-
-                <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-on-surface">
-                    Profile Image
-                  </label>
-                  <ImagePickerField
-                    value={avatarUrl}
-                    onChange={(next) => setAvatarUrl(next)}
-                    placeholder="https://... or upload profile photo"
-                    recommendedText="Square avatar (max 512 KB)"
-                    compact
-                    onError={(msg) => setFeedback({ type: "err", text: msg })}
-                  />
-                </div>
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <label className="flex flex-col gap-1 text-xs font-semibold text-on-surface">
@@ -434,31 +376,6 @@ export function AdminProfileView() {
                   </button>
                 </div>
               </form>
-
-              <section className="rounded-xl border border-outline-variant bg-surface p-6 shadow-sm flex flex-col gap-3">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h2 className="font-display text-base font-bold text-on-surface">
-                      Two-Factor Authentication (2FA)
-                    </h2>
-                    <p className="text-xs text-on-surface-variant">
-                      Toggle 2FA requirement for sensitive admin security operations.
-                    </p>
-                  </div>
-                  <button
-                    type="button"
-                    disabled={toggling2FA}
-                    onClick={() => void handleToggle2FA()}
-                    className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
-                      twoFactorEnabled
-                        ? "bg-success-container text-on-success-container"
-                        : "bg-surface-container-high text-on-surface-variant"
-                    }`}
-                  >
-                    {twoFactorEnabled ? "2FA Enabled (Click to Disable)" : "2FA Disabled (Click to Enable)"}
-                  </button>
-                </div>
-              </section>
             </section>
           </div>
         )}

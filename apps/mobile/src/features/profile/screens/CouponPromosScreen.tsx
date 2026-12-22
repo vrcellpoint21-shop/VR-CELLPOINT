@@ -124,13 +124,13 @@ export function CouponPromosScreen({
     }
   };
 
-  const formatINR = (amount: number) => `â‚¹${amount.toLocaleString("en-IN")}`;
+  const formatINR = (amount: number) => `₹${amount.toLocaleString("en-IN")}`;
 
   const getDiscountText = (coupon: Coupon) => {
     if (coupon.discountType === "percentage") {
       return `${coupon.discountValue}% OFF`;
     }
-    return `â‚¹${coupon.discountValue} OFF`;
+    return `₹${coupon.discountValue} OFF`;
   };
 
   return (
@@ -189,7 +189,7 @@ export function CouponPromosScreen({
         {appliedCouponCode && (
           <View style={styles.appliedCouponCard}>
             <View style={styles.appliedCouponContent}>
-              <Text style={styles.appliedCouponIcon}>âœ“</Text>
+              <Text style={styles.appliedCouponIcon}>✓</Text>
               <View style={styles.appliedCouponInfo}>
                 <Text style={styles.appliedCouponCode}>{appliedCouponCode}</Text>
                 <Text style={styles.appliedCouponText}>Coupon applied successfully</Text>
@@ -248,16 +248,16 @@ export function CouponPromosScreen({
                   <View style={styles.couponDetails}>
                     {coupon.minOrderValue ? (
                       <Text style={styles.couponDetailText}>
-                        â€¢ Min order: {formatINR(coupon.minOrderValue)}
+                        • Min order: {formatINR(coupon.minOrderValue)}
                       </Text>
                     ) : null}
                     {coupon.maxDiscount ? (
                       <Text style={styles.couponDetailText}>
-                        â€¢ Max discount: {formatINR(coupon.maxDiscount)}
+                        • Max discount: {formatINR(coupon.maxDiscount)}
                       </Text>
                     ) : null}
                     <Text style={styles.couponDetailText}>
-                      â€¢ Valid till {coupon.expiresAt}
+                      • Valid till {coupon.expiresAt}
                     </Text>
                   </View>
 

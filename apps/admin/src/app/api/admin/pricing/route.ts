@@ -3,7 +3,6 @@ import { prisma } from "@/shared/db/prisma";
 import { requireAdminSession } from "@/shared/security/admin-guard";
 import {
   PricingSummaryPayload,
-  computeQuantityTiers,
   validatePricingUpdate,
 } from "@/features/catalog/services/pricing";
 
@@ -11,52 +10,22 @@ export async function GET() {
   try {
     const guard = await requireAdminSession("pricing.read");
     if (!guard.ok) return guard.response;
-    const [products, overrides] = await Promise.all([
-      prisma.product.findMany({
-        orderBy: { updatedAt: "desc" },
-        take: 100,
-      }),
-      prisma.customerSpecificPrice.findMany({
-        include: {
-          customer: { select: { fullName: true, email: true } },
-          product: { select: { sku: true, name: true } },
-        },
-        orderBy: { updatedAt: "desc" },
-        take: 100,
-      }),
-    ]);
+
+    const products = await prisma.product.findMany({
+      where: { isActive: true },
+      orderBy: { updatedAt: "desc" },
+      take: 100,
+    });
 
     const payload: PricingSummaryPayload = {
-      products: products.map((p) => {
-        const retailPrice = Number(p.retailPrice);
-        const wholesalePrice = Number(p.wholesalePrice);
-        const { tier1Price, tier2Price } = computeQuantityTiers(
-          retailPrice,
-          wholesalePrice
-        );
-        return {
-          id: p.id,
-          sku: p.sku,
-          name: p.name,
-          retailPrice,
-          wholesalePrice,
-          mrp: p.mrp ? Number(p.mrp) : null,
-          taxRate: Number(p.taxRate),
-          minOrderQtyB2B: p.minOrderQtyB2B,
-          tier1Price,
-          tier2Price,
-        };
-      }),
-      customerOverrides: overrides.map((o) => ({
-        id: o.id,
-        customerId: o.customerId,
-        customerName: o.customer.fullName,
-        customerEmail: o.customer.email ?? "",
-        productId: o.productId,
-        sku: o.product.sku,
-        productName: o.product.name,
-        customPrice: Number(o.customPrice),
-        isActive: o.isActive,
+      products: products.map((p) => ({
+        id: p.id,
+        name: p.name,
+        retailPrice: Number(p.retailPrice),
+        wholesalePrice: Number(p.wholesalePrice),
+        mrp: p.mrp ? Number(p.mrp) : null,
+        taxRate: Number(p.taxRate),
+        minOrderQtyB2B: p.minOrderQtyB2B,
       })),
     };
 

@@ -80,8 +80,8 @@ export async function GET(
       totalAmount,
       paymentStatus: order.paymentStatus,
       items: order.items.map((item) => ({
+        productId: item.productId,
         name: item.productNameSnapshot,
-        sku: item.skuSnapshot,
         quantity: item.quantity,
         unitPrice: Number(item.unitPrice),
         totalPrice: Number(item.totalPrice),
@@ -94,7 +94,7 @@ export async function GET(
       (item, idx) => `
       <tr>
         <td>${idx + 1}</td>
-        <td>${escapeHtml(item.productNameSnapshot)}<br/><small>SKU: ${escapeHtml(item.skuSnapshot)}</small></td>
+        <td>${escapeHtml(item.productNameSnapshot)}<br/><small>Product ID: ${escapeHtml(item.productId)}</small></td>
         <td class="num">${item.quantity}</td>
         <td class="num">₹${Number(item.unitPrice).toLocaleString("en-IN")}</td>
         <td class="num">₹${Number(item.totalPrice).toLocaleString("en-IN")}</td>
@@ -132,7 +132,7 @@ export async function GET(
   <div class="sheet">
     <div class="top">
       <div>
-        <h1>VRShop1</h1>
+        <h1>VR Mall</h1>
         <div class="muted">Tax Invoice (GST)</div>
       </div>
       <div style="text-align:right">

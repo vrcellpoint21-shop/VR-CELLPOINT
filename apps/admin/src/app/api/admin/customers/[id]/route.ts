@@ -4,7 +4,7 @@ import { prisma } from "@/shared/db/prisma";
 import { requireAdminSession } from "@/shared/security/admin-guard";
 import { hashPassword } from "@/shared/security/auth-security";
 
-/** GET /api/admin/customers/[id] â€” full customer profile */
+/** GET /api/admin/customers/[id] — full customer profile */
 export async function GET(
   _request: Request,
   { params }: { params: Promise<{ id: string }> }
@@ -18,7 +18,11 @@ export async function GET(
       where: { id },
       include: {
         addresses: true,
-        b2bApplication: true,
+        b2bApplication: {
+          include: {
+            documents: { orderBy: { uploadedAt: "desc" } },
+          },
+        },
         orders: {
           orderBy: { createdAt: "desc" },
           take: 50,
@@ -33,7 +37,7 @@ export async function GET(
           },
         },
         customPrices: {
-          include: { product: { select: { name: true, sku: true } } },
+          include: { product: { select: { id: true, name: true } } },
         },
         _count: { select: { orders: true, wishlistItems: true } },
       },
@@ -71,10 +75,25 @@ export async function GET(
         wishlistCount: customer._count.wishlistItems,
         b2bApplication: customer.b2bApplication
           ? {
+              id: customer.b2bApplication.id,
               status: customer.b2bApplication.status,
               businessName: customer.b2bApplication.businessName,
+              ownerName: customer.b2bApplication.ownerName,
+              contactNumber: customer.b2bApplication.contactNumber,
+              email: customer.b2bApplication.email,
+              businessType: customer.b2bApplication.businessType,
               gstNumber: customer.b2bApplication.gstNumber,
               panNumber: customer.b2bApplication.panNumber,
+              businessAddress: customer.b2bApplication.businessAddress,
+              reviewNotes: customer.b2bApplication.reviewNotes,
+              reviewedAt: customer.b2bApplication.reviewedAt?.toISOString() ?? null,
+              documents: customer.b2bApplication.documents.map((doc) => ({
+                id: doc.id,
+                documentType: doc.documentType,
+                fileUrl: doc.fileUrl,
+                fileName: doc.fileName,
+                uploadedAt: doc.uploadedAt.toISOString(),
+              })),
             }
           : null,
         addresses: customer.addresses.map((a) => ({
@@ -89,8 +108,8 @@ export async function GET(
         })),
         customPrices: customer.customPrices.map((cp) => ({
           id: cp.id,
+          productId: cp.product.id,
           productName: cp.product.name,
-          sku: cp.product.sku,
           price: Number(cp.customPrice),
         })),
       },
@@ -108,7 +127,7 @@ export async function GET(
   }
 }
 
-/** PUT /api/admin/customers/[id] â€” edit customer profile */
+/** PUT /api/admin/customers/[id] — edit customer profile */
 export async function PUT(
   request: Request,
   { params }: { params: Promise<{ id: string }> }

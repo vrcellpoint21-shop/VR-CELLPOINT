@@ -16,11 +16,11 @@ export function SplashScreen({
           source={require("../../../../assets/logo.png")}
           style={styles.logo}
           resizeMode="contain"
-          accessibilityLabel="VRShop1 Logo"
+          accessibilityLabel="VR Mall Logo"
         />
       </View>
 
-      <Text style={styles.brandTitle}>VRShop1</Text>
+      <Text style={styles.brandTitle}>VR Mall</Text>
       <Text style={styles.brandSubtitle}>Mobile Spare Parts ⬢ B2C &amp; B2B</Text>
 
       <View style={styles.loaderContainer}>

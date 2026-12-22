@@ -58,7 +58,7 @@ export async function GET(request: Request) {
         itemCount: o.items.reduce((sum, i) => sum + i.quantity, 0),
         previewImageUrl: o.items[0]?.product?.images[0]?.url ?? undefined,
         previewTitle: o.items[0]?.productNameSnapshot ?? undefined,
-        previewSku: o.items[0]?.skuSnapshot ?? undefined,
+        previewProductId: o.items[0]?.productId ?? undefined,
         totals: {
           subtotal: Number(o.subtotal),
           discountAmount: Number(o.discountAmount),

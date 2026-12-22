@@ -40,7 +40,7 @@ export function WalletStoreCreditsScreen({
   const [showAddMoney, setShowAddMoney] = useState(false);
   const [addAmount, setAddAmount] = useState("");
 
-  const formatINR = (amount: number) => `â‚¹${amount.toLocaleString("en-IN")}`;
+  const formatINR = (amount: number) => `₹${amount.toLocaleString("en-IN")}`;
 
   const quickAmounts = [500, 1000, 2000, 5000];
 
@@ -74,7 +74,7 @@ export function WalletStoreCreditsScreen({
           <View style={styles.balanceHeader}>
             <Text style={styles.balanceLabel}>Available Balance</Text>
             <View style={styles.walletIcon}>
-              <Text style={styles.walletIconText}>ðŸ’³</Text>
+              <Text style={styles.walletIconText}>💳</Text>
             </View>
           </View>
           <Text style={styles.balanceAmount}>{formatINR(balance)}</Text>
@@ -96,7 +96,7 @@ export function WalletStoreCreditsScreen({
             <Text style={styles.sectionTitle}>Enter Amount</Text>
             <View style={styles.inputRow}>
               <View style={styles.inputContainer}>
-                <Text style={styles.currencyPrefix}>â‚¹</Text>
+                <Text style={styles.currencyPrefix}>₹</Text>
                 <TextInput
                   value={addAmount}
                   onChangeText={(text) => setAddAmount(text.replace(/[^0-9]/g, ""))}
@@ -135,12 +135,12 @@ export function WalletStoreCreditsScreen({
 
         {/* Benefits Info */}
         <View style={styles.benefitsCard}>
-          <Text style={styles.benefitsTitle}>ðŸ’¡ Wallet Benefits</Text>
+          <Text style={styles.benefitsTitle}>💡 Wallet Benefits</Text>
           <View style={styles.benefitsList}>
-            <Text style={styles.benefitItem}>â€¢ Faster checkout - no payment gateway</Text>
-            <Text style={styles.benefitItem}>â€¢ Instant refunds credited to wallet</Text>
-            <Text style={styles.benefitItem}>â€¢ Exclusive cashback offers</Text>
-            <Text style={styles.benefitItem}>â€¢ Secure & encrypted transactions</Text>
+            <Text style={styles.benefitItem}>• Faster checkout - no payment gateway</Text>
+            <Text style={styles.benefitItem}>• Instant refunds credited to wallet</Text>
+            <Text style={styles.benefitItem}>• Exclusive cashback offers</Text>
+            <Text style={styles.benefitItem}>• Secure & encrypted transactions</Text>
           </View>
         </View>
 
@@ -173,7 +173,7 @@ export function WalletStoreCreditsScreen({
                       ]}
                     >
                       <Text style={styles.transactionIconText}>
-                        {transaction.type === "credit" ? "+" : "âˆ’"}
+                        {transaction.type === "credit" ? "+" : "−"}
                       </Text>
                     </View>
                     <View style={styles.transactionInfo}>
@@ -193,7 +193,7 @@ export function WalletStoreCreditsScreen({
                           : styles.transactionAmountDebit,
                       ]}
                     >
-                      {transaction.type === "credit" ? "+" : "âˆ’"}
+                      {transaction.type === "credit" ? "+" : "−"}
                       {formatINR(transaction.amount)}
                     </Text>
                     <Text style={styles.transactionBalance}>

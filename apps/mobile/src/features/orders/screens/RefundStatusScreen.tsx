@@ -101,16 +101,16 @@ const getStatusLabel = (status: RefundStatus["status"]): string => {
 const getStatusIcon = (status: RefundStatus["status"]): string => {
   switch (status) {
     case "completed":
-      return "âœ…";
+      return "✅";
     case "failed":
-      return "âŒ";
+      return "❌";
     case "cancelled":
-      return "ðŸš«";
+      return "🚫";
     case "processing":
     case "approved":
-      return "â³";
+      return "⏳";
     default:
-      return "ðŸ“";
+      return "📝";
   }
 };
 
@@ -219,7 +219,7 @@ export function RefundStatusScreen({
 
           <View style={styles.paymentMethodBox}>
             <View style={styles.paymentIcon}>
-              <Text style={styles.paymentIconText}>ðŸ’³</Text>
+              <Text style={styles.paymentIconText}>💳</Text>
             </View>
             <View style={styles.paymentInfo}>
               <Text style={styles.paymentMethod}>
@@ -232,7 +232,7 @@ export function RefundStatusScreen({
           </View>
 
           <View style={styles.infoBox}>
-            <Text style={styles.infoIcon}>â„¹ï¸</Text>
+            <Text style={styles.infoIcon}>ℹ️</Text>
             <Text style={styles.infoText}>
               {refundStatus.status === "completed"
                 ? "Refund has been credited to your account"
@@ -244,7 +244,7 @@ export function RefundStatusScreen({
         {/* Failure Reason */}
         {refundStatus.failureReason && (
           <View style={styles.failureCard}>
-            <Text style={styles.failureTitle}>âŒ Refund Failed</Text>
+            <Text style={styles.failureTitle}>❌ Refund Failed</Text>
             <Text style={styles.failureReason}>
               {refundStatus.failureReason}
             </Text>

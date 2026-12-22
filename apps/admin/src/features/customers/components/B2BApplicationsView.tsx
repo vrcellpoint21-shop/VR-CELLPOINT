@@ -237,7 +237,7 @@ export function B2BApplicationsView() {
                           </span>
                         </td>
                         <td className="px-4 py-3 font-mono text-xs text-on-surface">
-                          {app.gstNumber ?? "â€”"}
+                          {app.gstNumber ?? "—"}
                         </td>
                         <td className="px-4 py-3 text-sm text-on-surface-variant">
                           {app.businessType}

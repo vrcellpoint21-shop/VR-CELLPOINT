@@ -51,10 +51,9 @@ export const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
   {
     title: "Catalogue",
     items: [
-      { label: "Categories & Models", href: "/categories", icon: "categories" },
-      { label: "Brands", href: "/brands", icon: "brands" },
+      { label: "Categories & Subcategories", href: "/categories", icon: "categories" },
       { label: "Products", href: "/products", icon: "products" },
-      { label: "Mobile Brands & Models", href: "/models", icon: "models" },
+      { label: "Mobile Brands", href: "/models", icon: "models" },
       { label: "Inventory", href: "/inventory", icon: "inventory" },
       { label: "Pricing", href: "/pricing", icon: "pricing" },
     ],

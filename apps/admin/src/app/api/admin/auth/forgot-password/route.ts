@@ -12,14 +12,14 @@ import {
  * Admin password reset flow:
  *
  * Step 1  POST { action: "request", email }
- *   â†’ Locates the AdminUser, generates an email OTP, returns resetToken.
+ *   → Locates the AdminUser, generates an email OTP, returns resetToken.
  *     devOtp is exposed in non-production only.
  *
  * Step 2  POST { action: "verify", email, otp, resetToken }
- *   â†’ Verifies the OTP and returns a short-lived confirmedToken.
+ *   → Verifies the OTP and returns a short-lived confirmedToken.
  *
  * Step 3  POST { action: "reset", email, confirmedToken, newPassword }
- *   â†’ Updates the admin password and clears active console sessions.
+ *   → Updates the admin password and clears active console sessions.
  */
 
 const requestSchema = z.object({
