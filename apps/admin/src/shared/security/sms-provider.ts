@@ -7,6 +7,9 @@
 export type OtpPurpose = "register" | "login" | "reset_password";
 
 export function isFixedDevOtpEnabled(): boolean {
+  if (process.env.OTP_ALLOW_TEST_OTP === "true") {
+    return true;
+  }
   if (process.env.NODE_ENV === "production") {
     return false;
   }
@@ -37,7 +40,7 @@ export async function sendSmsOtp(
   const message = `Your ${appName} ${purposeLabel} OTP is ${otp}. Valid for 10 minutes. Do not share it with anyone.`;
 
   if (!provider || provider === "console" || provider === "dev") {
-    if (process.env.NODE_ENV === "production") {
+    if (process.env.NODE_ENV === "production" && !isFixedDevOtpEnabled()) {
       throw new Error(
         "SMS_PROVIDER must be configured in production to send OTPs."
       );

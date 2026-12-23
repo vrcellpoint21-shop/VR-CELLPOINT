@@ -145,7 +145,7 @@ async function main() {
   });
   if (superAdminRole) {
     const defaultAdminEmail =
-      process.env.SEED_SUPER_ADMIN_EMAIL ?? "admin@VRShop1.com";
+      (process.env.SEED_SUPER_ADMIN_EMAIL ?? "admin@vrshop1.com").toLowerCase();
     const defaultAdminPassword =
       process.env.SEED_SUPER_ADMIN_PASSWORD ?? "Admin@123456";
     const passwordHash = await bcrypt.hash(defaultAdminPassword, 10);

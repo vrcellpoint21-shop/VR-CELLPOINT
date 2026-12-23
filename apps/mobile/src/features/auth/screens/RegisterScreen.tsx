@@ -33,7 +33,7 @@ interface RegisterScreenProps {
   onSwitchToB2B: () => void;
 }
 
-type Step = "form" | "otp" | "password";
+type Step = "form" | "otp";
 
 const OTP_LENGTH = 4;
 const RESEND_SECONDS = 60;
@@ -187,7 +187,6 @@ export function RegisterScreen({
   const [step, setStep] = useState<Step>("form");
   const [otp, setOtp] = useState("    ");
   const [otpToken, setOtpToken] = useState<string | null>(null);
-  const [otpVerifiedToken, setOtpVerifiedToken] = useState<string | null>(null);
   const [devOtpHint, setDevOtpHint] = useState<string | null>(null);
   const [resendActive, setResendActive] = useState(false);
   const countdown = useCountdown(RESEND_SECONDS, resendActive);
@@ -254,6 +253,12 @@ export function RegisterScreen({
     }
     if (addressLine.trim().length < 5) {
       return "Enter your complete address.";
+    }
+    if (password.length < 6) {
+      return "Password must be at least 6 characters.";
+    }
+    if (password !== confirmPassword) {
+      return "Passwords do not match.";
     }
     return null;
   };
@@ -376,32 +381,6 @@ export function RegisterScreen({
         return;
       }
 
-      setOtpVerifiedToken(verifyJson.otpVerifiedToken);
-      setStep("password");
-    } catch {
-      setError(`Unable to reach server (${apiBase}). Please try again.`);
-    } finally {
-      setSubmitting(false);
-    }
-  }, [apiBase, otp, otpToken, mobileNumber]);
-
-  const handleCompleteRegistration = useCallback(async () => {
-    setError(null);
-    if (password.length < 6) {
-      setError("Password must be at least 6 characters.");
-      return;
-    }
-    if (password !== confirmPassword) {
-      setError("Passwords do not match.");
-      return;
-    }
-    if (!apiBase || !otpVerifiedToken) {
-      setError("OTP verification expired. Please verify your mobile number again.");
-      return;
-    }
-
-    setSubmitting(true);
-    try {
       const regRes = await fetch(`${apiBase}/api/auth/register`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -409,7 +388,7 @@ export function RegisterScreen({
           fullName: fullName.trim(),
           mobileNumber: mobileNumber.trim(),
           password,
-          otpVerifiedToken,
+          otpVerifiedToken: verifyJson.otpVerifiedToken,
           ...(email.trim() ? { email: email.trim().toLowerCase() } : {}),
           accountType: "B2C",
           addressDetails: {
@@ -445,12 +424,12 @@ export function RegisterScreen({
     }
   }, [
     apiBase,
-    otpVerifiedToken,
+    otp,
+    otpToken,
     mobileNumber,
     fullName,
     email,
     password,
-    confirmPassword,
     pincode,
     city,
     stateName,
@@ -754,7 +733,7 @@ export function RegisterScreen({
                 </View>
 
                 {/* Complete Address */}
-                <View style={[styles.fieldRow, { marginBottom: 0 }]}>
+                <View style={styles.fieldRow}>
                   <View style={styles.iconBadge}>
                     <Image
                       source={require("../../../../assets/icon-home.png")}
@@ -783,6 +762,8 @@ export function RegisterScreen({
                         maxLength={250}
                         textAlignVertical="top"
                         style={styles.addressInput}
+                        returnKeyType="next"
+                        onSubmitEditing={() => passwordRef.current?.focus()}
                       />
                       <Text style={styles.charCount}>
                         {addressLine.length}/250
@@ -790,8 +771,67 @@ export function RegisterScreen({
                     </View>
                   </View>
                 </View>
+
+                {/* Password */}
+                <View style={styles.fieldRow}>
+                  <View style={styles.iconBadge}>
+                    <FontAwesome5 name="lock" size={14} color="#0B4EDB" />
+                  </View>
+                  <View style={styles.fieldCol}>
+                    <Text style={styles.label}>
+                      Password <Text style={styles.req}>*</Text>
+                    </Text>
+                    <View style={styles.passwordWrap}>
+                      <TextInput
+                        ref={passwordRef}
+                        value={password}
+                        onChangeText={setPassword}
+                        placeholder="Create password (min 6 chars)"
+                        placeholderTextColor="#64748B"
+                        secureTextEntry={!showPassword}
+                        style={styles.passwordInput}
+                        returnKeyType="next"
+                        onSubmitEditing={() => confirmPasswordRef.current?.focus()}
+                      />
+                      <Pressable
+                        onPress={() => setShowPassword((v) => !v)}
+                        hitSlop={8}
+                        style={styles.eyeToggle}
+                      >
+                        <FontAwesome5
+                          name={showPassword ? "eye-slash" : "eye"}
+                          size={14}
+                          color="#64748B"
+                        />
+                      </Pressable>
+                    </View>
+                  </View>
+                </View>
+
+                {/* Confirm Password */}
+                <View style={[styles.fieldRow, { marginBottom: 0 }]}>
+                  <View style={styles.iconBadge}>
+                    <FontAwesome5 name="check-circle" size={14} color="#0B4EDB" />
+                  </View>
+                  <View style={styles.fieldCol}>
+                    <Text style={styles.label}>
+                      Confirm Password <Text style={styles.req}>*</Text>
+                    </Text>
+                    <TextInput
+                      ref={confirmPasswordRef}
+                      value={confirmPassword}
+                      onChangeText={setConfirmPassword}
+                      placeholder="Re-enter your password"
+                      placeholderTextColor="#64748B"
+                      secureTextEntry={!showPassword}
+                      style={styles.input}
+                      returnKeyType="done"
+                      onSubmitEditing={handleSendOtp}
+                    />
+                  </View>
+                </View>
               </View>
-            ) : step === "otp" ? (
+            ) : (
               /* Step 2: OTP verification */
               <View style={styles.card}>
                 <View style={styles.otpHeader}>
@@ -828,73 +868,6 @@ export function RegisterScreen({
                   </Text>
                 </Pressable>
               </View>
-            ) : (
-              /* Step 3: Create Password after OTP verification */
-              <View style={styles.card}>
-                <View style={styles.otpHeader}>
-                  <Text style={styles.otpTitle}>Create Password</Text>
-                  <Text style={{ fontSize: 12, fontWeight: "700", color: "#059669" }}>
-                    Mobile Verified ✓
-                  </Text>
-                </View>
-
-                <View style={styles.fieldRow}>
-                  <View style={styles.iconBadge}>
-                    <FontAwesome5 name="lock" size={14} color="#0B4EDB" />
-                  </View>
-                  <View style={styles.fieldCol}>
-                    <Text style={styles.label}>
-                      Password <Text style={styles.req}>*</Text>
-                    </Text>
-                    <View style={styles.passwordWrap}>
-                      <TextInput
-                        ref={passwordRef}
-                        value={password}
-                        onChangeText={setPassword}
-                        placeholder="Create password (min 6 chars)"
-                        placeholderTextColor="#64748B"
-                        secureTextEntry={!showPassword}
-                        style={styles.passwordInput}
-                        returnKeyType="next"
-                        onSubmitEditing={() => confirmPasswordRef.current?.focus()}
-                      />
-                      <Pressable
-                        onPress={() => setShowPassword((v) => !v)}
-                        hitSlop={8}
-                        style={styles.eyeToggle}
-                      >
-                        <FontAwesome5
-                          name={showPassword ? "eye-slash" : "eye"}
-                          size={14}
-                          color="#64748B"
-                        />
-                      </Pressable>
-                    </View>
-                  </View>
-                </View>
-
-                <View style={[styles.fieldRow, { marginBottom: 0 }]}>
-                  <View style={styles.iconBadge}>
-                    <FontAwesome5 name="check-circle" size={14} color="#0B4EDB" />
-                  </View>
-                  <View style={styles.fieldCol}>
-                    <Text style={styles.label}>
-                      Confirm Password <Text style={styles.req}>*</Text>
-                    </Text>
-                    <TextInput
-                      ref={confirmPasswordRef}
-                      value={confirmPassword}
-                      onChangeText={setConfirmPassword}
-                      placeholder="Re-enter your password"
-                      placeholderTextColor="#64748B"
-                      secureTextEntry={!showPassword}
-                      style={styles.input}
-                      returnKeyType="done"
-                      onSubmitEditing={handleCompleteRegistration}
-                    />
-                  </View>
-                </View>
-              </View>
             )}
           </ScrollView>
 
@@ -930,7 +903,7 @@ export function RegisterScreen({
                     </View>
                   )}
                 </Pressable>
-              ) : step === "otp" ? (
+              ) : (
                 <Pressable
                   onPress={handleVerifyOtp}
                   disabled={submitting}
@@ -945,25 +918,8 @@ export function RegisterScreen({
                   {submitting ? (
                     <ActivityIndicator color="#FFFFFF" />
                   ) : (
-                    <Text style={styles.primaryBtnText}>Verify OTP</Text>
-                  )}
-                </Pressable>
-              ) : (
-                <Pressable
-                  onPress={handleCompleteRegistration}
-                  disabled={submitting}
-                  style={({ pressed }) => [
-                    styles.primaryBtn,
-                    pressed && styles.primaryBtnPressed,
-                    submitting && styles.primaryBtnDisabled,
-                  ]}
-                  accessibilityRole="button"
-                >
-                  {submitting ? (
-                    <ActivityIndicator color="#FFFFFF" />
-                  ) : (
                     <Text style={styles.primaryBtnText}>
-                      Create Customer Account
+                      Verify & Create Account
                     </Text>
                   )}
                 </Pressable>
