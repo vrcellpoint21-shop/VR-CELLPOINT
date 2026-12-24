@@ -379,14 +379,18 @@ export function RegisterScreen({
 
         <KeyboardAvoidingView
           style={styles.flex}
-          behavior={Platform.OS === "ios" ? "padding" : undefined}
+          behavior={Platform.OS === "ios" ? "padding" : "height"}
+          keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 12}
         >
           <ScrollView
             ref={scrollRef}
             style={styles.scroll}
             contentContainerStyle={[
               styles.scrollContent,
-              keyboardHeight > 0 && { paddingBottom: keyboardHeight + 24 },
+              keyboardVisible && {
+                justifyContent: "flex-start",
+                paddingBottom: Math.max(keyboardHeight, 240) + 32,
+              },
             ]}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="none"
@@ -402,11 +406,11 @@ export function RegisterScreen({
               />
               <Text style={styles.brandTitle}>VR Mall</Text>
               <Text style={styles.screenTitle}>Create Customer Account</Text>
-              <Text style={styles.screenSub}>
-                {step === "form"
-                  ? "Enter your details to get started"
-                  : "Enter the 4-digit OTP sent to your mobile"}
-              </Text>
+              {step === "otp" ? (
+                <Text style={styles.screenSub}>
+                  Enter the 4-digit OTP sent to your mobile
+                </Text>
+              ) : null}
             </View>
 
             {/* Error banner */}
@@ -417,27 +421,21 @@ export function RegisterScreen({
             ) : null}
 
             {step === "form" ? (
-              <View style={styles.card}>
+              <View style={styles.formWrap}>
                 {/* Full Name */}
-                <View style={styles.fieldRow}>
-                  <View style={styles.iconBadge}>
-                    <Image
-                      source={require("../../../../assets/icon-user.png")}
-                      style={styles.badgeIcon}
-                      resizeMode="contain"
-                    />
-                  </View>
-                  <View style={styles.fieldCol}>
-                    <Text style={styles.label}>
-                      Full Name <Text style={styles.req}>*</Text>
-                    </Text>
+                <View style={styles.fieldGroup}>
+                  <Text style={styles.label}>
+                    Full Name <Text style={styles.req}>*</Text>
+                  </Text>
+                  <View style={styles.inputBox}>
+                    <FontAwesome5 name="user" size={15} solid color="#0B4EDB" style={styles.inputIcon} />
                     <TextInput
                       value={fullName}
                       onChangeText={setFullName}
                       placeholder="Enter your full name"
-                      placeholderTextColor="#64748B"
+                      placeholderTextColor="#94A3B8"
                       autoCapitalize="words"
-                      style={styles.input}
+                      style={styles.inputText}
                       returnKeyType="next"
                       onSubmitEditing={() => mobileRef.current?.focus()}
                     />
@@ -445,99 +443,95 @@ export function RegisterScreen({
                 </View>
 
                 {/* Mobile Number */}
-                <View style={styles.fieldRow}>
-                  <View style={styles.iconBadge}>
-                    <Image
-                      source={require("../../../../assets/icon-phone.png")}
-                      style={styles.badgeIcon}
-                      resizeMode="contain"
-                    />
-                  </View>
-                  <View style={styles.fieldCol}>
-                    <Text style={styles.label}>
-                      Mobile Number <Text style={styles.req}>*</Text>
-                    </Text>
-                    <View style={styles.phoneInputBox}>
-                      <View style={styles.countryPicker}>
-                        <Text style={styles.countryCode}>+91</Text>
-                        <Image
-                          source={require("../../../../assets/icon-chevron-down.png")}
-                          style={styles.chevronIcon}
-                          resizeMode="contain"
-                        />
-                      </View>
-                      <View style={styles.inputDivider} />
-                      <TextInput
-                        ref={mobileRef}
-                        value={mobileNumber}
-                        onChangeText={(v) =>
-                          setMobileNumber(v.replace(/\D/g, "").slice(0, 10))
-                        }
-                        placeholder="Enter 10-digit mobile number"
-                        placeholderTextColor="#64748B"
-                        keyboardType="phone-pad"
-                        maxLength={10}
-                        style={styles.phoneTextInput}
-                        returnKeyType="next"
-                        onSubmitEditing={() => passwordRef.current?.focus()}
-                      />
+                <View style={styles.fieldGroup}>
+                  <Text style={styles.label}>
+                    Mobile Number <Text style={styles.req}>*</Text>
+                  </Text>
+                  <View style={styles.inputBox}>
+                    <FontAwesome5 name="mobile-alt" size={16} color="#0B4EDB" style={styles.inputIcon} />
+                    <View style={styles.countryPicker}>
+                      <Text style={styles.countryCode}>+91</Text>
                     </View>
+                    <View style={styles.inputDivider} />
+                    <TextInput
+                      ref={mobileRef}
+                      value={mobileNumber}
+                      onChangeText={(v) =>
+                        setMobileNumber(v.replace(/\D/g, "").slice(0, 10))
+                      }
+                      onFocus={() => {
+                        setTimeout(() => {
+                          scrollRef.current?.scrollTo({ y: 80, animated: true });
+                        }, 180);
+                      }}
+                      placeholder="Enter 10-digit mobile number"
+                      placeholderTextColor="#94A3B8"
+                      keyboardType="phone-pad"
+                      maxLength={10}
+                      style={styles.inputText}
+                      returnKeyType="next"
+                      onSubmitEditing={() => passwordRef.current?.focus()}
+                    />
                   </View>
                 </View>
 
                 {/* Password */}
-                <View style={styles.fieldRow}>
-                  <View style={styles.iconBadge}>
-                    <FontAwesome5 name="lock" size={14} color="#0B4EDB" />
-                  </View>
-                  <View style={styles.fieldCol}>
-                    <Text style={styles.label}>
-                      Password <Text style={styles.req}>*</Text>
-                    </Text>
-                    <View style={styles.passwordWrap}>
-                      <TextInput
-                        ref={passwordRef}
-                        value={password}
-                        onChangeText={setPassword}
-                        placeholder="Create password (min 6 chars)"
-                        placeholderTextColor="#64748B"
-                        secureTextEntry={!showPassword}
-                        style={styles.passwordInput}
-                        returnKeyType="next"
-                        onSubmitEditing={() => confirmPasswordRef.current?.focus()}
+                <View style={styles.fieldGroup}>
+                  <Text style={styles.label}>
+                    Password <Text style={styles.req}>*</Text>
+                  </Text>
+                  <View style={styles.inputBox}>
+                    <FontAwesome5 name="lock" size={14} solid color="#0B4EDB" style={styles.inputIcon} />
+                    <TextInput
+                      ref={passwordRef}
+                      value={password}
+                      onChangeText={setPassword}
+                      onFocus={() => {
+                        setTimeout(() => {
+                          scrollRef.current?.scrollTo({ y: 160, animated: true });
+                        }, 180);
+                      }}
+                      placeholder="Create password (min 6 chars)"
+                      placeholderTextColor="#94A3B8"
+                      secureTextEntry={!showPassword}
+                      style={styles.inputText}
+                      returnKeyType="next"
+                      onSubmitEditing={() => confirmPasswordRef.current?.focus()}
+                    />
+                    <Pressable
+                      onPress={() => setShowPassword((v) => !v)}
+                      hitSlop={10}
+                      style={styles.eyeToggle}
+                    >
+                      <FontAwesome5
+                        name={showPassword ? "eye-slash" : "eye"}
+                        size={14}
+                        color="#64748B"
                       />
-                      <Pressable
-                        onPress={() => setShowPassword((v) => !v)}
-                        hitSlop={8}
-                        style={styles.eyeToggle}
-                      >
-                        <FontAwesome5
-                          name={showPassword ? "eye-slash" : "eye"}
-                          size={14}
-                          color="#64748B"
-                        />
-                      </Pressable>
-                    </View>
+                    </Pressable>
                   </View>
                 </View>
 
                 {/* Confirm Password */}
-                <View style={[styles.fieldRow, { marginBottom: 0 }]}>
-                  <View style={styles.iconBadge}>
-                    <FontAwesome5 name="check-circle" size={14} color="#0B4EDB" />
-                  </View>
-                  <View style={styles.fieldCol}>
-                    <Text style={styles.label}>
-                      Confirm Password <Text style={styles.req}>*</Text>
-                    </Text>
+                <View style={[styles.fieldGroup, { marginBottom: 0 }]}>
+                  <Text style={styles.label}>
+                    Confirm Password <Text style={styles.req}>*</Text>
+                  </Text>
+                  <View style={styles.inputBox}>
+                    <FontAwesome5 name="shield-alt" size={14} solid color="#0B4EDB" style={styles.inputIcon} />
                     <TextInput
                       ref={confirmPasswordRef}
                       value={confirmPassword}
                       onChangeText={setConfirmPassword}
+                      onFocus={() => {
+                        setTimeout(() => {
+                          scrollRef.current?.scrollToEnd({ animated: true });
+                        }, 180);
+                      }}
                       placeholder="Re-enter your password"
-                      placeholderTextColor="#64748B"
+                      placeholderTextColor="#94A3B8"
                       secureTextEntry={!showPassword}
-                      style={styles.input}
+                      style={styles.inputText}
                       returnKeyType="done"
                       onSubmitEditing={handleSendOtp}
                     />
@@ -607,11 +601,7 @@ export function RegisterScreen({
                     <ActivityIndicator color="#FFFFFF" />
                   ) : (
                     <View style={styles.btnContent}>
-                      <Image
-                        source={require("../../../../assets/icon-send.png")}
-                        style={styles.sendIcon}
-                        resizeMode="contain"
-                      />
+                      <FontAwesome5 name="paper-plane" size={15} solid color="#FFFFFF" />
                       <Text style={styles.primaryBtnText}>Send OTP to Mobile</Text>
                     </View>
                   )}
@@ -669,10 +659,10 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     flexGrow: 1,
-    justifyContent: "flex-end",
-    paddingHorizontal: 22,
-    paddingTop: 24,
-    paddingBottom: 16,
+    justifyContent: "center",
+    paddingHorizontal: 24,
+    paddingTop: 12,
+    paddingBottom: 24,
   },
   backBtn: {
     width: 40,
@@ -686,15 +676,15 @@ const styles = StyleSheet.create({
   },
   brandBlock: {
     alignItems: "center",
-    marginBottom: 24,
+    marginBottom: 28,
   },
   logoImage: {
-    width: 68,
-    height: 46,
-    marginBottom: 6,
+    width: 152,
+    height: 100,
+    marginBottom: 8,
   },
   brandTitle: {
-    fontSize: 22,
+    fontSize: 24,
     fontWeight: "800",
     color: "#0F172A",
     letterSpacing: -0.3,
@@ -707,16 +697,16 @@ const styles = StyleSheet.create({
   },
   screenSub: {
     marginTop: 4,
-    fontSize: 13,
+    fontSize: 13.5,
     color: "#64748B",
     textAlign: "center",
   },
   errorBanner: {
     backgroundColor: COLORS.errorContainer,
     borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    marginBottom: 12,
+    paddingHorizontal: 14,
+    paddingVertical: 11,
+    marginBottom: 16,
   },
   errorText: {
     color: COLORS.onErrorContainer,
@@ -728,56 +718,39 @@ const styles = StyleSheet.create({
     paddingHorizontal: 0,
     paddingVertical: 4,
   },
-  fieldRow: {
-    flexDirection: "row",
-    alignItems: "flex-start",
-    gap: 10,
-    marginBottom: 14,
+  formWrap: {
+    width: "100%",
   },
-  iconBadge: {
-    width: 38,
-    height: 38,
-    borderRadius: 11,
-    backgroundColor: "#F1F5F9",
-    alignItems: "center",
-    justifyContent: "center",
-    marginTop: 22,
-  },
-  badgeIcon: {
-    width: 18,
-    height: 18,
-  },
-  fieldCol: {
-    flex: 1,
+  fieldGroup: {
+    marginBottom: 16,
   },
   label: {
     fontSize: 13,
     fontWeight: "600",
     color: "#334155",
-    marginBottom: 6,
+    marginBottom: 7,
   },
   req: {
     color: "#EF4444",
   },
-  input: {
-    height: 46,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: "#E2E8F0",
-    backgroundColor: "#F8FAFC",
-    paddingHorizontal: 14,
-    fontSize: 14,
-    color: "#0F172A",
-  },
-  phoneInputBox: {
-    height: 46,
+  inputBox: {
+    height: 48,
     borderRadius: 12,
     borderWidth: 1,
     borderColor: "#E2E8F0",
     backgroundColor: "#F8FAFC",
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 12,
+    paddingHorizontal: 14,
+  },
+  inputIcon: {
+    marginRight: 10,
+  },
+  inputText: {
+    flex: 1,
+    fontSize: 14.5,
+    color: "#0F172A",
+    paddingVertical: 0,
   },
   countryPicker: {
     flexDirection: "row",
