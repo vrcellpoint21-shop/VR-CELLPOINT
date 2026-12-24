@@ -365,24 +365,18 @@ export function RegisterScreen({
 
   return (
     <View style={styles.root}>
-      {/* Top & Bottom Decorative Wave Shapes */}
-      <Image
-        source={require("../../../../assets/login-wave-top.png")}
-        style={[
-          styles.waveTop,
-          { width, height: Math.round(width * 0.38), transform: [{ scaleX: -1 }] },
-        ]}
-        resizeMode="cover"
-        pointerEvents="none"
-      />
-      <Image
-        source={require("../../../../assets/login-wave-bottom.png")}
-        style={[styles.waveBottom, { width, height: Math.round(width * 0.22) }]}
-        resizeMode="cover"
-        pointerEvents="none"
-      />
-
       <SafeAreaView style={styles.safe} edges={["top", "left", "right"]}>
+        <View style={styles.headerRow}>
+          <Pressable
+            onPress={step === "otp" ? () => setStep("form") : onBack}
+            style={styles.backBtn}
+            accessibilityLabel="Back"
+            accessibilityRole="button"
+          >
+            <FontAwesome5 name="arrow-left" size={16} color="#0F172A" />
+          </Pressable>
+        </View>
+
         <KeyboardAvoidingView
           style={styles.flex}
           behavior={Platform.OS === "ios" ? "padding" : undefined}
@@ -392,38 +386,27 @@ export function RegisterScreen({
             style={styles.scroll}
             contentContainerStyle={[
               styles.scrollContent,
-              keyboardHeight > 0 && { paddingBottom: keyboardHeight + 32 },
+              keyboardHeight > 0 && { paddingBottom: keyboardHeight + 24 },
             ]}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="none"
             showsVerticalScrollIndicator={false}
           >
-            {/* Top Bar + Branding */}
-            <View style={styles.topSection}>
-              <Pressable
-                onPress={step === "otp" ? () => setStep("form") : onBack}
-                style={styles.backBtn}
-                accessibilityLabel="Back"
-                accessibilityRole="button"
-              >
-                <FontAwesome5 name="arrow-left" size={16} color={COLORS.onSurface} />
-              </Pressable>
-
-              <View style={styles.brandBlock}>
-                <Image
-                  source={require("../../../../assets/logo.png")}
-                  style={styles.logoImage}
-                  resizeMode="contain"
-                  accessibilityLabel="VR Mall Logo"
-                />
-                <Text style={styles.brandTitle}>VR Mall</Text>
-                <Text style={styles.brandSubtitle}>Mobile Spare Parts</Text>
-                <View style={styles.brandUnderline} />
-                <Text style={styles.screenTitle}>Create Customer Account</Text>
-                <Text style={styles.screenSub}>
-                  Register &amp; verify with mobile OTP
-                </Text>
-              </View>
+            {/* Branding */}
+            <View style={styles.brandBlock}>
+              <Image
+                source={require("../../../../assets/logo.png")}
+                style={styles.logoImage}
+                resizeMode="contain"
+                accessibilityLabel="VR Mall Logo"
+              />
+              <Text style={styles.brandTitle}>VR Mall</Text>
+              <Text style={styles.screenTitle}>Create Customer Account</Text>
+              <Text style={styles.screenSub}>
+                {step === "form"
+                  ? "Enter your details to get started"
+                  : "Enter the 4-digit OTP sent to your mobile"}
+              </Text>
             </View>
 
             {/* Error banner */}
@@ -665,20 +648,18 @@ export function RegisterScreen({
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: "#F2F6FE",
-  },
-  waveTop: {
-    position: "absolute",
-    top: 0,
-    left: 0,
-  },
-  waveBottom: {
-    position: "absolute",
-    bottom: 0,
-    left: 0,
+    backgroundColor: "#FFFFFF",
   },
   safe: {
     flex: 1,
+    backgroundColor: "#FFFFFF",
+  },
+  headerRow: {
+    paddingHorizontal: 18,
+    paddingTop: 6,
+    paddingBottom: 4,
+    flexDirection: "row",
+    alignItems: "center",
   },
   flex: {
     flex: 1,
@@ -687,81 +668,55 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 14,
-    paddingTop: 8,
-    paddingBottom: 14,
-  },
-  topSection: {
-    position: "relative",
-    alignItems: "center",
-    marginBottom: 12,
+    flexGrow: 1,
+    justifyContent: "flex-end",
+    paddingHorizontal: 22,
+    paddingTop: 24,
+    paddingBottom: 16,
   },
   backBtn: {
-    position: "absolute",
-    left: 2,
-    top: 4,
-    width: 38,
-    height: 38,
-    borderRadius: 19,
-    backgroundColor: "#FFFFFF",
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: "#F8FAFC",
+    borderWidth: 1,
+    borderColor: "#E2E8F0",
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: "#0F172A",
-    shadowOffset: { width: 0, height: 3 },
-    shadowOpacity: 0.08,
-    shadowRadius: 8,
-    elevation: 3,
-    zIndex: 2,
-  },
-  backGlyph: {
-    fontSize: 18,
-    fontWeight: "700",
-    color: "#0F172A",
   },
   brandBlock: {
     alignItems: "center",
+    marginBottom: 24,
   },
   logoImage: {
-    width: 56,
-    height: 38,
-    marginBottom: 2,
+    width: 68,
+    height: 46,
+    marginBottom: 6,
   },
   brandTitle: {
-    fontSize: 23,
+    fontSize: 22,
     fontWeight: "800",
     color: "#0F172A",
     letterSpacing: -0.3,
   },
-  brandSubtitle: {
-    fontSize: 12,
-    fontWeight: "500",
-    color: "#64748B",
-    marginTop: 1,
-  },
-  brandUnderline: {
-    marginTop: 6,
-    width: 34,
-    height: 3.5,
-    borderRadius: 2,
-    backgroundColor: "#1453D6",
-  },
   screenTitle: {
-    marginTop: 8,
+    marginTop: 6,
     fontSize: 20,
-    fontWeight: "800",
+    fontWeight: "700",
     color: "#0F172A",
   },
   screenSub: {
-    marginTop: 2,
+    marginTop: 4,
     fontSize: 13,
     color: "#64748B",
+    textAlign: "center",
   },
   errorBanner: {
     backgroundColor: COLORS.errorContainer,
     borderRadius: 12,
     paddingHorizontal: 12,
     paddingVertical: 10,
-    marginBottom: 10,
+    marginBottom: 12,
   },
   errorText: {
     color: COLORS.onErrorContainer,
@@ -769,31 +724,24 @@ const styles = StyleSheet.create({
     fontWeight: "600",
   },
   card: {
-    backgroundColor: "#FFFFFF",
-    borderRadius: 22,
-    padding: 14,
-    borderWidth: 1,
-    borderColor: "#E6EEFA",
-    shadowColor: "#1D4ED8",
-    shadowOffset: { width: 0, height: 8 },
-    shadowOpacity: 0.08,
-    shadowRadius: 16,
-    elevation: 4,
+    backgroundColor: "transparent",
+    paddingHorizontal: 0,
+    paddingVertical: 4,
   },
   fieldRow: {
     flexDirection: "row",
     alignItems: "flex-start",
     gap: 10,
-    marginBottom: 12,
+    marginBottom: 14,
   },
   iconBadge: {
-    width: 34,
-    height: 34,
-    borderRadius: 10,
-    backgroundColor: "#EEF4FF",
+    width: 38,
+    height: 38,
+    borderRadius: 11,
+    backgroundColor: "#F1F5F9",
     alignItems: "center",
     justifyContent: "center",
-    marginTop: 18,
+    marginTop: 22,
   },
   badgeIcon: {
     width: 18,
@@ -802,39 +750,34 @@ const styles = StyleSheet.create({
   fieldCol: {
     flex: 1,
   },
-  pinLabelRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-  },
   label: {
     fontSize: 13,
-    fontWeight: "700",
-    color: "#0F172A",
-    marginBottom: 4,
+    fontWeight: "600",
+    color: "#334155",
+    marginBottom: 6,
   },
   req: {
     color: "#EF4444",
   },
   input: {
-    height: 42,
-    borderRadius: 10,
+    height: 46,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#CBD5E1",
-    backgroundColor: "#FFFFFF",
-    paddingHorizontal: 12,
+    borderColor: "#E2E8F0",
+    backgroundColor: "#F8FAFC",
+    paddingHorizontal: 14,
     fontSize: 14,
     color: "#0F172A",
   },
   phoneInputBox: {
-    height: 42,
-    borderRadius: 10,
+    height: 46,
+    borderRadius: 12,
     borderWidth: 1,
-    borderColor: "#CBD5E1",
-    backgroundColor: "#FFFFFF",
+    borderColor: "#E2E8F0",
+    backgroundColor: "#F8FAFC",
     flexDirection: "row",
     alignItems: "center",
-    paddingHorizontal: 10,
+    paddingHorizontal: 12,
   },
   countryPicker: {
     flexDirection: "row",
