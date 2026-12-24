@@ -160,28 +160,15 @@ export function RegisterScreen({
 
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(null);
   const mobileRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
-  const emailRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
-  const pinRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
-  const cityRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
-  const stateRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
-  const districtRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
-  const addressRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
   const passwordRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
   const confirmPasswordRef = useRef<React.ComponentRef<typeof TextInput> | null>(null);
 
   // Step 1 — Customer registration fields
   const [fullName, setFullName] = useState("");
   const [mobileNumber, setMobileNumber] = useState("");
-  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [pincode, setPincode] = useState("");
-  const [city, setCity] = useState("");
-  const [stateName, setStateName] = useState("");
-  const [district, setDistrict] = useState("");
-  const [addressLine, setAddressLine] = useState("");
-  const [lookingUpPin, setLookingUpPin] = useState(false);
 
   // Step 2 — OTP
   const [step, setStep] = useState<Step>("form");
@@ -197,62 +184,10 @@ export function RegisterScreen({
 
   const apiBase = getApiBaseUrl();
 
-  // Auto-fill City / State / District when 6-digit pincode is entered
-  useEffect(() => {
-    if (!/^\d{6}$/.test(pincode)) return;
-    let cancelled = false;
-    setLookingUpPin(true);
-    fetch(`https://api.postalpincode.in/pincode/${pincode}`)
-      .then(async (res) => {
-        const data = (await res.json()) as Array<{
-          Status?: string;
-          PostOffice?: Array<{
-            Name?: string;
-            Block?: string;
-            District?: string;
-            State?: string;
-          }>;
-        }>;
-        if (cancelled) return;
-        const first = data?.[0];
-        if (first?.Status === "Success" && first.PostOffice?.[0]) {
-          const po = first.PostOffice[0];
-          const town =
-            po.Block && po.Block !== "NA"
-              ? po.Block
-              : po.District || po.Name || "";
-          setCity((prev) => prev || town);
-          setStateName((prev) => prev || po.State || "");
-          setDistrict((prev) => prev || po.District || "");
-        }
-      })
-      .catch(() => {
-        // Offline or network failure — user can still enter manually
-      })
-      .finally(() => {
-        if (!cancelled) setLookingUpPin(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [pincode]);
-
   const validateForm = (): string | null => {
     if (fullName.trim().length < 2) return "Enter your full name.";
     if (!/^\d{10}$/.test(mobileNumber.trim())) {
       return "Enter a valid 10-digit mobile number.";
-    }
-    if (email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      return "Enter a valid email address.";
-    }
-    if (!/^\d{6}$/.test(pincode.trim())) {
-      return "Enter a valid 6-digit pincode.";
-    }
-    if (city.trim().length < 2 || stateName.trim().length < 2) {
-      return "Enter your City / Town and State.";
-    }
-    if (addressLine.trim().length < 5) {
-      return "Enter your complete address.";
     }
     if (password.length < 6) {
       return "Password must be at least 6 characters.";
@@ -307,7 +242,7 @@ export function RegisterScreen({
       setSending(false);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [apiBase, fullName, mobileNumber, email, password, confirmPassword, pincode, city, stateName, addressLine]);
+  }, [apiBase, fullName, mobileNumber, password, confirmPassword]);
 
   const handleResend = useCallback(async () => {
     if (countdown > 0) return;
@@ -389,15 +324,7 @@ export function RegisterScreen({
           mobileNumber: mobileNumber.trim(),
           password,
           otpVerifiedToken: verifyJson.otpVerifiedToken,
-          ...(email.trim() ? { email: email.trim().toLowerCase() } : {}),
           accountType: "B2C",
-          addressDetails: {
-            postalCode: pincode.trim(),
-            city: city.trim(),
-            state: stateName.trim(),
-            district: district.trim() || undefined,
-            line1: addressLine.trim(),
-          },
         }),
       });
       const regJson = (await regRes.json()) as {
@@ -428,13 +355,7 @@ export function RegisterScreen({
     otpToken,
     mobileNumber,
     fullName,
-    email,
     password,
-    pincode,
-    city,
-    stateName,
-    district,
-    addressLine,
     onRegistered,
   ]);
 
@@ -575,199 +496,8 @@ export function RegisterScreen({
                         maxLength={10}
                         style={styles.phoneTextInput}
                         returnKeyType="next"
-                        onSubmitEditing={() => emailRef.current?.focus()}
-                      />
-                    </View>
-                  </View>
-                </View>
-
-                {/* Email Address (Optional) */}
-                <View style={styles.fieldRow}>
-                  <View style={styles.iconBadge}>
-                    <Image
-                      source={require("../../../../assets/icon-mail.png")}
-                      style={styles.badgeIcon}
-                      resizeMode="contain"
-                    />
-                  </View>
-                  <View style={styles.fieldCol}>
-                    <Text style={styles.label}>Email Address (Optional)</Text>
-                    <TextInput
-                      ref={emailRef}
-                      value={email}
-                      onChangeText={setEmail}
-                      placeholder="Enter your email address"
-                      placeholderTextColor="#64748B"
-                      keyboardType="email-address"
-                      autoCapitalize="none"
-                      style={styles.input}
-                      returnKeyType="next"
-                      onSubmitEditing={() => pinRef.current?.focus()}
-                    />
-                  </View>
-                </View>
-
-                {/* Pincode */}
-                <View style={styles.fieldRow}>
-                  <View style={styles.iconBadge}>
-                    <Image
-                      source={require("../../../../assets/icon-pin.png")}
-                      style={styles.badgeIcon}
-                      resizeMode="contain"
-                    />
-                  </View>
-                  <View style={styles.fieldCol}>
-                    <View style={styles.pinLabelRow}>
-                      <Text style={styles.label}>
-                        Pincode <Text style={styles.req}>*</Text>
-                      </Text>
-                      {lookingUpPin ? (
-                        <ActivityIndicator size="small" color="#0B4EDB" />
-                      ) : null}
-                    </View>
-                    <TextInput
-                      ref={pinRef}
-                      value={pincode}
-                      onChangeText={(v) => {
-                        const clean = v.replace(/\D/g, "").slice(0, 6);
-                        setPincode(clean);
-                        if (clean.length < 6) {
-                          setCity("");
-                          setStateName("");
-                          setDistrict("");
-                        }
-                      }}
-                      placeholder="e.g. 530017"
-                      placeholderTextColor="#64748B"
-                      keyboardType="number-pad"
-                      maxLength={6}
-                      style={styles.input}
-                      returnKeyType="next"
-                      onSubmitEditing={() => addressRef.current?.focus()}
-                    />
-                  </View>
-                </View>
-
-                {/* Location Details (Auto-filled from Pincode) */}
-                <View style={styles.locationBox}>
-                  <View style={styles.locationHeader}>
-                    <Image
-                      source={require("../../../../assets/icon-check-green.png")}
-                      style={styles.checkIcon}
-                      resizeMode="contain"
-                    />
-                    <Text style={styles.locationTitle}>Location Details </Text>
-                    <Text style={styles.locationSub}>(Auto-filled from Pincode)</Text>
-                  </View>
-
-                  <View style={styles.locationCols}>
-                    <View style={styles.locCol}>
-                      <Text style={styles.locLabel}>
-                        City / Town <Text style={styles.req}>*</Text>
-                      </Text>
-                      <View style={styles.locInputWrap}>
-                        <TextInput
-                          ref={cityRef}
-                          value={city}
-                          onChangeText={setCity}
-                          placeholder="City"
-                          placeholderTextColor="#94A3B8"
-                          style={styles.locInput}
-                          returnKeyType="next"
-                          onSubmitEditing={() => stateRef.current?.focus()}
-                        />
-                        <Image
-                          source={require("../../../../assets/icon-chevron-down.png")}
-                          style={styles.locChevron}
-                          resizeMode="contain"
-                        />
-                      </View>
-                    </View>
-
-                    <View style={styles.locCol}>
-                      <Text style={styles.locLabel}>
-                        State <Text style={styles.req}>*</Text>
-                      </Text>
-                      <View style={styles.locInputWrap}>
-                        <TextInput
-                          ref={stateRef}
-                          value={stateName}
-                          onChangeText={setStateName}
-                          placeholder="State"
-                          placeholderTextColor="#94A3B8"
-                          style={styles.locInput}
-                          returnKeyType="next"
-                          onSubmitEditing={() => districtRef.current?.focus()}
-                        />
-                        <Image
-                          source={require("../../../../assets/icon-chevron-down.png")}
-                          style={styles.locChevron}
-                          resizeMode="contain"
-                        />
-                      </View>
-                    </View>
-
-                    <View style={styles.locCol}>
-                      <Text style={styles.locLabel}>
-                        District <Text style={styles.req}>*</Text>
-                      </Text>
-                      <View style={styles.locInputWrap}>
-                        <TextInput
-                          ref={districtRef}
-                          value={district}
-                          onChangeText={setDistrict}
-                          placeholder="District"
-                          placeholderTextColor="#94A3B8"
-                          style={styles.locInput}
-                          returnKeyType="next"
-                          onSubmitEditing={() => addressRef.current?.focus()}
-                        />
-                        <Image
-                          source={require("../../../../assets/icon-chevron-down.png")}
-                          style={styles.locChevron}
-                          resizeMode="contain"
-                        />
-                      </View>
-                    </View>
-                  </View>
-                </View>
-
-                {/* Complete Address */}
-                <View style={styles.fieldRow}>
-                  <View style={styles.iconBadge}>
-                    <Image
-                      source={require("../../../../assets/icon-home.png")}
-                      style={styles.badgeIcon}
-                      resizeMode="contain"
-                    />
-                  </View>
-                  <View style={styles.fieldCol}>
-                    <Text style={styles.label}>
-                      Address <Text style={styles.req}>*</Text>
-                    </Text>
-                    <View style={styles.addressBox}>
-                      <TextInput
-                        ref={addressRef}
-                        value={addressLine}
-                        onChangeText={(t) => setAddressLine(t.slice(0, 250))}
-                        onFocus={() => {
-                          setTimeout(() => {
-                            scrollRef.current?.scrollToEnd({ animated: true });
-                          }, 250);
-                        }}
-                        placeholder="Enter your complete address"
-                        placeholderTextColor="#64748B"
-                        autoCapitalize="sentences"
-                        multiline
-                        maxLength={250}
-                        textAlignVertical="top"
-                        style={styles.addressInput}
-                        returnKeyType="next"
                         onSubmitEditing={() => passwordRef.current?.focus()}
                       />
-                      <Text style={styles.charCount}>
-                        {addressLine.length}/250
-                      </Text>
                     </View>
                   </View>
                 </View>
