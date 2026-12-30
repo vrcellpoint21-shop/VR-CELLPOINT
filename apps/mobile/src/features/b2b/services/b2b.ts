@@ -18,7 +18,7 @@ export interface B2BRegistrationForm {
   businessName: string;
   ownerName: string;
   contactNumber: string;
-  email: string;
+  email?: string;
   businessType: string;
   gstNumber: string;
   panNumber: string;

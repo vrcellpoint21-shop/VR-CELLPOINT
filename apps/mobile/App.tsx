@@ -667,8 +667,9 @@ export default function App() {
   useEffect(() => {
     if (screen !== "splash") return;
     let active = true;
+    const minDelay = new Promise((resolve) => setTimeout(resolve, 900));
     void (async () => {
-      const saved = await loadMobileSession();
+      const [saved] = await Promise.all([loadMobileSession(), minDelay]);
       if (!active) return;
       if (saved?.user) {
         setCurrentUser(saved.user);

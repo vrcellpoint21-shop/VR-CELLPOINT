@@ -50,7 +50,7 @@ const b2bRegisterBodySchema = z.object({
   businessName: z.string().trim().min(2),
   ownerName: z.string().trim().min(2),
   contactNumber: z.string().trim().regex(/^\d{10}$/),
-  email: z.string().trim().email().toLowerCase(),
+  email: z.string().trim().email().toLowerCase().optional().or(z.literal("")),
   password: z.string().min(6, "Password must be at least 6 characters").optional(),
   otpVerifiedToken: z.string().min(10).optional(),
   businessType: z.string().trim().min(2),
@@ -98,6 +98,9 @@ export async function POST(request: Request) {
     }
 
     const input = parsed.data;
+    const resolvedEmail = input.email?.trim()
+      ? input.email.trim().toLowerCase()
+      : null;
 
     if (!customerId) {
       if (!input.password || input.password.length < 6) {
@@ -132,7 +135,7 @@ export async function POST(request: Request) {
         where: {
           OR: [
             { mobileNumber: input.contactNumber },
-            { email: input.email },
+            ...(resolvedEmail ? [{ email: resolvedEmail }] : []),
           ],
         },
         select: { id: true },
@@ -175,7 +178,7 @@ export async function POST(request: Request) {
           data: {
             id: generatedId,
             fullName: input.ownerName,
-            email: input.email,
+            email: resolvedEmail,
             mobileNumber: input.contactNumber,
             passwordHash,
             customerType: "B2B_APPLICANT",
@@ -228,7 +231,7 @@ export async function POST(request: Request) {
           businessName: input.businessName,
           ownerName: input.ownerName,
           contactNumber: input.contactNumber,
-          email: input.email,
+          email: resolvedEmail ?? "",
           businessType: input.businessType,
           gstNumber: input.gstNumber ?? null,
           panNumber: input.panNumber ?? null,
@@ -240,7 +243,7 @@ export async function POST(request: Request) {
           businessName: input.businessName,
           ownerName: input.ownerName,
           contactNumber: input.contactNumber,
-          email: input.email,
+          email: resolvedEmail ?? "",
           businessType: input.businessType,
           gstNumber: input.gstNumber ?? null,
           panNumber: input.panNumber ?? null,

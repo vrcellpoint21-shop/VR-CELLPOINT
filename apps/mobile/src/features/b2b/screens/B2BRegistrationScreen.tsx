@@ -90,8 +90,8 @@ export function B2BRegistrationScreen({
   const [businessName, setBusinessName] = useState("");
   const [ownerName, setOwnerName] = useState("");
   const [contactNumber, setContactNumber] = useState("");
-  const [email, setEmail] = useState("");
   const [businessType, setBusinessType] = useState("");
+  const [customBusinessType, setCustomBusinessType] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -117,7 +117,6 @@ export function B2BRegistrationScreen({
 
   const ownerRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const contactRef = useRef<React.ComponentRef<typeof TextInput>>(null);
-  const emailRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const categoryRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const pinRef = useRef<React.ComponentRef<typeof TextInput>>(null);
   const addressRef = useRef<React.ComponentRef<typeof TextInput>>(null);
@@ -322,8 +321,16 @@ export function B2BRegistrationScreen({
           return;
         }
       }
-      if (businessType.trim().length < 2) {
-        setErrorMessage("Enter your business category.");
+      const resolvedCategory =
+        businessType === "Other"
+          ? customBusinessType.trim()
+          : businessType.trim();
+      if (resolvedCategory.length < 2) {
+        setErrorMessage(
+          businessType === "Other"
+            ? "Enter your business category."
+            : "Select your business category."
+        );
         return;
       }
       if (!/^\d{6}$/.test(postalCode.trim())) {
@@ -438,12 +445,15 @@ export function B2BRegistrationScreen({
       setErrorMessage("Please verify your mobile number with OTP before submitting.");
       return;
     }
+    const resolvedCategory =
+      businessType === "Other"
+        ? customBusinessType.trim()
+        : businessType.trim();
     const validation = validateB2BRegistration({
       businessName,
       ownerName,
       contactNumber,
-      email,
-      businessType,
+      businessType: resolvedCategory,
       gstNumber,
       panNumber,
       businessAddress: combinedBusinessAddress,
@@ -475,14 +485,13 @@ export function B2BRegistrationScreen({
           businessName: businessName.trim(),
           ownerName: ownerName.trim(),
           contactNumber: contactNumber.trim(),
-          email: email.trim(),
           ...(!accessToken
             ? {
-                password,
-                otpVerifiedToken,
-              }
+              password,
+              otpVerifiedToken,
+            }
             : {}),
-          businessType: businessType.trim(),
+          businessType: resolvedCategory,
           gstNumber: gstNumber.trim().toUpperCase() || null,
           panNumber: panNumber.trim().toUpperCase() || null,
           businessAddress: combinedBusinessAddress,
@@ -618,6 +627,7 @@ export function B2BRegistrationScreen({
             ]}
           >
             Tax &amp; Documents
+            OTP Verification
           </Text>
         </Pressable>
       </View>
@@ -704,25 +714,6 @@ export function B2BRegistrationScreen({
                   keyboardType="phone-pad"
                   maxLength={10}
                   returnKeyType="next"
-                  onSubmitEditing={() => emailRef.current?.focus()}
-                  style={styles.inputInner}
-                />
-              </View>
-
-              <Text style={styles.label}>
-                Business Email<Text style={styles.reqStar}> *</Text>
-              </Text>
-              <View style={styles.inputBox}>
-                <FontAwesome5 name="envelope" size={14} color={COLORS.onSurfaceVariant} />
-                <TextInput
-                  ref={emailRef}
-                  value={email}
-                  onChangeText={setEmail}
-                  placeholder="Enter business email address"
-                  placeholderTextColor={COLORS.outline}
-                  keyboardType="email-address"
-                  autoCapitalize="none"
-                  returnKeyType="next"
                   onSubmitEditing={() => pinRef.current?.focus()}
                   style={styles.inputInner}
                 />
@@ -788,6 +779,28 @@ export function B2BRegistrationScreen({
                 </Text>
                 <FontAwesome5 name="chevron-down" size={12} color={COLORS.onSurfaceVariant} />
               </Pressable>
+
+              {businessType === "Other" ? (
+                <>
+                  <Text style={styles.label}>
+                    Specify Business Category<Text style={styles.reqStar}> *</Text>
+                  </Text>
+                  <View style={styles.inputBox}>
+                    <FontAwesome5 name="edit" size={14} color={COLORS.onSurfaceVariant} />
+                    <TextInput
+                      ref={categoryRef}
+                      value={customBusinessType}
+                      onChangeText={setCustomBusinessType}
+                      placeholder="Enter your business category"
+                      placeholderTextColor={COLORS.outline}
+                      autoCapitalize="words"
+                      returnKeyType="next"
+                      onSubmitEditing={() => pinRef.current?.focus()}
+                      style={styles.inputInner}
+                    />
+                  </View>
+                </>
+              ) : null}
 
               <View style={styles.row2}>
                 <View style={styles.half}>
@@ -904,150 +917,10 @@ export function B2BRegistrationScreen({
                   style={styles.inputInner}
                 />
               </View>
-            </View>
-          )}
-
-          {/* Step 2: GST, PAN & Business Documents */}
-          {step === 2 && (
-            <>
-              <View style={styles.card}>
-                <Text style={styles.cardTitle}>GST &amp; PAN Details</Text>
-                <Text style={styles.label}>GSTIN (15-digit, where applicable)</Text>
-                <TextInput
-                  ref={gstRef}
-                  value={gstNumber}
-                  onChangeText={(t) => setGstNumber(t.toUpperCase())}
-                  autoCapitalize="characters"
-                  maxLength={15}
-                  returnKeyType="next"
-                  onSubmitEditing={() => panRef.current?.focus()}
-                  style={[styles.input, styles.monoInput]}
-                />
-
-                <Text style={styles.label}>Business PAN Number</Text>
-                <TextInput
-                  ref={panRef}
-                  value={panNumber}
-                  onChangeText={(t) => setPanNumber(t.toUpperCase())}
-                  autoCapitalize="characters"
-                  maxLength={10}
-                  returnKeyType="done"
-                  style={[styles.input, styles.monoInput]}
-                />
-              </View>
-
-              <View style={styles.card}>
-                <Text style={styles.cardTitle}>
-                  Business Documents &amp; Shop Images
-                </Text>
-
-              {/* GST Certificate */}
-              <View style={[styles.docBlock, gstDoc && styles.docBlockDone]}>
-                <View style={styles.uploadLeft}>
-                  <View
-                    style={[
-                      styles.uploadIconCircle,
-                      gstDoc && styles.uploadIconCircleDone,
-                    ]}
-                  >
-                    <FontAwesome5
-                      name={gstDoc ? "check" : "file-alt"}
-                      size={14}
-                      color={gstDoc ? "#FFFFFF" : COLORS.primary}
-                    />
-                  </View>
-                  <View style={styles.uploadMeta}>
-                    <Text style={styles.uploadTitle}>
-                      {gstDoc ? gstDoc.fileName : "GST Certificate"}
-                    </Text>
-                    <Text style={styles.uploadSub}>
-                      {gstDoc ? gstDoc.fileSizeLabel : "Camera or local image"}
-                    </Text>
-                  </View>
-                </View>
-                <View style={styles.photoPickerRow}>
-                  <Pressable
-                    onPress={() =>
-                      void handlePickDocumentOrImage("GST_CERTIFICATE", "camera")
-                    }
-                    style={styles.photoPickerBtn}
-                  >
-                    <FontAwesome5 name="camera" size={13} color={COLORS.primary} />
-                    <Text style={styles.photoPickerBtnText}>Camera</Text>
-                  </Pressable>
-                  <Pressable
-                    onPress={() =>
-                      void handlePickDocumentOrImage("GST_CERTIFICATE", "library")
-                    }
-                    style={styles.photoPickerBtn}
-                  >
-                    <FontAwesome5
-                      name="folder-open"
-                      size={13}
-                      color={COLORS.primary}
-                    />
-                    <Text style={styles.photoPickerBtnText}>Local Files</Text>
-                  </Pressable>
-                </View>
-              </View>
-
-              {/* Shop Act / Trade License */}
-              <View style={[styles.docBlock, licenseDoc && styles.docBlockDone]}>
-                <View style={styles.uploadLeft}>
-                  <View
-                    style={[
-                      styles.uploadIconCircle,
-                      licenseDoc && styles.uploadIconCircleDone,
-                    ]}
-                  >
-                    <FontAwesome5
-                      name={licenseDoc ? "check" : "file-alt"}
-                      size={14}
-                      color={licenseDoc ? "#FFFFFF" : COLORS.primary}
-                    />
-                  </View>
-                  <View style={styles.uploadMeta}>
-                    <Text style={styles.uploadTitle}>
-                      {licenseDoc
-                        ? licenseDoc.fileName
-                        : "Shop Act / Trade License"}
-                    </Text>
-                    <Text style={styles.uploadSub}>
-                      {licenseDoc
-                        ? licenseDoc.fileSizeLabel
-                        : "Camera or local image"}
-                    </Text>
-                  </View>
-                </View>
-                <View style={styles.photoPickerRow}>
-                  <Pressable
-                    onPress={() =>
-                      void handlePickDocumentOrImage("SHOP_LICENSE", "camera")
-                    }
-                    style={styles.photoPickerBtn}
-                  >
-                    <FontAwesome5 name="camera" size={13} color={COLORS.primary} />
-                    <Text style={styles.photoPickerBtnText}>Camera</Text>
-                  </Pressable>
-                  <Pressable
-                    onPress={() =>
-                      void handlePickDocumentOrImage("SHOP_LICENSE", "library")
-                    }
-                    style={styles.photoPickerBtn}
-                  >
-                    <FontAwesome5
-                      name="folder-open"
-                      size={13}
-                      color={COLORS.primary}
-                    />
-                    <Text style={styles.photoPickerBtnText}>Local Files</Text>
-                  </Pressable>
-                </View>
-              </View>
 
               {/* Shop Images */}
               <View style={styles.shopPhotosSection}>
-                <Text style={styles.label}>Shop Images</Text>
+                <Text style={styles.label}>Shop Photo</Text>
                 <View style={styles.photoPickerRow}>
                   <Pressable
                     onPress={() =>
@@ -1099,6 +972,147 @@ export function B2BRegistrationScreen({
                   </View>
                 )}
               </View>
+            </View>
+          )}
+
+          {/* Step 2: GST, PAN & Business Documents */}
+          {/* Step 2: Mobile OTP Verification */}
+          {step === 2 && (
+            <>
+              <View style={styles.card}>
+                <Text style={styles.cardTitle}>GST &amp; PAN Details</Text>
+                <Text style={styles.label}>GSTIN (15-digit, where applicable)</Text>
+                <TextInput
+                  ref={gstRef}
+                  value={gstNumber}
+                  onChangeText={(t) => setGstNumber(t.toUpperCase())}
+                  autoCapitalize="characters"
+                  maxLength={15}
+                  returnKeyType="next"
+                  onSubmitEditing={() => panRef.current?.focus()}
+                  style={[styles.input, styles.monoInput]}
+                />
+
+                <Text style={styles.label}>Business PAN Number</Text>
+                <TextInput
+                  ref={panRef}
+                  value={panNumber}
+                  onChangeText={(t) => setPanNumber(t.toUpperCase())}
+                  autoCapitalize="characters"
+                  maxLength={10}
+                  returnKeyType="done"
+                  style={[styles.input, styles.monoInput]}
+                />
+              </View>
+
+              <View style={styles.card}>
+                <Text style={styles.cardTitle}>
+                  Business Documents &amp; Shop Images
+                </Text>
+
+                {/* GST Certificate */}
+                <View style={[styles.docBlock, gstDoc && styles.docBlockDone]}>
+                  <View style={styles.uploadLeft}>
+                    <View
+                      style={[
+                        styles.uploadIconCircle,
+                        gstDoc && styles.uploadIconCircleDone,
+                      ]}
+                    >
+                      <FontAwesome5
+                        name={gstDoc ? "check" : "file-alt"}
+                        size={14}
+                        color={gstDoc ? "#FFFFFF" : COLORS.primary}
+                      />
+                    </View>
+                    <View style={styles.uploadMeta}>
+                      <Text style={styles.uploadTitle}>
+                        {gstDoc ? gstDoc.fileName : "GST Certificate"}
+                      </Text>
+                      <Text style={styles.uploadSub}>
+                        {gstDoc ? gstDoc.fileSizeLabel : "Camera or local image"}
+                      </Text>
+                    </View>
+                  </View>
+                  <View style={styles.photoPickerRow}>
+                    <Pressable
+                      onPress={() =>
+                        void handlePickDocumentOrImage("GST_CERTIFICATE", "camera")
+                      }
+                      style={styles.photoPickerBtn}
+                    >
+                      <FontAwesome5 name="camera" size={13} color={COLORS.primary} />
+                      <Text style={styles.photoPickerBtnText}>Camera</Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() =>
+                        void handlePickDocumentOrImage("GST_CERTIFICATE", "library")
+                      }
+                      style={styles.photoPickerBtn}
+                    >
+                      <FontAwesome5
+                        name="folder-open"
+                        size={13}
+                        color={COLORS.primary}
+                      />
+                      <Text style={styles.photoPickerBtnText}>Local Files</Text>
+                    </Pressable>
+                  </View>
+                </View>
+
+                {/* Shop Act / Trade License */}
+                <View style={[styles.docBlock, licenseDoc && styles.docBlockDone]}>
+                  <View style={styles.uploadLeft}>
+                    <View
+                      style={[
+                        styles.uploadIconCircle,
+                        licenseDoc && styles.uploadIconCircleDone,
+                      ]}
+                    >
+                      <FontAwesome5
+                        name={licenseDoc ? "check" : "file-alt"}
+                        size={14}
+                        color={licenseDoc ? "#FFFFFF" : COLORS.primary}
+                      />
+                    </View>
+                    <View style={styles.uploadMeta}>
+                      <Text style={styles.uploadTitle}>
+                        {licenseDoc
+                          ? licenseDoc.fileName
+                          : "Shop Act / Trade License"}
+                      </Text>
+                      <Text style={styles.uploadSub}>
+                        {licenseDoc
+                          ? licenseDoc.fileSizeLabel
+                          : "Camera or local image"}
+                      </Text>
+                    </View>
+                  </View>
+                  <View style={styles.photoPickerRow}>
+                    <Pressable
+                      onPress={() =>
+                        void handlePickDocumentOrImage("SHOP_LICENSE", "camera")
+                      }
+                      style={styles.photoPickerBtn}
+                    >
+                      <FontAwesome5 name="camera" size={13} color={COLORS.primary} />
+                      <Text style={styles.photoPickerBtnText}>Camera</Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() =>
+                        void handlePickDocumentOrImage("SHOP_LICENSE", "library")
+                      }
+                      style={styles.photoPickerBtn}
+                    >
+                      <FontAwesome5
+                        name="folder-open"
+                        size={13}
+                        color={COLORS.primary}
+                      />
+                      <Text style={styles.photoPickerBtnText}>Local Files</Text>
+                    </Pressable>
+                  </View>
+                </View>
               </View>
 
               {!accessToken ? (
@@ -1186,85 +1200,99 @@ export function B2BRegistrationScreen({
                 <Text style={styles.submitBtnText}>
                   Next: Tax &amp; Documents →
                 </Text>
-              </Pressable>
-            ) : (
-              <Pressable
-                onPress={handleSubmit}
-                disabled={submitting}
-                style={styles.submitBtn}
-              >
-                {submitting ? (
-                  <ActivityIndicator color={COLORS.onPrimary} />
+                <Pressable
+                  onPress={accessToken ? handleSubmit : handleNextStep}
+                  disabled={submitting}
+                  style={styles.submitBtn}
+                >
+                  {submitting ? (
+                    <ActivityIndicator color={COLORS.onPrimary} />
+                  ) : (
+                    <Text style={styles.submitBtnText}>
+                      {accessToken
+                        ? "Submit B2B Application →"
+                        : "Next: OTP Verification →"}
+                    </Text>
+                  )}
+                </Pressable>
                 ) : (
-                  <Text style={styles.submitBtnText}>
-                    Submit B2B Application →
-                  </Text>
-                )}
-              </Pressable>
+                <Pressable
+                  onPress={handleSubmit}
+                  disabled={submitting}
+                  style={styles.submitBtn}
+                >
+                  {submitting ? (
+                    <ActivityIndicator color={COLORS.onPrimary} />
+                  ) : (
+                    <Text style={styles.submitBtnText}>
+                      Submit B2B Application →
+                    </Text>
+                  )}
+                </Pressable>
             )}
-          </View>
-        ) : null}
-      </KeyboardAvoidingView>
+              </View>
+            ) : null}
+          </KeyboardAvoidingView>
 
       {/* Category / State Dropdown Modal */}
-      <Modal
-        visible={pickerModal !== null}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setPickerModal(null)}
-      >
-        <Pressable
-          style={styles.modalBackdrop}
-          onPress={() => setPickerModal(null)}
+        <Modal
+          visible={pickerModal !== null}
+          transparent
+          animationType="fade"
+          onRequestClose={() => setPickerModal(null)}
         >
-          <View style={styles.modalSheet}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>
-                {pickerModal === "category" ? "Select Business Category" : "Select State"}
-              </Text>
-              <Pressable onPress={() => setPickerModal(null)} hitSlop={8}>
-                <FontAwesome5 name="times" size={16} color={COLORS.onSurfaceVariant} />
-              </Pressable>
-            </View>
-            <ScrollView style={styles.modalList}>
-              {(pickerModal === "category" ? BUSINESS_CATEGORIES : INDIAN_STATES).map(
-                (opt) => {
-                  const selected =
-                    pickerModal === "category"
-                      ? businessType === opt
-                      : stateName === opt;
-                  return (
-                    <Pressable
-                      key={opt}
-                      onPress={() => {
-                        if (pickerModal === "category") setBusinessType(opt);
-                        else setStateName(opt);
-                        setPickerModal(null);
-                      }}
-                      style={[
-                        styles.modalOption,
-                        selected && styles.modalOptionActive,
-                      ]}
-                    >
-                      <Text
+          <Pressable
+            style={styles.modalBackdrop}
+            onPress={() => setPickerModal(null)}
+          >
+            <View style={styles.modalSheet}>
+              <View style={styles.modalHeader}>
+                <Text style={styles.modalTitle}>
+                  {pickerModal === "category" ? "Select Business Category" : "Select State"}
+                </Text>
+                <Pressable onPress={() => setPickerModal(null)} hitSlop={8}>
+                  <FontAwesome5 name="times" size={16} color={COLORS.onSurfaceVariant} />
+                </Pressable>
+              </View>
+              <ScrollView style={styles.modalList}>
+                {(pickerModal === "category" ? BUSINESS_CATEGORIES : INDIAN_STATES).map(
+                  (opt) => {
+                    const selected =
+                      pickerModal === "category"
+                        ? businessType === opt
+                        : stateName === opt;
+                    return (
+                      <Pressable
+                        key={opt}
+                        onPress={() => {
+                          if (pickerModal === "category") setBusinessType(opt);
+                          else setStateName(opt);
+                          setPickerModal(null);
+                        }}
                         style={[
-                          styles.modalOptionText,
-                          selected && styles.modalOptionTextActive,
+                          styles.modalOption,
+                          selected && styles.modalOptionActive,
                         ]}
                       >
-                        {opt}
-                      </Text>
-                      {selected ? (
-                        <FontAwesome5 name="check" size={13} color={COLORS.primary} />
-                      ) : null}
-                    </Pressable>
-                  );
-                }
-              )}
-            </ScrollView>
-          </View>
-        </Pressable>
-      </Modal>
+                        <Text
+                          style={[
+                            styles.modalOptionText,
+                            selected && styles.modalOptionTextActive,
+                          ]}
+                        >
+                          {opt}
+                        </Text>
+                        {selected ? (
+                          <FontAwesome5 name="check" size={13} color={COLORS.primary} />
+                        ) : null}
+                      </Pressable>
+                    );
+                  }
+                )}
+              </ScrollView>
+            </View>
+          </Pressable>
+        </Modal>
     </SafeAreaView>
   );
 }
