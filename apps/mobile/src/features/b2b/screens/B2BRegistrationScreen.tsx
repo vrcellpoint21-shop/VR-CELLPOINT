@@ -1,7 +1,9 @@
 import FontAwesome5 from "@expo/vector-icons/FontAwesome5";
+import * as ImagePicker from "expo-image-picker";
 import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   Image,
   KeyboardAvoidingView,
   Linking,
@@ -217,26 +219,12 @@ export function B2BRegistrationScreen({
   ) => {
     setErrorMessage(null);
     try {
-      // Check optional native module first so missing native binary never throws unhandled Error
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const { requireOptionalNativeModule } = require("expo-modules-core") as {
-        requireOptionalNativeModule?: (name: string) => unknown;
-      };
-      if (
-        typeof requireOptionalNativeModule === "function" &&
-        !requireOptionalNativeModule("ExponentImagePicker")
-      ) {
-        setErrorMessage(
-          "Camera/Gallery picker is not in this app build yet. Run 'npx expo run:android' or restart Expo Go to enable it."
-        );
-        return;
-      }
-      // eslint-disable-next-line @typescript-eslint/no-require-imports
-      const ImagePicker = require("expo-image-picker") as typeof import("expo-image-picker");
       if (source === "camera") {
         const perm = await ImagePicker.requestCameraPermissionsAsync();
         if (!perm.granted) {
-          setErrorMessage("Camera permission is required to take a photo.");
+          const msg = "Camera permission is required to take a photo.";
+          setErrorMessage(msg);
+          Alert.alert("Camera Permission", msg);
           return;
         }
         const res = await ImagePicker.launchCameraAsync({
@@ -256,10 +244,14 @@ export function B2BRegistrationScreen({
           dataUrl
         );
       } else {
-        const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
-        if (!perm.granted) {
-          setErrorMessage("Storage permission is required to select a file.");
-          return;
+        if (Platform.OS !== "android") {
+          const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+          if (!perm.granted) {
+            const msg = "Photo library permission is required to select a file.";
+            setErrorMessage(msg);
+            Alert.alert("Photo Permission", msg);
+            return;
+          }
         }
         const res = await ImagePicker.launchImageLibraryAsync({
           mediaTypes: ["images"],
@@ -278,10 +270,12 @@ export function B2BRegistrationScreen({
           dataUrl
         );
       }
-    } catch {
-      setErrorMessage(
-        "Image picker native module is not available in this build. Rebuild or restart Expo Go with expo-image-picker."
-      );
+    } catch (err) {
+      const msg =
+        (err instanceof Error ? err.message : "") ||
+        "Unable to open camera or local files. Please check app permissions.";
+      setErrorMessage(msg);
+      Alert.alert("Photo Upload", msg);
     }
   };
 
@@ -346,6 +340,9 @@ export function B2BRegistrationScreen({
         return;
       }
       setStep(2);
+      if (!accessToken && !otpToken) {
+        void handleSendOtp();
+      }
     }
   };
 
@@ -626,7 +623,6 @@ export function B2BRegistrationScreen({
               step === 2 && styles.stepBarLabelActive,
             ]}
           >
-            Tax &amp; Documents
             OTP Verification
           </Text>
         </Pressable>
@@ -975,146 +971,9 @@ export function B2BRegistrationScreen({
             </View>
           )}
 
-          {/* Step 2: GST, PAN & Business Documents */}
           {/* Step 2: Mobile OTP Verification */}
           {step === 2 && (
             <>
-              <View style={styles.card}>
-                <Text style={styles.cardTitle}>GST &amp; PAN Details</Text>
-                <Text style={styles.label}>GSTIN (15-digit, where applicable)</Text>
-                <TextInput
-                  ref={gstRef}
-                  value={gstNumber}
-                  onChangeText={(t) => setGstNumber(t.toUpperCase())}
-                  autoCapitalize="characters"
-                  maxLength={15}
-                  returnKeyType="next"
-                  onSubmitEditing={() => panRef.current?.focus()}
-                  style={[styles.input, styles.monoInput]}
-                />
-
-                <Text style={styles.label}>Business PAN Number</Text>
-                <TextInput
-                  ref={panRef}
-                  value={panNumber}
-                  onChangeText={(t) => setPanNumber(t.toUpperCase())}
-                  autoCapitalize="characters"
-                  maxLength={10}
-                  returnKeyType="done"
-                  style={[styles.input, styles.monoInput]}
-                />
-              </View>
-
-              <View style={styles.card}>
-                <Text style={styles.cardTitle}>
-                  Business Documents &amp; Shop Images
-                </Text>
-
-                {/* GST Certificate */}
-                <View style={[styles.docBlock, gstDoc && styles.docBlockDone]}>
-                  <View style={styles.uploadLeft}>
-                    <View
-                      style={[
-                        styles.uploadIconCircle,
-                        gstDoc && styles.uploadIconCircleDone,
-                      ]}
-                    >
-                      <FontAwesome5
-                        name={gstDoc ? "check" : "file-alt"}
-                        size={14}
-                        color={gstDoc ? "#FFFFFF" : COLORS.primary}
-                      />
-                    </View>
-                    <View style={styles.uploadMeta}>
-                      <Text style={styles.uploadTitle}>
-                        {gstDoc ? gstDoc.fileName : "GST Certificate"}
-                      </Text>
-                      <Text style={styles.uploadSub}>
-                        {gstDoc ? gstDoc.fileSizeLabel : "Camera or local image"}
-                      </Text>
-                    </View>
-                  </View>
-                  <View style={styles.photoPickerRow}>
-                    <Pressable
-                      onPress={() =>
-                        void handlePickDocumentOrImage("GST_CERTIFICATE", "camera")
-                      }
-                      style={styles.photoPickerBtn}
-                    >
-                      <FontAwesome5 name="camera" size={13} color={COLORS.primary} />
-                      <Text style={styles.photoPickerBtnText}>Camera</Text>
-                    </Pressable>
-                    <Pressable
-                      onPress={() =>
-                        void handlePickDocumentOrImage("GST_CERTIFICATE", "library")
-                      }
-                      style={styles.photoPickerBtn}
-                    >
-                      <FontAwesome5
-                        name="folder-open"
-                        size={13}
-                        color={COLORS.primary}
-                      />
-                      <Text style={styles.photoPickerBtnText}>Local Files</Text>
-                    </Pressable>
-                  </View>
-                </View>
-
-                {/* Shop Act / Trade License */}
-                <View style={[styles.docBlock, licenseDoc && styles.docBlockDone]}>
-                  <View style={styles.uploadLeft}>
-                    <View
-                      style={[
-                        styles.uploadIconCircle,
-                        licenseDoc && styles.uploadIconCircleDone,
-                      ]}
-                    >
-                      <FontAwesome5
-                        name={licenseDoc ? "check" : "file-alt"}
-                        size={14}
-                        color={licenseDoc ? "#FFFFFF" : COLORS.primary}
-                      />
-                    </View>
-                    <View style={styles.uploadMeta}>
-                      <Text style={styles.uploadTitle}>
-                        {licenseDoc
-                          ? licenseDoc.fileName
-                          : "Shop Act / Trade License"}
-                      </Text>
-                      <Text style={styles.uploadSub}>
-                        {licenseDoc
-                          ? licenseDoc.fileSizeLabel
-                          : "Camera or local image"}
-                      </Text>
-                    </View>
-                  </View>
-                  <View style={styles.photoPickerRow}>
-                    <Pressable
-                      onPress={() =>
-                        void handlePickDocumentOrImage("SHOP_LICENSE", "camera")
-                      }
-                      style={styles.photoPickerBtn}
-                    >
-                      <FontAwesome5 name="camera" size={13} color={COLORS.primary} />
-                      <Text style={styles.photoPickerBtnText}>Camera</Text>
-                    </Pressable>
-                    <Pressable
-                      onPress={() =>
-                        void handlePickDocumentOrImage("SHOP_LICENSE", "library")
-                      }
-                      style={styles.photoPickerBtn}
-                    >
-                      <FontAwesome5
-                        name="folder-open"
-                        size={13}
-                        color={COLORS.primary}
-                      />
-                      <Text style={styles.photoPickerBtnText}>Local Files</Text>
-                    </Pressable>
-                  </View>
-                </View>
-              </View>
-
               {!accessToken ? (
                 <View style={styles.formCard}>
                   <View style={styles.cardHeaderRow}>
@@ -1196,43 +1055,39 @@ export function B2BRegistrationScreen({
             ]}
           >
             {step === 1 ? (
-              <Pressable onPress={handleNextStep} style={styles.submitBtn}>
-                <Text style={styles.submitBtnText}>
-                  Next: Tax &amp; Documents →
-                </Text>
-                <Pressable
-                  onPress={accessToken ? handleSubmit : handleNextStep}
-                  disabled={submitting}
-                  style={styles.submitBtn}
-                >
-                  {submitting ? (
-                    <ActivityIndicator color={COLORS.onPrimary} />
-                  ) : (
-                    <Text style={styles.submitBtnText}>
-                      {accessToken
-                        ? "Submit B2B Application →"
-                        : "Next: OTP Verification →"}
-                    </Text>
-                  )}
-                </Pressable>
+              <Pressable
+                onPress={accessToken ? handleSubmit : handleNextStep}
+                disabled={submitting}
+                style={styles.submitBtn}
+              >
+                {submitting ? (
+                  <ActivityIndicator color={COLORS.onPrimary} />
                 ) : (
-                <Pressable
-                  onPress={handleSubmit}
-                  disabled={submitting}
-                  style={styles.submitBtn}
-                >
-                  {submitting ? (
-                    <ActivityIndicator color={COLORS.onPrimary} />
-                  ) : (
-                    <Text style={styles.submitBtnText}>
-                      Submit B2B Application →
-                    </Text>
-                  )}
-                </Pressable>
+                  <Text style={styles.submitBtnText}>
+                    {accessToken
+                      ? "Submit B2B Application →"
+                      : "Next: OTP Verification →"}
+                  </Text>
+                )}
+              </Pressable>
+            ) : (
+              <Pressable
+                onPress={handleSubmit}
+                disabled={submitting}
+                style={styles.submitBtn}
+              >
+                {submitting ? (
+                  <ActivityIndicator color={COLORS.onPrimary} />
+                ) : (
+                  <Text style={styles.submitBtnText}>
+                    Submit B2B Application →
+                  </Text>
+                )}
+              </Pressable>
             )}
-              </View>
-            ) : null}
-          </KeyboardAvoidingView>
+          </View>
+        ) : null}
+      </KeyboardAvoidingView>
 
       {/* Category / State Dropdown Modal */}
         <Modal
