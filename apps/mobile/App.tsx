@@ -58,7 +58,7 @@ import { GSTINDetailsScreen } from "./src/features/b2b/screens/GSTINDetailsScree
 import { HelpSupportScreen } from "./src/features/support/screens/HelpSupportScreen";
 import { HomeScreen, HomeSectionFilterKey, clearHomeCache, getCachedHomeProducts, getCachedSupportPhone, prefetchHomeFeed } from "./src/features/home/screens/HomeScreen";
 import { LoginScreen } from "./src/features/auth/screens/LoginScreen";
-import { LogoutConfirmationScreen } from "./src/screens/LogoutConfirmationScreen";
+import { LogoutConfirmationScreen } from "./src/features/auth/screens/LogoutConfirmationScreen";
 import {
   MobileNotificationItem,
   NotificationsScreen,

@@ -9,7 +9,7 @@ export function SplashScreen(_props: SplashScreenProps) {
   return (
     <View style={styles.container}>
       <Image
-        source={require("../../../../assets/splash.png")}
+        source={require("../../../../assets/branding/splash.png")}
         style={styles.splashImage}
         resizeMode="cover"
         accessibilityLabel="VR Mall Splash Screen"

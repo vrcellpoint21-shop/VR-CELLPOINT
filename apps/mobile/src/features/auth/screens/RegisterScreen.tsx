@@ -399,7 +399,7 @@ export function RegisterScreen({
             {/* Branding */}
             <View style={styles.brandBlock}>
               <Image
-                source={require("../../../../assets/logo.png")}
+                source={require("../../../../assets/branding/logo.png")}
                 style={styles.logoImage}
                 resizeMode="contain"
                 accessibilityLabel="VR Mall Logo"

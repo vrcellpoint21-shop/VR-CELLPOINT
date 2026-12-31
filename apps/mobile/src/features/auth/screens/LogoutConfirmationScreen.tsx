@@ -6,7 +6,7 @@ import {
   Text,
   View,
 } from "react-native";
-import { COLORS } from "../shared/theme/colors";
+import { COLORS } from "../../../shared/theme/colors";
 
 interface LogoutConfirmationScreenProps {
   visible: boolean;

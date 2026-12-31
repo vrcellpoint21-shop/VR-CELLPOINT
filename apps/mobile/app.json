@@ -4,9 +4,9 @@
     "slug": "vrshop1",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/icon.png",
+    "icon": "./assets/branding/icon.png",
     "splash": {
-      "image": "./assets/splash.png",
+      "image": "./assets/branding/splash.png",
       "resizeMode": "cover",
       "backgroundColor": "#FFFFFF"
     },
@@ -19,12 +19,12 @@
       "package": "com.vrshop1.app",
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",
-        "foregroundImage": "./assets/android-icon-foreground.png"
+        "foregroundImage": "./assets/branding/android-icon-foreground.png"
       },
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/branding/favicon.png"
     },
     "plugins": [
       "./plugins/withWindowsCmakePathFix",

@@ -913,7 +913,7 @@ export function HomeScreen({
         <View style={styles.headerTopRow}>
           <View style={styles.brandGroup}>
             <Image
-              source={require("../../../../assets/logo.png")}
+              source={require("../../../../assets/branding/logo.png")}
               style={styles.headerLogo}
               resizeMode="contain"
               accessibilityLabel="VR Mall Logo"
@@ -1186,7 +1186,7 @@ export function HomeScreen({
                             <View style={styles.heroRight}>
                               <View style={styles.heroStageCircle}>
                                 <Image
-                                  source={require("../../../../assets/login-spare-parts.png")}
+                                  source={require("../../../../assets/auth/login-spare-parts.png")}
                                   style={styles.heroImage}
                                   resizeMode="contain"
                                   accessibilityLabel={banner.title}

@@ -1,6 +1,6 @@
 import "dotenv/config";
 import { Pool } from "pg";
-import { formatProductId } from "../src/shared/utils/product-id";
+import { formatProductId } from "../../src/shared/utils/product-id";
 
 const PRODUCT_ID_REGEX = /^VR-[A-Z0-9]+-[A-Z0-9]+(?:-[A-Z0-9]+)?-\d{5,}$/;
 

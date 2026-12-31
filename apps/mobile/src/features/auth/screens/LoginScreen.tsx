@@ -124,13 +124,13 @@ export function LoginScreen({
     <View style={styles.root}>
       {/* Top & Bottom Decorative Wave Shapes */}
       <Image
-        source={require("../../../../assets/login-wave-top.png")}
+        source={require("../../../../assets/auth/login-wave-top.png")}
         style={[styles.waveTop, { width, height: Math.round(width * 0.4) }]}
         resizeMode="cover"
         pointerEvents="none"
       />
       <Image
-        source={require("../../../../assets/login-wave-bottom.png")}
+        source={require("../../../../assets/auth/login-wave-bottom.png")}
         style={[styles.waveBottom, { width, height: Math.round(width * 0.24) }]}
         resizeMode="cover"
         pointerEvents="none"
@@ -164,7 +164,7 @@ export function LoginScreen({
                 ]}
               >
                 <Image
-                  source={require("../../../../assets/logo.png")}
+                  source={require("../../../../assets/branding/logo.png")}
                   style={{
                     width: Math.round(logoSize * 0.72),
                     height: Math.round(logoSize * 0.72),
@@ -183,7 +183,7 @@ export function LoginScreen({
             {/* Mobile Spare Parts Illustration */}
             <View style={styles.illustrationWrap}>
               <Image
-                source={require("../../../../assets/login-spare-parts.png")}
+                source={require("../../../../assets/auth/login-spare-parts.png")}
                 style={{
                   width: illustrationWidth,
                   height: Math.round(illustrationWidth * (168 / 385)),
@@ -204,7 +204,7 @@ export function LoginScreen({
               <View style={styles.fieldGroup}>
                 <View style={styles.phoneLabelRow}>
                   <Image
-                    source={require("../../../../assets/icon-phone.png")}
+                    source={require("../../../../assets/icons/icon-phone.png")}
                     style={styles.labelIcon}
                     resizeMode="contain"
                   />
@@ -215,7 +215,7 @@ export function LoginScreen({
                   <View style={styles.countryPicker}>
                     <Text style={styles.countryCode}>+91</Text>
                     <Image
-                      source={require("../../../../assets/icon-chevron-down.png")}
+                      source={require("../../../../assets/icons/icon-chevron-down.png")}
                       style={styles.chevronIcon}
                       resizeMode="contain"
                     />
@@ -320,7 +320,7 @@ export function LoginScreen({
                   accessibilityLabel="Create Customer Account"
                 >
                   <Image
-                    source={require("../../../../assets/icon-user.png")}
+                    source={require("../../../../assets/icons/icon-user.png")}
                     style={styles.registerIcon}
                     resizeMode="contain"
                   />
@@ -339,7 +339,7 @@ export function LoginScreen({
                   accessibilityLabel="Apply as Business Partner"
                 >
                   <Image
-                    source={require("../../../../assets/icon-store.png")}
+                    source={require("../../../../assets/icons/icon-store.png")}
                     style={styles.registerIcon}
                     resizeMode="contain"
                   />
